@@ -129,8 +129,8 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
     const nameOf = (template: string) => templateName(index, windows, template);
     const step = (focus !== null) ? path[focus] : undefined;
     const picked = !step || (focus === path.length - 1);
-    // A patch names the element in the template drawing it: a part's own, for an element of a part.
-    const template = step?.template ?? selection?.template ?? studio.window;
+    // A patch names the element in the template drawing it: a part's own, for an element of a part. Nothing picked: the root of what is drawn.
+    const template = step?.template ?? selection?.template ?? studio.drawn ?? studio.window;
     const key = step ? step.key : (selection ? selection.key : '');
     const tag = step?.tag ?? selection?.tag ?? windowOf(index ?? { version: 1, templates: {}, frames: {} }, template)?.elements[0]?.tag ?? 'frame';
     const part = template !== studio.window ? template : null;

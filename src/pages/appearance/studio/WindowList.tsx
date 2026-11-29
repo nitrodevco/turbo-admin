@@ -58,7 +58,7 @@ interface WindowRowProps {
     window: StudioWindow;
     /** The window's own row: its badge or outline, its name. */
     children: ReactNode;
-    /** Whether it is the window shown, and the part of it whose layers are. */
+    /** Whether it is the window shown, and the part of it drawn by itself in its place. */
     current: boolean;
     part: string | null;
     /** The parts the search found in it, all of them while nothing is searched; whether the window was found by itself. */
@@ -77,7 +77,7 @@ interface WindowRowProps {
 
 /**
  * A window of the list, and under it what is drawn inside it (its list rows, grid items, page layouts,
- * a piece of the room screen), each a part whose layers a press shows. The list opens by hand, while a
+ * a piece of the room screen): a press on one draws it by itself, with its layers. The list opens by hand, while a
  * search finds the window only by a part, when one of its parts is shown, and for a window that is
  * nothing but its parts (the room screen) while it is shown.
  */
@@ -144,14 +144,14 @@ const WindowRow = ({ index, windows, window, children, current, part, found, sea
  * The windows players see, by area as nitro-studio lists its bundles: each area opening to its
  * windows, with what players call them and their outline; an area opens while a search finds
  * something in it, or when the window shown is in it. Under each window, what is drawn inside it,
- * whose layers a press on one shows. A window is found by name or by what it shows (a caption's
+ * drawn by itself (with its layers) at a press on one. A window is found by name or by what it shows (a caption's
  * words, an element of a part drawn inside it); one the theme changes is marked, and so is a part.
  */
 export const WindowList = ({ index, windows, value, part, changed, patched, canCreate, onPick, onPickPart, onCreate }: {
     index: TemplateIndex;
     windows: readonly StudioWindow[];
     value: string | null;
-    /** The part drawn inside the window shown whose layers are shown; none for the window's own. */
+    /** The part of the window shown that the canvas draws by itself, as Windows & skins does; none while it draws the window. */
     part: string | null;
     /** The windows the theme changes (saved or not): those its patches reach, and its own. */
     changed: ReadonlySet<string>;

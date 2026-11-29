@@ -3,12 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useTextSearch } from '#/api/gamedata';
-import { type HotelPatch, usePatches } from '#/api/noCode';
-import { type PluginClientIssue } from '#/api/plugins';
-import { type Plugin, usePluginContributions, usePlugins } from '#/api/plugins';
+import { usePatches } from '#/api/noCode';
 import { type SkinMap, type TemplateIndex, useSkinMap, useTemplateIndex, windowOf } from '#/api/windows';
 import { useWorkingOn } from '#/appearance/workingOn';
-import { Badge, ButtonLink, EmptyState, ErrorNotice, Loading, TextLink } from '#/components/ui';
+import { ButtonLink, EmptyState, ErrorNotice, Loading, TextLink } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { useFillHeight } from '#/lib/fillHeight';
@@ -17,10 +15,9 @@ import { useSize } from '#/lib/width';
 import { flatElements, windowName } from '#/pages/appearance/studio/windows';
 import { DesignPreview } from '#/preview/DesignPreview';
 
-import { Outdated, ReportCounts, ReportWords } from '../PatchReports';
-import { issuesOf, patchIssues } from '../reportKinds';
 import { WindowTree } from '../WindowTree';
 import { libraryAbout, libraryLabel, libraryLook, libraryOf, NITRO_LIBRARY } from './libraries';
+import { WindowPatches } from './WindowPatches';
 
 /** The game's desktop the preview draws on, which the canvas fits. */
 const DESKTOP = { width: 1008, height: 640 };
@@ -160,51 +157,6 @@ const BundleList = ({ index, value, patched, onPick }: { index: TemplateIndex; v
     );
 };
 
-/** One plugin's patches on a window, with what players' clients report of them. */
-const PluginWindowPatches = ({ plugin, id }: { plugin: Plugin; id: string }) => {
-    const { data } = usePluginContributions(plugin.key);
-    const patches = data?.items.filter(item => item.kind === 'template-patch' && item.name === id) ?? [];
-    const issues = patchIssues(data?.clientIssues).filter(issue => issue.subject === id);
-
-    if (patches.length === 0 && issues.length === 0) return null;
-
-    return (
-        <li className="flex flex-col gap-1 px-3 py-2.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ui">
-                <span className="font-medium">{plugin.name ?? plugin.key}</span>
-                {patches.map(patch => <span key={patch.name} className="text-xs text-muted">{patch.detail}</span>)}
-                <span className="ml-auto flex items-center gap-2">
-                    <ReportCounts issues={issues} />
-                    <TextLink to={`/appearance/studio?${new URLSearchParams({ tab: 'settings', theme: plugin.key })}`}>Theme</TextLink>
-                </span>
-            </div>
-            <ReportWords issues={issues} />
-        </li>
-    );
-};
-
-/**
- * One of the theme worked on's patches on the window, as it stands: on or off, its ops, what clients
- * report of it and whether it names what the client no longer has. It is changed in the Theme
- * studio, and turned off or removed on Template patches.
- */
-const OwnPatch = ({ patch, issues }: { patch: HotelPatch; issues: readonly PluginClientIssue[] }) => {
-    const mine = issuesOf(issues, patch.template, patch.ops);
-
-    return (
-        <li className="flex flex-col gap-1 px-3 py-2.5" data-patch={patch.id}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ui">
-                <span className={cx('font-medium', patch.disabled && 'text-muted')}>{patch.name || 'Unnamed patch'}</span>
-                {patch.disabled && <Badge>off</Badge>}
-                <span className="text-xs text-muted">{plural(Array.isArray(patch.ops) ? patch.ops.length : 0, 'op')}</span>
-                {!patch.disabled && <span className="ml-auto"><ReportCounts issues={mine} /></span>}
-            </div>
-            <Outdated template={patch.template} ops={patch.ops} />
-            {!patch.disabled && <ReportWords issues={mine} />}
-        </li>
-    );
-};
-
 type Side = 'elements' | 'patches';
 
 /**
@@ -220,15 +172,12 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
     const library = libraryOf(id, nitro);
     const { key: target } = useWorkingOn();
     const { data: hotel } = usePatches(target);
-    const hotelIssues = patchIssues(usePluginContributions(hotel?.key ?? '').data?.clientIssues);
-    const { data: plugins } = usePlugins();
     const [ hovered, setHovered ] = useState<string | null>(null);
     const [ picked, setPicked ] = useState<string | null>(null);
     const [ side, setSide ] = useState<Side>('elements');
     const [ canvas, canvasRef ] = useSize();
     const bySkin = useMemo(() => skinsByKey(skins, id), [ skins, id ]);
     const own = hotel?.patches.filter(patch => patch.template === id) ?? [];
-    const others = plugins?.plugins.filter(plugin => plugin.state === 'loaded' && plugin.key !== hotel?.key) ?? [];
     const zoom = Math.max(0.2, Math.min(1, canvas.width > 0 ? (canvas.width - (CANVAS_PADDING * 2)) / DESKTOP.width : 1, canvas.height > 0 ? (canvas.height - (CANVAS_PADDING * 2) - BOARD_LABEL) / DESKTOP.height : 1));
 
     if (!found) return <div className="grid place-items-center p-6 xl:col-span-2"><EmptyState>{`The client has no window ${id}.`}</EmptyState></div>;
@@ -284,11 +233,7 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
                     )}
                     {side === 'patches' && (
                         <>
-                            <ul className="divide-y divide-line text-sm">
-                                {own.map(patch => <OwnPatch key={patch.id} patch={patch} issues={hotelIssues} />)}
-                                {others.map(plugin => <PluginWindowPatches key={plugin.key} plugin={plugin} id={id} />)}
-                            </ul>
-                            {own.length === 0 && <p className="px-3 pt-3 text-xs text-muted">The theme worked on doesn&apos;t change this window.</p>}
+                            <WindowPatches id={id} theme={target} own={own} />
                             <p className="p-3 text-xs text-muted">
                                 {'Change it in the '}
                                 <TextLink inline to={`/appearance/studio?${new URLSearchParams({ window: id })}`}>Theme studio</TextLink>

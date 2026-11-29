@@ -107,6 +107,8 @@ export interface Studio {
     canManage: boolean;
     /** The window shown; null before one is picked. */
     window: string | null;
+    /** What the canvas draws: the window, or a part drawn inside it, drawn by itself (picked under it in the list). */
+    drawn: string | null;
     /**
      * The client's template index with the theme's own windows (defined as data, the draft's included) in it:
      * what an editor reads a window's element tree from, rather than the index query, which has only the game's.
