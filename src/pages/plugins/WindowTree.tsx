@@ -16,8 +16,6 @@ interface TreeProps {
     elements: readonly (WindowElement | TestElement)[];
     /** The skins an element draws, by its key. */
     skinsOf?: (key: string) => string[];
-    /** Picking an element's key: a new patch on it. */
-    onPick?: (key: string) => void;
     /** The element pointed at in a preview: its row is marked and scrolled to. */
     selected?: string | null;
     /** The row under the pointer, by its element's key (null on leaving): what a preview outlines. */
@@ -25,7 +23,7 @@ interface TreeProps {
     depth?: number;
 }
 
-const Row = ({ element, skinsOf, onPick, selected, onHover, depth }: { element: TestElement } & Omit<TreeProps, 'elements'>) => {
+const Row = ({ element, skinsOf, selected, onHover, depth }: { element: TestElement } & Omit<TreeProps, 'elements'>) => {
     const key = element.key;
     const skins = (key !== undefined && skinsOf?.(key)) || [];
     const row = useRef<HTMLDivElement>(null);
@@ -45,11 +43,7 @@ const Row = ({ element, skinsOf, onPick, selected, onHover, depth }: { element: 
                 onMouseLeave={onHover && (key !== undefined) ? () => onHover(null) : undefined}
             >
                 {key !== undefined
-                    ? (
-                            <button type="button" disabled={!onPick} className="font-mono text-accent enabled:hover:underline disabled:text-ink" title={onPick ? 'New patch on this element' : undefined} onClick={() => onPick?.(key)}>
-                                {key === '' ? '\'\' (the window)' : key}
-                            </button>
-                        )
+                    ? <span className="font-mono">{key === '' ? '\'\' (the window)' : key}</span>
                     : <span className="font-mono text-muted" title="No key reaches it: a patch can't name it">(no key)</span>}
                 <span className="text-muted">{element.tag}</span>
                 {element.style !== undefined && <span className="text-xs text-muted">{`style ${element.style}`}</span>}
@@ -64,19 +58,19 @@ const Row = ({ element, skinsOf, onPick, selected, onHover, depth }: { element: 
                 {element.set && <span className="font-mono text-xs text-warn">{`set ${JSON.stringify(element.set)}`}</span>}
                 {element.binds?.map((bind, index) => <span key={index} className="font-mono text-xs text-warn">{`bind ${JSON.stringify(bind)}`}</span>)}
             </div>
-            {element.children && element.children.length > 0 && <WindowTree elements={element.children} skinsOf={skinsOf} onPick={onPick} selected={selected} onHover={onHover} depth={(depth ?? 0) + 1} />}
+            {element.children && element.children.length > 0 && <WindowTree elements={element.children} skinsOf={skinsOf} selected={selected} onHover={onHover} depth={(depth ?? 0) + 1} />}
         </li>
     );
 };
 
 /**
- * A window's elements as a patch names them: each one's key (picked, a new patch on it), tag, style,
- * name, caption, the text keys it shows and the skins it draws, each a link to edit it; a tested
+ * A window's elements as a patch names them: each one's key, tag, style, name, caption, the text
+ * keys it shows and the skins it draws (those two a link to where they are changed); a tested
  * patch's changes marked. Beside a preview, hovering a row outlines its element there and the
  * element picked there is marked here.
  */
-export const WindowTree = ({ elements, skinsOf, onPick, selected, onHover, depth }: TreeProps) => (
+export const WindowTree = ({ elements, skinsOf, selected, onHover, depth }: TreeProps) => (
     <ul>
-        {elements.map((element, index) => <Row key={`${element.key ?? ''}-${index}`} element={element} skinsOf={skinsOf} onPick={onPick} selected={selected} onHover={onHover} depth={depth} />)}
+        {elements.map((element, index) => <Row key={`${element.key ?? ''}-${index}`} element={element} skinsOf={skinsOf} selected={selected} onHover={onHover} depth={depth} />)}
     </ul>
 );

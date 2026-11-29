@@ -1,10 +1,10 @@
 import { ChevronDown, Eye, EyeOff, Palette, Redo2, RotateCcw, Undo2, X } from 'lucide-react';
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useTextSearch } from '#/api/gamedata';
 import { type SkinEntry, type ThemeSheet, useSkinMap, useTemplateIndex, useThemeSheet, type WindowElement, windowOf } from '#/api/windows';
 import { Button, COLOUR_FIELD_CLASS, IconButton, Input, Labeled, Select, Switch } from '#/components/ui';
 
+import { CaptionInput } from './CaptionInput';
 import { type DesignBox, type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignSelection } from './DesignPreview';
 import { type OpsHistory } from './opsHistory';
 import { ALIGN_H, ALIGN_V, colourOf, colourParts, colourValue, SCALES, setOf, skinComponentOf, withEntry, withSet, withSets } from './patchOps';
@@ -20,7 +20,7 @@ const DROP_SETTLE_MS = 500;
 type Ops = OpsHistory;
 
 /** Every element of a window a patch can name, by its key, in the tree's order with its depth. */
-export const keyedElements = (elements: readonly WindowElement[]) => {
+const keyedElements = (elements: readonly WindowElement[]) => {
     const found: { element: WindowElement; depth: number }[] = [];
 
     const visit = (list: readonly WindowElement[], depth: number) => {
@@ -136,25 +136,6 @@ export const NumberField = ({ label, value, own, onChange }: { label: string; va
         />
     </Labeled>
 );
-
-/** A text key picked by what it says or by its key: the caption becomes `${key}`. */
-export const TextKeyPicker = ({ onPick }: { onPick: (key: string) => void }) => {
-    const [ query, setQuery ] = useState('');
-    const { data } = useTextSearch(query, 1);
-    const found = query.trim().length >= 2 ? (data?.items ?? []).slice(0, 8) : [];
-
-    return (
-        <div className="flex flex-col gap-1">
-            <Input aria-label="Find a text" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a text by what it says or its key" />
-            {found.map(text => (
-                <button key={text.key} type="button" onClick={() => onPick(text.key)} className="flex gap-2 rounded px-1.5 py-0.5 text-left text-xs hover:bg-subtle">
-                    <span className="font-mono text-muted">{text.key}</span>
-                    <span className="truncate">{text.value}</span>
-                </button>
-            ))}
-        </div>
-    );
-};
 
 /** A pair param (`scale`, `align`) as two drop-downs. */
 export const PairParam = ({ label, value, own, options, onChange }: { label: string; value: unknown; own: unknown; options: [ string[], string[] ]; onChange: (pair: [ string, string ]) => void }) => {
@@ -499,10 +480,7 @@ export const VisualEditor = ({ template, part, ops, history, draft, owner, foote
                             <Labeled label="Style">
                                 <StylePicker tag={picked.tag} value={style} onChange={next => set('style', next === ownStyle ? undefined : next)} />
                             </Labeled>
-                            <Labeled label="Caption" hint={indexed?.caption ? `Its own: ${indexed.caption}` : undefined}>
-                                <Input aria-label="Caption" value={caption ?? ''} placeholder={indexed?.caption ?? ''} onChange={event => set('caption', event.target.value === '' ? undefined : event.target.value)} />
-                            </Labeled>
-                            <TextKeyPicker onPick={key => set('caption', `\${${key}}`, 'caption-key')} />
+                            <CaptionInput value={caption} own={indexed?.caption} onChange={value => set('caption', value)} />
                             {Object.keys({ ...drawnVars, ...setVars }).length > 0 && (
                                 <fieldset className="flex flex-col gap-2">
                                     <legend className="mb-1 text-xs font-medium text-muted">Variables</legend>

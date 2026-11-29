@@ -1,13 +1,14 @@
-import { AppWindow, ChevronDown, ChevronRight, Palette, Plus, Search, X } from 'lucide-react';
+import { AppWindow, ChevronDown, ChevronRight, Palette, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useTextSearch } from '#/api/gamedata';
 import { type HotelPatch, usePatches } from '#/api/noCode';
+import { type PluginClientIssue } from '#/api/plugins';
 import { type Plugin, usePluginContributions, usePlugins } from '#/api/plugins';
 import { type SkinMap, type TemplateIndex, useSkinMap, useTemplateIndex, windowOf } from '#/api/windows';
 import { useWorkingOn } from '#/appearance/workingOn';
-import { Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Loading, TextLink } from '#/components/ui';
+import { Badge, ButtonLink, EmptyState, ErrorNotice, Loading, TextLink } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { useFillHeight } from '#/lib/fillHeight';
@@ -16,9 +17,8 @@ import { useSize } from '#/lib/width';
 import { flatElements, windowName } from '#/pages/appearance/studio/windows';
 import { DesignPreview } from '#/preview/DesignPreview';
 
-import { PatchEditor, PatchRow } from '../PatchesPage';
-import { ReportCounts, ReportWords } from '../PatchReports';
-import { patchIssues } from '../reportKinds';
+import { Outdated, ReportCounts, ReportWords } from '../PatchReports';
+import { issuesOf, patchIssues } from '../reportKinds';
 import { WindowTree } from '../WindowTree';
 import { libraryAbout, libraryLabel, libraryLook, libraryOf, NITRO_LIBRARY } from './libraries';
 
@@ -183,15 +183,36 @@ const PluginWindowPatches = ({ plugin, id }: { plugin: Plugin; id: string }) => 
     );
 };
 
+/**
+ * One of the theme worked on's patches on the window, as it stands: on or off, its ops, what clients
+ * report of it and whether it names what the client no longer has. It is changed in the Theme
+ * studio, and turned off or removed on Template patches.
+ */
+const OwnPatch = ({ patch, issues }: { patch: HotelPatch; issues: readonly PluginClientIssue[] }) => {
+    const mine = issuesOf(issues, patch.template, patch.ops);
+
+    return (
+        <li className="flex flex-col gap-1 px-3 py-2.5" data-patch={patch.id}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ui">
+                <span className={cx('font-medium', patch.disabled && 'text-muted')}>{patch.name || 'Unnamed patch'}</span>
+                {patch.disabled && <Badge>off</Badge>}
+                <span className="text-xs text-muted">{plural(Array.isArray(patch.ops) ? patch.ops.length : 0, 'op')}</span>
+                {!patch.disabled && <span className="ml-auto"><ReportCounts issues={mine} /></span>}
+            </div>
+            <Outdated template={patch.template} ops={patch.ops} />
+            {!patch.disabled && <ReportWords issues={mine} />}
+        </li>
+    );
+};
+
 type Side = 'elements' | 'patches';
 
 /**
- * The window open, as nitro-studio's template editor lays one out: a bar naming it (its bundle, its
- * file, its size) with the Theme studio a click away, the window drawn by the game on a dotted canvas
- * - an element pointed at in the tree outlined there, one clicked there marked in the tree - and
- * beside it its elements as a patch names them (a key picked starts a patch on it) and the patches on
- * it with what clients report. A patch made or opened is edited in the canvas's place, with its own
- * preview.
+ * The window open, as nitro-studio's template editor lays one out, to look at: a bar naming it (its
+ * bundle, its file, its size) with the Theme studio, where it is changed, a click away; the window
+ * drawn by the game on a dotted canvas - an element pointed at in the tree outlined there, one clicked
+ * there marked in the tree - and beside it its elements as a patch names them and the patches on it
+ * with what clients report.
  */
 const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinMap | undefined; id: string }) => {
     const found = windowOf(index, id);
@@ -201,8 +222,6 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
     const { data: hotel } = usePatches(target);
     const hotelIssues = patchIssues(usePluginContributions(hotel?.key ?? '').data?.clientIssues);
     const { data: plugins } = usePlugins();
-    const [ draft, setDraft ] = useState<HotelPatch | null>(null);
-    const [ editing, setEditing ] = useState<string | null>(null);
     const [ hovered, setHovered ] = useState<string | null>(null);
     const [ picked, setPicked ] = useState<string | null>(null);
     const [ side, setSide ] = useState<Side>('elements');
@@ -210,16 +229,7 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
     const bySkin = useMemo(() => skinsByKey(skins, id), [ skins, id ]);
     const own = hotel?.patches.filter(patch => patch.template === id) ?? [];
     const others = plugins?.plugins.filter(plugin => plugin.state === 'loaded' && plugin.key !== hotel?.key) ?? [];
-    const opened = draft ?? own.find(patch => patch.id === editing) ?? null;
     const zoom = Math.max(0.2, Math.min(1, canvas.width > 0 ? (canvas.width - (CANVAS_PADDING * 2)) / DESKTOP.width : 1, canvas.height > 0 ? (canvas.height - (CANVAS_PADDING * 2) - BOARD_LABEL) / DESKTOP.height : 1));
-    const start = (key: string) => {
-        setEditing(null);
-        setDraft({ id: '', name: `${id.split('/').pop() ?? id} ${key || 'window'}`, template: id, order: null, ops: [ { element: key, set: {} } ], disabled: false });
-    };
-    const close = () => {
-        setDraft(null);
-        setEditing(null);
-    };
 
     if (!found) return <div className="grid place-items-center p-6 xl:col-span-2"><EmptyState>{`The client has no window ${id}.`}</EmptyState></div>;
 
@@ -235,32 +245,20 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
                             {nitro ? ' · drawn by Nitro itself: a patch reaches its root \'\'' : ` · ${found.width}×${found.height}`}
                         </p>
                     </div>
-                    <ButtonLink small to={`/appearance/studio?${new URLSearchParams({ window: id })}`} icon={<Palette />}>Theme studio</ButtonLink>
-                    {hotel?.canManage && <Button small icon={<Plus />} onClick={() => start('')}>New patch</Button>}
+                    {/* Changing a window is the studio's: here it is looked at. */}
+                    <ButtonLink small to={`/appearance/studio?${new URLSearchParams({ window: id })}`} icon={<Palette />}>Edit in Theme studio</ButtonLink>
                 </div>
-                {opened
-                    ? (
-                            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-                                <div className="mb-3 flex items-center gap-2">
-                                    <h3 className="text-sm font-semibold">{draft ? 'A new patch on this window' : `Editing ${opened.name}`}</h3>
-                                    <IconButton small label="Back to the window" icon={<X />} className="ml-auto" onClick={close} />
-                                </div>
-                                <PatchEditor key={opened.id || JSON.stringify(opened.ops)} patch={opened} onDone={close} />
-                            </div>
-                        )
-                    : (
-                            <div className="relative min-h-0 flex-1">
-                                <div
-                                    ref={canvasRef}
-                                    className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]"
-                                    style={{ backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' }}
-                                >
-                                    <div className="grid min-h-full w-max min-w-full place-items-center" style={{ padding: CANVAS_PADDING }}>
-                                        <DesignPreview board={windowName(index, id)} template={id} zoom={zoom} highlight={hovered} onSelect={selection => setPicked(selection.key)} />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                <div className="relative min-h-0 flex-1">
+                    <div
+                        ref={canvasRef}
+                        className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]"
+                        style={{ backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' }}
+                    >
+                        <div className="grid min-h-full w-max min-w-full place-items-center" style={{ padding: CANVAS_PADDING }}>
+                            <DesignPreview board={windowName(index, id)} template={id} zoom={zoom} highlight={hovered} onSelect={selection => setPicked(selection.key)} />
+                        </div>
+                    </div>
+                </div>
             </section>
             <aside aria-label="Its elements and patches" className="flex min-h-0 flex-col xl:border-l xl:border-line">
                 <div role="tablist" aria-label="Show" className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
@@ -280,31 +278,24 @@ const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinM
                 <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto max-xl:max-h-[60dvh]">
                     {side === 'elements' && (
                         <div className="p-2">
-                            {hotel?.canManage && <p className="px-1 pb-1.5 text-[11px] text-muted">An element&apos;s key starts a patch on it; pointing at a row outlines it on the canvas.</p>}
-                            <WindowTree elements={found.elements} skinsOf={key => bySkin.get(key) ?? []} onPick={hotel?.canManage ? start : undefined} selected={picked} onHover={setHovered} />
+                            <p className="px-1 pb-1.5 text-[11px] text-muted">Each element as a patch names it. Pointing at a row outlines it on the canvas; a click on the canvas finds it here.</p>
+                            <WindowTree elements={found.elements} skinsOf={key => bySkin.get(key) ?? []} selected={picked} onHover={setHovered} />
                         </div>
                     )}
                     {side === 'patches' && (
                         <>
                             <ul className="divide-y divide-line text-sm">
-                                {own.map(patch => (
-                                    <PatchRow
-                                        key={patch.id}
-                                        patch={patch}
-                                        issues={hotelIssues}
-                                        canManage={!!hotel?.canManage}
-                                        open={false}
-                                        onToggle={() => {
-                                            setDraft(null);
-                                            setEditing(editing === patch.id ? null : patch.id);
-                                        }}
-                                        onWindow={false}
-                                        className={cx('px-3 py-2.5', editing === patch.id && 'bg-accent-soft')}
-                                    />
-                                ))}
+                                {own.map(patch => <OwnPatch key={patch.id} patch={patch} issues={hotelIssues} />)}
                                 {others.map(plugin => <PluginWindowPatches key={plugin.key} plugin={plugin} id={id} />)}
                             </ul>
-                            {own.length === 0 && <p className="p-3 text-xs text-muted">{`No patch of ${hotel ? 'the theme worked on' : 'yours'} changes this window yet: pick an element's key under Elements to start one.`}</p>}
+                            {own.length === 0 && <p className="px-3 pt-3 text-xs text-muted">The theme worked on doesn&apos;t change this window.</p>}
+                            <p className="p-3 text-xs text-muted">
+                                {'Change it in the '}
+                                <TextLink inline to={`/appearance/studio?${new URLSearchParams({ window: id })}`}>Theme studio</TextLink>
+                                {'; turn a patch off, remove it or edit its ops on '}
+                                <TextLink inline to="/appearance/patches">Template patches</TextLink>
+                                .
+                            </p>
                         </>
                     )}
                 </div>

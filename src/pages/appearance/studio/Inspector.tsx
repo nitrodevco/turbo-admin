@@ -1,68 +1,23 @@
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ChevronRight, Type, X } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Link } from 'react-router';
 
 import { type PluginStyle, usePluginFonts } from '#/api/noCode';
-import { useTemplateIndex, windowOf } from '#/api/windows';
-import { skinsLink } from '#/appearance/styleValues';
+import { useSkinMap, useTemplateIndex, windowOf } from '#/api/windows';
 import { ImageInput } from '#/components/ImageInput';
 import { IconButton, Labeled, Select } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { ALIGN_H, ALIGN_V, colourValue, SCALES, setOf, skinComponentOf, withEntry, withSet } from '#/preview/patchOps';
-import { ColourField, keyedElements, PairParam, StylePicker, VarField } from '#/preview/VisualEditor';
+import { ColourField, PairParam, StylePicker, VarField } from '#/preview/VisualEditor';
 import { FLASH_FONT_FACES } from '#/vendor/flash-text/flashFontFaces';
 
 import { kindColour } from './editor/kinds';
+import { valuesOf } from './editor/tree';
 import type { WindowEditor } from './editor/useWindowEditor';
 import { NumField, Section, Toggle } from './inspector/fields';
 import { ancestorsOf, bindOf, elementOf, isPicture, isText, partName, textKeysOf, withBind } from './inspector/model';
 import { TextFields } from './inspector/TextFields';
 import { type StudioSelection, useStudio } from './studio';
 import { studioWindows, windowsOfPart } from './windows';
-
-/**
- * Every element a patch reaches in the window and in the parts drawn inside it, to pick one the
- * window hides or one too small to click.
- */
-const ElementPicker = () => {
-    const studio = useStudio();
-    const { data: index } = useTemplateIndex();
-    const windows = useMemo(() => (index ? studioWindows(index) : []), [ index ]);
-    const window = studio.window;
-
-    if (!index || !window) return null;
-
-    const templates = [ window, ...(windows.find(each => each.id === window)?.parts ?? []) ];
-    // An option is a template and an element key, by a bar (neither holds one).
-    const value = studio.selection?.key === undefined || studio.selection.key === null ? '' : `${studio.selection.template}|${studio.selection.key}`;
-
-    return (
-        <Select
-            aria-label="Element"
-            title="Every element a patch reaches: one the window hides, or one too small to click"
-            small
-            value={value}
-            className="w-full"
-            onChange={(event) => {
-                const [ template, key ] = event.target.value.split('|');
-                const element = keyedElements(windowOf(index, template!)?.elements ?? []).find(entry => entry.element.key === key)?.element;
-
-                if (template && element) studio.select({ window, template, key: key!, tag: element.tag, name: element.name ?? null });
-            }}
-        >
-            <option value="" disabled>Pick an element</option>
-            {templates.map(template => (
-                <optgroup key={template} label={template === window ? 'The window' : `Drawn inside: ${template.split('/').pop()}`}>
-                    {keyedElements(windowOf(index, template)?.elements ?? []).map(({ element, depth }) => (
-                        <option key={element.key} value={`${template}|${element.key}`}>
-                            {`${'  '.repeat(depth)}${element.key === '' ? 'the window' : element.key} (${element.tag}${element.hidden ? ', hidden' : ''})`}
-                        </option>
-                    ))}
-                </optgroup>
-            ))}
-        </Select>
-    );
-};
 
 /** The way down to the element: the press's own, else its keyed ancestors in the template drawing it. */
 const pathOf = (selection: StudioSelection, index: ReturnType<typeof useTemplateIndex>['data']) => {
@@ -76,18 +31,21 @@ const pathOf = (selection: StudioSelection, index: ReturnType<typeof useTemplate
     return ancestorsOf(found.elements, key).map(element => ({ template, key: element.key ?? null, tag: element.tag, name: element.name ?? null }));
 };
 
-/** The face a text is drawn in: the client's own, or a font uploaded into the theme; with `style`, of every text in that style property's text style. */
-const FontField = ({ theme, style, value, disabled, onChange }: { theme: string; style?: PluginStyle; value: string | undefined; disabled: boolean; onChange: (face: string | undefined) => void }) => {
+/**
+ * The face a text is drawn in: the client's own, or a font uploaded into the theme; with `style`, of
+ * every text in that style property's text style. Unset, it is its text style's (named), else inherited.
+ */
+const FontField = ({ theme, style, textStyle, value, disabled, onChange }: { theme: string; style?: PluginStyle; textStyle: string; value: string | undefined; disabled: boolean; onChange: (face: string | undefined) => void }) => {
     const { data } = usePluginFonts(theme);
     const client = [ ...new Set(FLASH_FONT_FACES.map(face => face.family)) ];
     const uploaded = (data?.fonts ?? []).map(font => font.family).filter(family => !client.includes(family));
 
     return (
-        <Labeled label="Font" hint={style ? `${style.label ?? style.name}: every text drawn in this style, in each window.` : 'This text only. Upload a font on Images > Fonts to pick it here.'}>
+        <Labeled label="Font">
             <span className="flex items-center gap-2">
                 <Type className="size-4 text-muted" />
-                <Select aria-label="Font" small value={value ?? ''} disabled={disabled} onChange={event => onChange(event.target.value || undefined)} className="flex-1">
-                    <option value="">Its own</option>
+                <Select aria-label="Font" title={style ? `${style.label ?? style.name}: every text in this style, in each window` : undefined} small value={value ?? ''} disabled={disabled} onChange={event => onChange(event.target.value || undefined)} className="flex-1">
+                    <option value="">{textStyle || 'Inherited'}</option>
                     <optgroup label="The client's">
                         {client.map(family => <option key={family} value={family}>{family}</option>)}
                     </optgroup>
@@ -102,9 +60,18 @@ const FontField = ({ theme, style, value, disabled, onChange }: { theme: string;
     );
 };
 
-/** Lines up the picked elements (two or more) by an edge or their centres, or spreads three or more evenly: nitro-studio's row of them. */
+/** The window types that place their children themselves (a list's rows, a grid's items): a child's own x and y do nothing. */
+const PLACES_CHILDREN = /itemlist|itemgrid|selector_list|boxsizer/;
+
+/**
+ * Lines up the picked elements by an edge or their centres, or spreads them evenly: nitro-studio's
+ * row of them, there only with two or more picked (the spreading with three or more).
+ */
 const AlignBar = ({ editor, disabled }: { editor: WindowEditor; disabled: boolean }) => {
     const count = editor.selected.filter(each => each.key !== '').length;
+
+    if (count < 2) return null;
+
     const buttons: [ string, ReactNode, () => void, number ][] = [
         [ 'Align left edges', <AlignStartVertical key="l" />, () => editor.align('left'), 2 ],
         [ 'Align centres across', <AlignCenterVertical key="c" />, () => editor.align('centerH'), 2 ],
@@ -117,14 +84,14 @@ const AlignBar = ({ editor, disabled }: { editor: WindowEditor; disabled: boolea
     ];
 
     return (
-        <div role="toolbar" aria-label="Arrange" className="flex items-center justify-between rounded-md bg-subtle p-0.5" title={count < 2 ? 'Pick two or more (shift-click) to line them up' : undefined}>
-            {buttons.map(([ label, icon, onClick, least ]) => (
+        <div role="toolbar" aria-label="Arrange" className="flex items-center justify-between rounded-md bg-subtle p-0.5">
+            {buttons.filter(([ , , , least ]) => count >= least).map(([ label, icon, onClick ]) => (
                 <button
                     key={label}
                     type="button"
                     title={label}
                     aria-label={label}
-                    disabled={disabled || count < least}
+                    disabled={disabled}
                     onClick={onClick}
                     className="grid h-6 flex-1 place-items-center rounded text-muted transition-colors hover:bg-surface hover:text-ink disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5"
                 >
@@ -139,13 +106,17 @@ const AlignBar = ({ editor, disabled }: { editor: WindowEditor; disabled: boolea
  * The picked element, edited where it is drawn, as nitro-studio's inspector has it: its kind and name
  * at the top with the way down to it (window > part > element, a part named as players know it and
  * how many windows share it; a step pressed edits that one), then its sections - its place and size,
- * its look (colour, the skin it is drawn in - whose art is Windows & skins' - its picture), what it
- * says (its texts and font), its variables and how it follows a resize. Each change is unsaved until
- * the studio's Save, and drawn in the preview at once. With nothing picked, the window itself.
+ * its look (colour, the skin it is drawn in, its picture), what it says (its texts and font), its
+ * variables and how it follows a resize. Only what can change the element is offered: no skin for a
+ * kind no skin is drawn for, no colour where it neither fills nor tints, no place where its list
+ * places it (unless the theme already sets one, to take it back). Each change is unsaved until the
+ * studio's Save, and drawn in the preview at once. With nothing picked, the window itself; elements
+ * are picked in Layers or on the canvas.
  */
 export const Inspector = ({ editor }: { editor: WindowEditor }) => {
     const studio = useStudio();
     const { data: index } = useTemplateIndex();
+    const skins = useSkinMap().data;
     const windows = useMemo(() => (index ? studioWindows(index) : []), [ index ]);
     const selection = studio.selection;
     const path = useMemo(() => (selection ? pathOf(selection, index) : []), [ selection, index ]);
@@ -192,6 +163,19 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
     const textStyle = String(setVars.text_style ?? drawnVars.text_style ?? ((tag === 'frame') && (key === '') ? 'u_frame_title' : ''));
     const styleFont = studio.styles.find(entry => (entry.type === 'font') && (entry.variable[0] === 'text.styles.overrides') && (entry.variable[1] === textStyle));
     const texts = isText(tag, caption ?? indexed?.caption);
+    // What the element is in the editor's tree (the picked one): its parent, and what the theme set on one it added.
+    const node = picked && editor.primary && (editor.primary.tree.template === template) ? editor.primary : undefined;
+    const added = node ? valuesOf(node.tree, studio.ops(node.tree.template), node.node) : undefined;
+    // Skins drawn for its kind, and the one it is drawn in: a skin's colour is the element's when the skin is tinted.
+    const component = skinComponentOf(tag);
+    const hasSkins = Object.values(skins?.skins ?? {}).some(skin => skin.component === component);
+    const tinted = style !== undefined && !!skins?.skins[`${component}:${style}`]?.tintColor;
+    // Its colour is its fill (Flash's `background`, an alpha the client keeps only while it fills) or its skin's tint.
+    const drawnColour = colourValue(drawn?.color ?? null);
+    const fills = values.background === true || added?.background === true || (drawnColour !== null && (drawnColour >>> 24) > 0);
+    const showColour = key === '' || tinted || fills || values.color !== undefined;
+    const showSkin = hasSkins || values.style !== undefined;
+    const placed = PLACES_CHILDREN.test(node?.node.parent?.tag ?? '') && values.x === undefined && values.y === undefined;
 
     return (
         <div aria-label="Inspector">
@@ -228,12 +212,10 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
                         })}
                     </nav>
                 )}
-                <ElementPicker />
                 {part && (
                     <p className="rounded-md bg-subtle px-2 py-1.5 text-[11px]">
                         {`${nameOf(part)} is drawn inside ${nameOf(studio.window)}`}
-                        {sharedBy > 1 && <span className="ml-1 rounded bg-warn-soft px-1 font-medium text-warn">{`shared by ${sharedBy} windows`}</span>}
-                        <span className="block text-muted">{sharedBy > 1 ? 'A change here shows in each of them: a theme patches a part everywhere it is drawn, not one window\'s copy of it.' : 'A theme patches a part everywhere it is drawn.'}</span>
+                        {sharedBy > 1 && <span className="ml-1 rounded bg-warn-soft px-1 font-medium text-warn" title="A change here shows in each of them">{`shared by ${sharedBy} windows`}</span>}
                     </p>
                 )}
                 {key === null && <p className="text-[11px] text-muted">No patch reaches it. Pick what is around it.</p>}
@@ -244,43 +226,52 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
                         <Section title="Layout">
                             <AlignBar editor={editor} disabled={disabled} />
                             <div className="grid grid-cols-2 gap-1.5">
-                                <NumField label="X" title="X: across from its parent's left" value={values.x} own={own?.x} disabled={disabled} onChange={value => set('x', value)} />
-                                <NumField label="Y" title="Y: down from its parent's top" value={values.y} own={own?.y} disabled={disabled} onChange={value => set('y', value)} />
+                                {!placed && (
+                                    <>
+                                        <NumField label="X" title="X: across from its parent's left" value={values.x} own={own?.x} disabled={disabled} onChange={value => set('x', value)} />
+                                        <NumField label="Y" title="Y: down from its parent's top" value={values.y} own={own?.y} disabled={disabled} onChange={value => set('y', value)} />
+                                    </>
+                                )}
                                 <NumField label="W" title="Width" value={values.width} own={own?.width} disabled={disabled} onChange={value => set('width', value)} />
                                 <NumField label="H" title="Height" value={values.height} own={own?.height} disabled={disabled} onChange={value => set('height', value)} />
                             </div>
-                            <Toggle label="Hidden" hint={ownHidden ? 'Hidden until the window\'s code shows it' : undefined} checked={hidden} disabled={disabled} onChange={on => set('hidden', on === ownHidden ? undefined : on)} />
+                            <Toggle label="Hidden" checked={hidden} disabled={disabled} onChange={on => set('hidden', on === ownHidden ? undefined : on)} />
                         </Section>
                     )}
-                    <Section title="Look">
-                        <ColourField label={key === '' && tag === 'frame' ? 'Window colour' : 'Colour'} value={colourValue(values.color ?? null)} own={colourValue(drawn?.color ?? null)} onChange={argb => set('color', argb)} onReset={() => set('color', undefined, 'color-reset')} />
-                        <Labeled label="Skin" group hint={<Link to={skinsLink(style === undefined ? skinComponentOf(tag) : `${skinComponentOf(tag)}:${style}`)} className="text-accent hover:underline">Its art is changed under Windows &amp; skins &gt; Skins</Link>}>
-                            <StylePicker tag={tag} value={style} onChange={next => set('style', next === ownStyle ? undefined : next)} />
-                        </Labeled>
-                        {isPicture(tag) && (
-                            <Labeled label="Picture">
-                                <ImageInput
-                                    value={typeof picture === 'string' ? picture : ''}
-                                    disabled={disabled}
-                                    onChange={next => setOps(withBind(ops, key, 'asset', next || undefined), 'asset')}
-                                    accept={{ shapes: [ 'plugin' ], plugin: studio.theme, usedIn: 'theme.patch' }}
-                                    title={`The picture of ${key || 'the window'}`}
-                                />
-                            </Labeled>
-                        )}
-                    </Section>
+                    {(showColour || showSkin || isPicture(tag)) && (
+                        <Section title="Look">
+                            {showColour && <ColourField label={key === '' && tag === 'frame' ? 'Window colour' : 'Colour'} value={colourValue(values.color ?? null)} own={drawnColour} onChange={argb => set('color', argb)} onReset={() => set('color', undefined, 'color-reset')} />}
+                            {showSkin && (
+                                <Labeled label="Skin" group>
+                                    <StylePicker tag={tag} value={style} onChange={next => set('style', next === ownStyle ? undefined : next)} />
+                                </Labeled>
+                            )}
+                            {isPicture(tag) && (
+                                <Labeled label="Picture">
+                                    <ImageInput
+                                        value={typeof picture === 'string' ? picture : ''}
+                                        disabled={disabled}
+                                        onChange={next => setOps(withBind(ops, key, 'asset', next || undefined), 'asset')}
+                                        accept={{ shapes: [ 'plugin' ], plugin: studio.theme, usedIn: 'theme.patch' }}
+                                        title={`The picture of ${key || 'the window'}`}
+                                    />
+                                </Labeled>
+                            )}
+                        </Section>
+                    )}
                     {(textKeys.length > 0 || texts || typeof values.caption === 'string') && (
-                        <Section title="Text" count={textKeys.length}>
+                        <Section title="Text">
                             <TextFields
-                                keys={textKeys}
+                                draws={texts}
                                 shown={(picked ? selection?.texts : undefined) ?? {}}
                                 caption={typeof values.caption === 'string' ? values.caption : undefined}
                                 ownCaption={caption ?? indexed?.caption}
                                 onCaption={value => set('caption', value)}
+                                variableKeys={indexed?.texts ?? []}
                             />
                             {texts && (styleFont
-                                ? <FontField theme={studio.theme} style={styleFont} disabled={disabled} value={studio.style(styleFont.name) ?? undefined} onChange={next => studio.setStyle(styleFont.name, next ?? null, `style:${styleFont.name}`)} />
-                                : <FontField theme={studio.theme} disabled={disabled} value={typeof setVars.font_face === 'string' ? setVars.font_face : undefined} onChange={next => setOps(withEntry(ops, key, 'vars', 'font_face', next), 'font')} />)}
+                                ? <FontField theme={studio.theme} style={styleFont} textStyle={textStyle} disabled={disabled} value={studio.style(styleFont.name) ?? undefined} onChange={next => studio.setStyle(styleFont.name, next ?? null, `style:${styleFont.name}`)} />
+                                : <FontField theme={studio.theme} textStyle={textStyle} disabled={disabled} value={typeof setVars.font_face === 'string' ? setVars.font_face : undefined} onChange={next => setOps(withEntry(ops, key, 'vars', 'font_face', next), 'font')} />)}
                         </Section>
                     )}
                     {shownVars.length > 0 && (

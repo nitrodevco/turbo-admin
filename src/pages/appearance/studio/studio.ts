@@ -30,8 +30,11 @@ const GROUP_MS = 1500;
 
 export interface DraftHistory {
     draft: StudioDraft;
-    /** The draft changed to `next`: a step back, or part of the last one when it is of the same `group`. */
-    change: (next: StudioDraft, group?: string) => void;
+    /**
+     * The draft changed to `next`, or to what `next` makes of the latest draft (so two changes in one
+     * handler both land): a step back, or part of the last one when it is of the same `group`.
+     */
+    change: (next: StudioDraft | ((was: StudioDraft) => StudioDraft), group?: string) => void;
     undo: () => void;
     redo: () => void;
     /** Nothing unsaved again (after Save, or Discard). */
@@ -52,7 +55,7 @@ export const useDraftHistory = (): DraftHistory => {
             const joined = !!group && !!last.current && (last.current.group === group) && (now - last.current.at < GROUP_MS);
 
             last.current = group ? { group, at: now } : null;
-            setState(was => ({ draft: next, past: joined ? was.past : [ ...was.past, was.draft ], future: [] }));
+            setState(was => ({ draft: typeof next === 'function' ? next(was.draft) : next, past: joined ? was.past : [ ...was.past, was.draft ], future: [] }));
         },
         undo: () => {
             last.current = null;

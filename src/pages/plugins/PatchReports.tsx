@@ -1,7 +1,9 @@
 import { TriangleAlert } from 'lucide-react';
 
 import type { PluginClientIssue } from '#/api/plugins';
+import { useTemplateIndex } from '#/api/windows';
 import { Badge } from '#/components/ui';
+import { outdatedReasons } from '#/pages/appearance/outdated';
 
 import { REPORT_KINDS } from './reportKinds';
 
@@ -33,3 +35,16 @@ export const ReportWords = ({ issues }: { issues: readonly PluginClientIssue[] }
             {issue.message}
         </p>
     ));
+
+/** What a patch names that the client the hotel runs no longer has: a window or an element a client update renamed or took out. */
+export const Outdated = ({ template, ops }: { template: string; ops: unknown }) => {
+    const { data: index } = useTemplateIndex();
+    const reasons = index ? outdatedReasons(index, template, ops) : [];
+
+    return reasons.map(reason => (
+        <p key={reason.element ?? ''} className="flex flex-wrap items-center gap-1.5 text-xs text-bad">
+            <Badge tone="red">outdated</Badge>
+            {reason.text}
+        </p>
+    ));
+};

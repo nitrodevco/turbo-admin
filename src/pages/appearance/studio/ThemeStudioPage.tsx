@@ -248,7 +248,7 @@ export const ThemeStudioPage = () => {
     };
 
     // A change made answers the offer of a kept draft: the new draft is the one kept from then on.
-    const change = (next: StudioDraft, group?: string) => {
+    const change = (next: (was: StudioDraft) => StudioDraft, group?: string) => {
         if (answered !== theme) setAnswered(theme);
 
         history.change(next, group);
@@ -264,13 +264,13 @@ export const ThemeStudioPage = () => {
         selection,
         select: setSelection,
         ops: template => draft.patches[template] ?? opsOf(patchOn(patches, template)),
-        changeOps: (template, next, group) => change({ ...draft, patches: next === undefined ? without(draft.patches, template) : { ...draft.patches, [template]: next } }, group),
-        changeManyOps: (next, group) => change({ ...draft, patches: { ...draft.patches, ...next } }, group),
+        changeOps: (template, next, group) => change(was => ({ ...was, patches: next === undefined ? without(was.patches, template) : { ...was.patches, [template]: next } }), group),
+        changeManyOps: (next, group) => change(was => ({ ...was, patches: { ...was.patches, ...next } }), group),
         styles,
         style: name => (name in draft.styles ? draft.styles[name]! : styles.find(style => style.name === name)?.value ?? null),
-        setStyle: (name, value, group) => change({ ...draft, styles: value === undefined ? without(draft.styles, name) : { ...draft.styles, [name]: value } }, group),
+        setStyle: (name, value, group) => change(was => ({ ...was, styles: value === undefined ? without(was.styles, name) : { ...was.styles, [name]: value } }), group),
         text: key => draft.texts[key],
-        setText: (key, value, group) => change({ ...draft, texts: value === undefined ? without(draft.texts, key) : { ...draft.texts, [key]: value } }, group),
+        setText: (key, value, group) => change(was => ({ ...was, texts: value === undefined ? without(was.texts, key) : { ...was.texts, [key]: value } }), group),
         rects,
         pick: (x, y) => controls.current?.pick(x, y),
     };
@@ -303,7 +303,7 @@ export const ThemeStudioPage = () => {
         return { patches: { [theme]: { patches: files, ...(filesBase ? { base: filesBase } : {}) } }, styles: drawn.styles, variables: drawn.variables ?? [], texts: intoTheme ? { ...themeTexts, ...draft.texts } : draft.texts, windows: ownFiles };
     }, [ patches, draft, styles, fonts, theme, intoTheme, themeTexts, filesBase, ownFiles ]);
 
-    const changeWindow = (name: string, file: DataWindowFile | null, group?: string) => change({ ...draft, windows: { ...draft.windows, [name]: file } }, group);
+    const changeWindow = (name: string, file: DataWindowFile | null, group?: string) => change(was => ({ ...was, windows: { ...was.windows, [name]: file } }), group);
 
     const createWindow = (name: string, file: DataWindowFile) => {
         changeWindow(name, file);
@@ -516,7 +516,7 @@ export const ThemeStudioPage = () => {
 
     return (
         <StudioContext value={studio}>
-            <PageHeader wide title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
+            <PageHeader title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
                 <WorkingOnPicker header onPick={pickTheme} />
             </PageHeader>
             <PageBody wide still className="flex flex-col gap-3">

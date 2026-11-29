@@ -22,23 +22,10 @@ import { useOpsHistory } from '#/preview/opsHistory';
 import { VisualEditor } from '#/preview/VisualEditor';
 
 import { PackageDialog } from './PackageDialog';
-import { ReportCounts, ReportWords } from './PatchReports';
+import { Outdated, ReportCounts, ReportWords } from './PatchReports';
 import { PatchTest } from './PatchTest';
 import { PLUGIN_STATES } from './pluginStates';
 import { issuesOf, patchIssues } from './reportKinds';
-
-/** What of a patch is gone from the client the hotel runs, said in place (Outdated patches lists them all). */
-const Outdated = ({ template, ops }: { template: string; ops: unknown }) => {
-    const { data: index } = useTemplateIndex();
-    const reasons = index ? outdatedReasons(index, template, ops) : [];
-
-    return reasons.map(reason => (
-        <p key={reason.element ?? ''} className="flex flex-wrap items-center gap-1.5 text-xs text-bad">
-            <Badge tone="red">outdated</Badge>
-            {reason.text}
-        </p>
-    ));
-};
 
 /** A plugin action's answer as a toast: what it did, or why not. */
 const said = { onSuccess: (answer: PluginActionResponse) => (answer.ok ? toast(answer.message) : toastError(new Error(answer.message))), onError: toastError };
@@ -65,7 +52,7 @@ const readPasted = (text: string): { template?: string; ops: unknown } | null =>
 };
 
 /** A patch's form; a `patch` with no id (a draft from the windows browser) is saved as a new one. */
-export const PatchEditor = ({ patch, onDone }: { patch: HotelPatch | null; onDone: () => void }) => {
+const PatchEditor = ({ patch, onDone }: { patch: HotelPatch | null; onDone: () => void }) => {
     const [ name, setName ] = useState(patch?.name ?? '');
     const [ template, setTemplate ] = useState(patch?.template ?? '');
     const [ order, setOrder ] = useState(patch?.order === null || patch?.order === undefined ? '' : String(patch.order));
@@ -150,17 +137,14 @@ export const PatchEditor = ({ patch, onDone }: { patch: HotelPatch | null; onDon
 /**
  * One of the working-on theme's patches: its name, which opens its editor under it; its window and
  * ops; what clients report of it; and what of it a client update took away. Turned off or on, and
- * removed, from its row. Template patches lists them all; Windows & skins those on one window.
+ * removed, from its row.
  */
-export const PatchRow = ({ patch, issues, canManage, open, onToggle, onWindow = true, className }: {
+const PatchRow = ({ patch, issues, canManage, open, onToggle }: {
     patch: HotelPatch;
     issues: readonly PluginClientIssue[];
     canManage: boolean;
     open: boolean;
     onToggle: () => void;
-    /** Whether the row names its window: not where the page is about one window already. */
-    onWindow?: boolean;
-    className?: string;
 }) => {
     const { key: target } = useWorkingOn();
     const save = useSavePatch(target);
@@ -168,7 +152,7 @@ export const PatchRow = ({ patch, issues, canManage, open, onToggle, onWindow = 
     const mine = issuesOf(issues, patch.template, patch.ops);
 
     return (
-        <li className={cx('flex flex-col gap-2 px-4 py-3', className)} data-patch={patch.id}>
+        <li className="flex flex-col gap-2 px-4 py-3" data-patch={patch.id}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <button
                     type="button"
@@ -181,8 +165,8 @@ export const PatchRow = ({ patch, issues, canManage, open, onToggle, onWindow = 
                 </button>
                 {patch.disabled && <Badge>off</Badge>}
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-                    {onWindow && <Link to={`/appearance/studio?${new URLSearchParams({ window: patch.template })}`} className="truncate font-mono hover:text-accent">{patch.template}</Link>}
-                    {onWindow && <span aria-hidden>·</span>}
+                    <Link to={`/appearance/studio?${new URLSearchParams({ window: patch.template })}`} className="truncate font-mono hover:text-accent">{patch.template}</Link>
+                    <span aria-hidden>·</span>
                     <span className="shrink-0">{plural(Array.isArray(patch.ops) ? patch.ops.length : 0, 'op')}</span>
                 </span>
                 <span className="ml-auto flex items-center gap-2">
