@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { useApprovalCount } from '#/api/approvals';
 import { useSession } from '#/auth/session';
 import { useModalDialog } from '#/components/dialog';
+import { useSwipeToClose } from '#/components/swipeToClose';
 import { Label } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { setTheme, useTheme } from '#/lib/theme';
@@ -111,8 +112,8 @@ const MoreTile = ({ entry, active, onPick }: { entry: ShownEntry; active: boolea
 /**
  * Every place, on a phone: a sheet risen from the tab bar's More with the search at its top, the
  * hotel's state (its controls a tap away), the places in their sections, and your account, the
- * theme and signing out at its foot. It closes on a place picked, on a tap outside it, on Escape
- * and when the page changes.
+ * theme and signing out at its foot. It closes on a place picked, on Close (pinned at its top), on
+ * a pull down, on a tap outside it, on Escape and when the page changes.
  */
 export const MoreSheet = () => {
     const open = useMoreSheet(state => state.open);
@@ -126,6 +127,8 @@ export const MoreSheet = () => {
     const name = useSession(state => state.session?.player.name);
     const theme = useTheme();
     const signOut = useSignOut();
+
+    useSwipeToClose(ref, close);
 
     // Opened, the sheet holds the focus itself: given to its first link, Safari on a phone rings it after a tap.
     useEffect(() => {
@@ -141,23 +144,26 @@ export const MoreSheet = () => {
             className="mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-none animate-sheet overflow-y-auto overscroll-contain rounded-t-2xl border border-b-0 border-line bg-chrome p-0 text-ink shadow-overlay outline-none sm:mx-auto sm:max-w-xl lg:hidden"
         >
             {open && (
-                <nav aria-label="Every place" className="flex flex-col gap-5 px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                    <div aria-hidden className="mx-auto h-1 w-10 shrink-0 rounded-full bg-line" />
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                close();
-                                openSearch(true);
-                            }}
-                            className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 text-left text-base text-muted"
-                        >
-                            <Search className="size-[18px] shrink-0" />
-                            Search players, rooms, pages
-                        </button>
-                        <button type="button" onClick={close} aria-label="Close" className="grid size-11 shrink-0 place-items-center rounded-xl text-muted active:bg-subtle">
-                            <X className="size-5" />
-                        </button>
+                <nav aria-label="Every place" className="flex flex-col gap-5 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                    {/* Pinned, so Close and the handle (a pull down here closes the sheet) stay in reach however far down the places are scrolled. */}
+                    <div data-sheet-handle className="sticky top-0 z-10 -mx-4 -mb-3 flex flex-col gap-5 bg-chrome px-4 pt-2 pb-3">
+                        <div aria-hidden className="mx-auto h-1 w-10 shrink-0 rounded-full bg-line" />
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    close();
+                                    openSearch(true);
+                                }}
+                                className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-surface px-3 text-left text-base text-muted"
+                            >
+                                <Search className="size-[18px] shrink-0" />
+                                Search players, rooms, pages
+                            </button>
+                            <button type="button" onClick={close} aria-label="Close" className="grid size-11 shrink-0 place-items-center rounded-xl text-muted active:bg-subtle">
+                                <X className="size-5" />
+                            </button>
+                        </div>
                     </div>
                     <div className="-mx-3 flex flex-col">
                         <HotelStatusCard />

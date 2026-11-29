@@ -3,14 +3,18 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cx } from '#/lib/cx';
 
 import { useModalDialog } from './dialog';
+import { BELOW_SM, useSwipeToClose } from './swipeToClose';
 
 /**
  * A short list of choices that rises from the bottom of a phone's screen (and opens in the middle
  * of a bigger one): the actions on one player, the rest of the menu. The browser's own modal
- * dialog, so focus stays in it and Escape closes it; a tap outside it closes it too.
+ * dialog, so focus stays in it and Escape closes it; a tap outside it closes it too, and on a
+ * phone so does pulling it back down.
  */
 export const Sheet = ({ title, open, onClose, children }: { title: ReactNode; open: boolean; onClose: () => void; children: ReactNode }) => {
     const dialog = useModalDialog(open, onClose);
+
+    useSwipeToClose(dialog.ref, onClose, BELOW_SM);
 
     return (
         <dialog

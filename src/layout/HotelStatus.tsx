@@ -3,6 +3,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { useLive } from '#/api/live';
 import { useDashboard, useHotelAbilities } from '#/api/queries';
 import { useModalDialog } from '#/components/dialog';
+import { BELOW_SM, useSwipeToClose } from '#/components/swipeToClose';
 import { cx } from '#/lib/cx';
 import { formatClock } from '#/lib/time';
 import { HotelControls } from '#/pages/HotelControls';
@@ -67,15 +68,18 @@ export const HotelStatusCard = () => {
 
 /**
  * The hotel's controls, wherever they are opened from: an alert to everyone, maintenance, a
- * shutdown and the welcome message. A sheet from the bottom of a phone, a panel in the middle of a
- * bigger screen.
+ * shutdown and the welcome message. A sheet from the bottom of a phone (pulled down, it closes), a
+ * panel in the middle of a bigger screen.
  */
 export const HotelSheet = () => {
     const open = useHotelSheet(state => state.open);
     const setOpen = useHotelSheet(state => state.setOpen);
+    const close = () => setOpen(false);
     const { data } = useDashboard();
-    const dialog = useModalDialog(open, () => setOpen(false));
+    const dialog = useModalDialog(open, close);
     const phase = data ? phaseOf(data.availability) : null;
+
+    useSwipeToClose(dialog.ref, close, BELOW_SM);
 
     return (
         <dialog
@@ -84,21 +88,24 @@ export const HotelSheet = () => {
             className="mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-none animate-sheet overflow-y-auto rounded-t-2xl border border-line bg-surface p-0 text-ink shadow-overlay sm:m-auto sm:max-w-lg sm:animate-rise sm:rounded-2xl"
         >
             {open && data && phase && (
-                <div className="flex flex-col gap-3 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4">
-                    <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line sm:hidden" />
-                    <div className="flex items-center gap-3 px-1">
-                        <Dot tone={phase.tone} pulse={phase.tone !== 'good'} />
-                        <div className="min-w-0 flex-1">
-                            <h2 className="text-base font-semibold">Hotel controls</h2>
-                            <p className={cx('text-xs', TEXT[phase.tone])}>
-                                {phase.label}
-                                {data.availabilityAtUtc && ` at ${formatClock(data.availabilityAtUtc)}`}
-                                <span className="text-muted"> · {data.playersOnline.toLocaleString()} online</span>
-                            </p>
+                <div className="flex flex-col gap-3 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-4 sm:pb-4">
+                    {/* Pinned, so Close and the handle (a pull down here closes the sheet) stay in reach however far down the controls are scrolled. */}
+                    <div data-sheet-handle className="sticky top-0 z-10 -mx-3 -mb-3 flex flex-col gap-3 bg-surface px-3 pt-2 pb-3 sm:-mx-4 sm:px-4 sm:pt-4">
+                        <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-line sm:hidden" />
+                        <div className="flex items-center gap-3 px-1">
+                            <Dot tone={phase.tone} pulse={phase.tone !== 'good'} />
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-base font-semibold">Hotel controls</h2>
+                                <p className={cx('text-xs', TEXT[phase.tone])}>
+                                    {phase.label}
+                                    {data.availabilityAtUtc && ` at ${formatClock(data.availabilityAtUtc)}`}
+                                    <span className="text-muted"> · {data.playersOnline.toLocaleString()} online</span>
+                                </p>
+                            </div>
+                            <button type="button" onClick={close} aria-label="Close" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink">
+                                <X className="size-4" />
+                            </button>
                         </div>
-                        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink">
-                            <X className="size-4" />
-                        </button>
                     </div>
                     <HotelControls phase={data.availability} atUtc={data.availabilityAtUtc} />
                 </div>

@@ -4,15 +4,20 @@ import { cx } from '#/lib/cx';
 
 import { useAsking } from './confirm';
 import { useModalDialog } from './dialog';
+import { BELOW_SM, useSwipeToClose } from './swipeToClose';
 import { Button } from './ui';
 
 /**
  * Where a question is asked, mounted once in the shell: a sheet from the bottom of a phone, a card
- * in the middle of a bigger screen. Enter goes ahead, Escape or a tap outside turns it down.
+ * in the middle of a bigger screen. Enter goes ahead, Escape, a tap outside or (on a phone) a pull
+ * down turns it down.
  */
 export const ConfirmHost = () => {
     const asking = useAsking(state => state.asking);
-    const dialog = useModalDialog(!!asking, () => asking?.answer(false));
+    const decline = () => asking?.answer(false);
+    const dialog = useModalDialog(!!asking, decline);
+
+    useSwipeToClose(dialog.ref, decline, BELOW_SM);
 
     return (
         <dialog
