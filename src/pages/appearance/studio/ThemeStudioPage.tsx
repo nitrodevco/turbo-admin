@@ -38,12 +38,11 @@ import { useWindowEditor } from './editor/useWindowEditor';
 import { zoomStep } from './editor/zoom';
 import { Inspector } from './Inspector';
 import { Section } from './inspector/fields';
-import { partName } from './inspector/model';
 import { NewWindowDialog } from './NewWindowDialog';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
-import { HUD_WINDOW, studioWindows } from './windows';
+import { HUD_WINDOW, studioWindows, templateName } from './windows';
 
 /** The inspector's tabs: the picked element, the theme's own settings, and everything it changes. */
 const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' } ];
@@ -109,7 +108,8 @@ const Welcome = ({ windows, changed }: { windows: number; changed: number }) => 
 
 /**
  * Theme studio: one place to restyle the game, laid out as nitro-studio's template editor. On the
- * left the windows by area (the theme's own first) and the open window's layers; in the middle the
+ * left the windows by area (the theme's own first), each with the parts drawn inside it, and the
+ * layers of the open window or of the part picked under it (or holding what is picked); in the middle the
  * window drawn by the game, with its content, on a canvas under the editor's bar; on the right the
  * inspector for what is picked (anything in the window, the parts other templates draw inside it
  * too), the theme's settings (its colours, fonts and art) and everything it changes by window. Every
@@ -139,6 +139,9 @@ export const ThemeStudioPage = () => {
     const [ hostStates, setHostStates ] = useState<Record<string, DesignState[]>>({});
     const listed = windows.find(window => window.id === windowId);
     const shownWindow = listed && !listed.states.length && hostStates[listed.id] ? { ...listed, states: hostStates[listed.id]! } : listed;
+    // The part drawn inside the window whose layers are shown (picked under the window, or the part a link asked for); none for the window's own.
+    const askedPart = params.get('part') ?? (asked !== windowId ? asked : null);
+    const part = askedPart && shownWindow?.parts.includes(askedPart) ? askedPart : null;
     const { data: patchData, error: patchError } = usePatches(theme);
     const { data: read } = usePluginStyles(theme);
     const ownFonts = usePluginFonts(theme).data?.fonts;
@@ -197,17 +200,20 @@ export const ThemeStudioPage = () => {
     const pane: Pane = chosenPane?.window === windowId ? chosenPane.pane : windowId ? 'canvas' : 'windows';
     const paneClass = (of: Pane) => (pane === of ? 'max-xl:flex-1' : 'max-xl:hidden');
 
-    // The windows the theme changes (saved or not): those its patches reach (or a part drawn inside them), and its own.
-    const changed = useMemo(() => {
-        const patched = new Set(patches.filter(patch => !patch.disabled && opsOf(patch).length).map(patch => patch.template));
+    // The templates the theme's patches reach (saved or not), a window's or a part's.
+    const patched = useMemo(() => {
+        const templates = new Set(patches.filter(patch => !patch.disabled && opsOf(patch).length).map(patch => patch.template));
 
         for (const [ template, ops ] of Object.entries(draft.patches)) {
-            if (ops.length) patched.add(template);
-            else patched.delete(template);
+            if (ops.length) templates.add(template);
+            else templates.delete(template);
         }
 
-        return new Set(windows.filter(window => window.area === OWN_WINDOWS_AREA || patched.has(window.id) || window.parts.some(part => patched.has(part))).map(window => window.id));
-    }, [ patches, draft.patches, windows ]);
+        return templates;
+    }, [ patches, draft.patches ]);
+
+    // The windows the theme changes: those its patches reach (or a part drawn inside them), and its own.
+    const changed = useMemo(() => new Set(windows.filter(window => window.area === OWN_WINDOWS_AREA || patched.has(window.id) || window.parts.some(each => patched.has(each))).map(window => window.id)), [ patched, windows ]);
 
     const setParam = (changes: Record<string, string | null>) => setParams((previous) => {
         const next = new URLSearchParams(previous);
@@ -241,10 +247,30 @@ export const ThemeStudioPage = () => {
         return () => window.removeEventListener('beforeunload', onLeave);
     }, [ unsaved ]);
 
-    const pickWindow = (id: string) => {
+    /** A window shown, with the layers of a part drawn inside it or its own; the window shown already keeps its state and what is picked. */
+    const showWindow = (id: string, drawn: string | null) => {
+        if (id === windowId) {
+            setParam({ window: id, part: drawn });
+
+            return;
+        }
+
         setSelection(null);
         setHovered(null);
-        setParam({ window: id, state: null });
+        setParam({ window: id, state: null, part: drawn });
+    };
+
+    const pickWindow = (id: string) => showWindow(id, null);
+
+    // What is picked (on the canvas, in Layers, by the marquee) has its layers shown: the window's own, or those of the part it is in.
+    const select = (next: StudioSelection | null) => {
+        setSelection(next);
+
+        if (!next || !windowId || (next.window !== windowId)) return;
+
+        const drawn = next.template === windowId ? null : next.template;
+
+        if ((drawn !== part) && ((drawn === null) || shownWindow?.parts.includes(drawn))) setParam({ window: windowId, part: drawn });
     };
 
     // A change made answers the offer of a kept draft: the new draft is the one kept from then on.
@@ -262,7 +288,7 @@ export const ThemeStudioPage = () => {
         window: windowId,
         index,
         selection,
-        select: setSelection,
+        select,
         ops: template => draft.patches[template] ?? opsOf(patchOn(patches, template)),
         changeOps: (template, next, group) => change(was => ({ ...was, patches: next === undefined ? without(was.patches, template) : { ...was.patches, [template]: next } }), group),
         changeManyOps: (next, group) => change(was => ({ ...was, patches: { ...was.patches, ...next } }), group),
@@ -277,7 +303,7 @@ export const ThemeStudioPage = () => {
 
     // `index` here is the merged one `studio.index` carries (the theme's own windows in it): read directly, as the compiler
     // refuses reading `studio` (it holds the preview's controls ref) during render.
-    const editor = useWindowEditor(studio, index, shownWindow?.parts ?? [], template => windows.find(window => window.id === template)?.name ?? index?.parts?.[template]?.name ?? partName(template));
+    const editor = useWindowEditor(studio, index, shownWindow?.parts ?? [], template => templateName(index, windows, template));
 
     // The theme as players would get it with the draft saved: its patches with the draft's in their place, its style values, the texts.
     const previewDraft = useMemo<DesignDraft>(() => {
@@ -511,7 +537,10 @@ export const ThemeStudioPage = () => {
         working.setKey(key);
     };
 
-    const layerCount = editor.trees.reduce((sum, { tree }) => sum + walk(tree.roots).length, 0);
+    // Layers shows one tree: the part's picked, else the window's own.
+    const layered = editor.trees.find(({ tree }) => tree.template === (part ?? windowId));
+    const ownLayers = editor.trees.some(({ tree }) => tree.template === windowId);
+    const layerCount = layered ? walk(layered.tree.roots).length : 0;
     const panes: Pane[] = windowId ? [ 'windows', 'layers', 'canvas', 'inspector' ] : [ 'windows', 'inspector' ];
 
     return (
@@ -539,7 +568,7 @@ export const ThemeStudioPage = () => {
                                         <Ago at={new Date(offered.at).toISOString()} />
                                         .
                                     </span>
-                                    {savedSince.length > 0 && <span className="block text-warn">{`Saved since in ${savedSince.map(template => windows.find(window => window.id === template)?.name ?? partName(template)).join(', ')}: bringing them back puts these changes over what was saved.`}</span>}
+                                    {savedSince.length > 0 && <span className="block text-warn">{`Saved since in ${savedSince.map(template => templateName(index, windows, template)).join(', ')}: bringing them back puts these changes over what was saved.`}</span>}
                                 </span>
                                 <Button
                                     small
@@ -566,18 +595,24 @@ export const ThemeStudioPage = () => {
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_18.5rem] [&>*]:min-h-0">
                             <aside aria-label="Windows and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
                                 <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_45%] xl:border-b xl:border-line', windowId ? paneClass('windows') : 'flex-1')}>
-                                    <WindowList index={index} windows={windows} value={windowId} changed={changed} canCreate={canManage} onPick={pickWindow} onCreate={() => setCreating(true)} />
+                                    <WindowList index={index} windows={windows} value={windowId} part={part} changed={changed} patched={patched} canCreate={canManage} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
                                 </div>
                                 {windowId && (
                                     <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_55%]', paneClass('layers'))}>
-                                        <div className="flex h-10 shrink-0 items-center justify-between border-b border-line px-3">
-                                            <span className="text-[12px] font-semibold">Layers</span>
-                                            <span className="text-[10.5px] text-muted tabular-nums">{layerCount || ''}</span>
+                                        <div className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b border-line pl-3', part && ownLayers ? 'pr-1.5' : 'pr-3')}>
+                                            <span className="shrink-0 text-[12px] font-semibold">Layers</span>
+                                            {part && <span className="min-w-0 truncate text-[11px] text-muted" title={part}>{`of ${templateName(index, windows, part)}`}</span>}
+                                            <span className="ml-auto shrink-0 text-[10.5px] text-muted tabular-nums">{layerCount || ''}</span>
+                                            {part && ownLayers && (
+                                                <button type="button" title="Back to the window's own layers" aria-label="The window's own layers" onClick={() => pickWindow(windowId)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink [&_svg]:size-3.5">
+                                                    <X />
+                                                </button>
+                                            )}
                                         </div>
                                         <div className="min-h-0 flex-1 overflow-y-auto">
-                                            {editor.trees.length > 0
-                                                ? <Layers trees={editor.trees} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
-                                                : <p className="p-3 text-[12px] text-muted">The game draws this window itself: pick its parts on the canvas.</p>}
+                                            {layered
+                                                ? <Layers tree={layered.tree} label={layered.label} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
+                                                : <p className="p-3 text-[12px] text-muted">{editor.trees.length ? 'Pick what is drawn inside it under its name in Windows, or click it on the canvas.' : 'The game draws this window itself: pick its parts on the canvas.'}</p>}
                                         </div>
                                     </div>
                                 )}
@@ -659,7 +694,7 @@ export const ThemeStudioPage = () => {
                                         />
                                         {windowId === HUD_WINDOW && (
                                             <p className="shrink-0 border-b border-line bg-subtle/60 px-3 py-1.5 text-[11.5px] text-muted" data-testid="hud-hint">
-                                                {'Every piece is its own window: click it to change it. To move a whole piece, pick "the window" under its name in Layers and drag it. The chat bubbles are chat styles: '}
+                                                {'Every piece is its own window: click it, or pick it under Room screen in Windows, to change it. To move a whole piece, pick "the window" at the top of its layers and drag it. The chat bubbles are chat styles: '}
                                                 <TextLink inline to="/appearance/chat-bubbles">Chat bubbles</TextLink>
                                                 .
                                             </p>
@@ -698,7 +733,7 @@ export const ThemeStudioPage = () => {
                                                                 // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
                                                                 if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
 
-                                                                setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
+                                                                select({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
                                                             }}
                                                             overlay={(
                                                                 <EditorOverlay

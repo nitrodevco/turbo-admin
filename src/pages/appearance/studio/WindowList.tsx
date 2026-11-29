@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { useTextSearch } from '#/api/gamedata';
 import type { TemplateIndex, WindowElement, WindowTemplate } from '#/api/windows';
@@ -9,7 +9,7 @@ import { plural } from '#/lib/plural';
 
 import { AreaBadge } from './AreaBadge';
 import { OWN_WINDOWS_AREA } from './dataWindows';
-import { AREAS, HUD_WINDOW, type StudioWindow, windowMatches } from './windows';
+import { AREAS, HUD_WINDOW, type StudioWindow, templateName, windowMatch } from './windows';
 
 const THUMB_WIDTH = 22;
 const THUMB_HEIGHT = 16;
@@ -52,34 +52,150 @@ const ChangedDot = ({ own }: { own: boolean }) => (
     <span title={own ? 'This theme\'s own window' : 'This theme changes it'} className={cx('size-1.5 shrink-0 rounded-full', own ? 'bg-emerald-500' : 'bg-amber-500')} />
 );
 
+interface WindowRowProps {
+    index: TemplateIndex;
+    windows: readonly StudioWindow[];
+    window: StudioWindow;
+    /** The window's own row: its badge or outline, its name. */
+    children: ReactNode;
+    /** Whether it is the window shown, and the part of it whose layers are. */
+    current: boolean;
+    part: string | null;
+    /** The parts the search found in it, all of them while nothing is searched; whether the window was found by itself. */
+    found: { itself: boolean; parts: string[] };
+    searching: boolean;
+    /** Its drawn-inside list opened or folded by hand. */
+    toggled: boolean | undefined;
+    onToggle: (open: boolean) => void;
+    patched: ReadonlySet<string>;
+    /** The room screen's row, which heads the list: taller, its badge in place of an outline. */
+    large?: boolean;
+    title: string;
+    onPick: (id: string) => void;
+    onPickPart: (id: string, part: string) => void;
+}
+
+/**
+ * A window of the list, and under it what is drawn inside it (its list rows, grid items, page layouts,
+ * a piece of the room screen), each a part whose layers a press shows. The list opens by hand, while a
+ * search finds the window only by a part, when one of its parts is shown, and for a window that is
+ * nothing but its parts (the room screen) while it is shown.
+ */
+const WindowRow = ({ index, windows, window, children, current, part, found, searching, toggled, onToggle, patched, large, title, onPick, onPickPart }: WindowRowProps) => {
+    const listed = useMemo(() => (searching && found.parts.length ? found.parts : window.parts)
+        .map(id => ({ id, name: templateName(index, windows, id) }))
+        .sort((a, b) => a.name.localeCompare(b.name)), [ index, windows, window.parts, found.parts, searching ]);
+    const open = !!listed.length && (toggled ?? ((searching && !found.itself) || (current && (!!part || !window.template))));
+
+    return (
+        <li>
+            <div className={cx('flex items-center transition-colors', large ? 'rounded-lg' : 'rounded-md', current ? 'bg-accent-soft text-accent' : 'hover:bg-subtle')}>
+                <button
+                    type="button"
+                    title={title}
+                    aria-current={current && !part ? 'true' : undefined}
+                    className={cx('flex min-w-0 flex-1 items-center gap-2 px-1.5 text-left', large ? 'py-1.5' : 'py-1 text-[12px]', current && !large && 'font-medium')}
+                    onClick={() => onPick(window.id)}
+                >
+                    {children}
+                </button>
+                {listed.length > 0 && (
+                    <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-label={`What is drawn inside ${window.name}`}
+                        title={`Drawn inside: ${plural(listed.length, 'part')}${searching && found.parts.length ? ' the search found' : ''}`}
+                        onClick={() => onToggle(!open)}
+                        className={cx('mr-0.5 flex h-6 shrink-0 items-center gap-0.5 rounded px-1 text-[10.5px] tabular-nums', current ? 'text-accent/80 hover:bg-accent/10' : 'text-muted hover:bg-line/60 hover:text-ink')}
+                    >
+                        {listed.length}
+                        {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                    </button>
+                )}
+            </div>
+            {open && (
+                <ul aria-label={`Drawn inside ${window.name}`} className="mb-1 ml-[18px] border-l border-dashed border-line pl-1.5">
+                    {listed.map(({ id, name }) => {
+                        const shown = current && (id === part);
+
+                        return (
+                            <li key={id}>
+                                <button
+                                    type="button"
+                                    title={id}
+                                    aria-current={shown ? 'true' : undefined}
+                                    className={cx('flex w-full items-center gap-2 rounded-md px-1.5 py-[3px] text-left text-[11.5px] transition-colors', shown ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:bg-subtle hover:text-ink')}
+                                    onClick={() => onPickPart(window.id, id)}
+                                >
+                                    <Thumbnail template={index.templates[id]} />
+                                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                                    {patched.has(id) && <ChangedDot own={false} />}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </li>
+    );
+};
+
 /**
  * The windows players see, by area as nitro-studio lists its bundles: each area opening to its
  * windows, with what players call them and their outline; an area opens while a search finds
- * something in it, or when the window shown is in it. A window is found by name or by what it shows
- * (a caption's words, an element of a part drawn inside it); one the theme changes is marked.
+ * something in it, or when the window shown is in it. Under each window, what is drawn inside it,
+ * whose layers a press on one shows. A window is found by name or by what it shows (a caption's
+ * words, an element of a part drawn inside it); one the theme changes is marked, and so is a part.
  */
-export const WindowList = ({ index, windows, value, changed, canCreate, onPick, onCreate }: {
+export const WindowList = ({ index, windows, value, part, changed, patched, canCreate, onPick, onPickPart, onCreate }: {
     index: TemplateIndex;
     windows: readonly StudioWindow[];
     value: string | null;
+    /** The part drawn inside the window shown whose layers are shown; none for the window's own. */
+    part: string | null;
     /** The windows the theme changes (saved or not): those its patches reach, and its own. */
     changed: ReadonlySet<string>;
+    /** The templates the theme's patches reach (saved or not): a window's or a part's. */
+    patched: ReadonlySet<string>;
     canCreate: boolean;
     onPick: (id: string) => void;
+    onPickPart: (id: string, part: string) => void;
     onCreate: () => void;
 }) => {
     const [ text, setText ] = useState('');
     const words = useDebounced(text).trim().toLowerCase();
     // Each area opened or folded by hand; the rest open while searched, or when the window shown is theirs.
     const [ toggled, setToggled ] = useState<ReadonlyMap<string, boolean>>(new Map());
+    // Each window's drawn-inside list opened or folded by hand, by window.
+    const [ partsToggled, setPartsToggled ] = useState<ReadonlyMap<string, boolean>>(new Map());
     // The keys of the hotel's texts showing the words: a window showing one is found by what it shows.
     const { data: texts } = useTextSearch(words.length >= 3 ? words : '', 0);
     const shown = useMemo(() => new Set(words.length >= 3 ? texts?.items.map(item => item.key) ?? [] : []), [ texts, words ]);
-    const found = useMemo(() => windows.filter(window => windowMatches(index, window, words, shown)), [ index, windows, words, shown ]);
+    const matches = useMemo(() => new Map(windows.flatMap((window) => {
+        const match = windowMatch(index, windows, window, words, shown);
+
+        return match ? [ [ window.id, match ] as const ] : [];
+    })), [ index, windows, words, shown ]);
+    const found = windows.filter(window => matches.has(window.id));
     // The room screen heads the list: the HUD's windows where players see them, together.
     const hud = found.find(window => window.id === HUD_WINDOW);
     const byArea = Map.groupBy(found.filter(window => window !== hud).sort((a, b) => a.name.localeCompare(b.name)), window => window.area);
     const current = windows.find(window => window.id === value);
+
+    const rowOf = (window: StudioWindow) => ({
+        index,
+        windows,
+        window,
+        current: window.id === value,
+        part: window.id === value ? part : null,
+        found: matches.get(window.id)!,
+        searching: !!words,
+        toggled: partsToggled.get(window.id),
+        onToggle: (open: boolean) => setPartsToggled(was => new Map(was).set(window.id, open)),
+        patched,
+        onPick,
+        onPickPart,
+    });
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -100,6 +216,7 @@ export const WindowList = ({ index, windows, value, changed, canCreate, onPick, 
                         onChange={(event) => {
                             setText(event.target.value);
                             setToggled(new Map());
+                            setPartsToggled(new Map());
                         }}
                         aria-label="Find a window"
                         placeholder="A window, or what it shows"
@@ -110,21 +227,13 @@ export const WindowList = ({ index, windows, value, changed, canCreate, onPick, 
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
                 {hud && (
-                    <li>
-                        <button
-                            type="button"
-                            title="The toolbar, purse, friend bar, chat input, room tools, infostand and notifications, where players see them"
-                            aria-current={hud.id === value ? 'true' : undefined}
-                            className={cx('flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left', hud.id === value ? 'bg-accent-soft text-accent' : 'hover:bg-subtle')}
-                            onClick={() => onPick(hud.id)}
-                        >
-                            <AreaBadge area={hud.area} window={hud.id} />
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[12.5px] font-medium">{hud.name}</span>
-                                <span className={cx('block truncate text-[10.5px]', hud.id === value ? 'text-accent/80' : 'text-muted')}>Toolbar, purse, friend bar, chat, room tools…</span>
-                            </span>
-                        </button>
-                    </li>
+                    <WindowRow {...rowOf(hud)} large title="The toolbar, purse, friend bar, chat input, room tools, infostand and notifications, where players see them">
+                        <AreaBadge area={hud.area} window={hud.id} />
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12.5px] font-medium">{hud.name}</span>
+                            <span className={cx('block truncate text-[10.5px]', hud.id === value ? 'text-accent/80' : 'text-muted')}>Toolbar, purse, friend bar, chat, room tools…</span>
+                        </span>
+                    </WindowRow>
                 )}
                 {AREAS.filter(area => byArea.has(area)).map((area) => {
                     const list = byArea.get(area)!;
@@ -149,19 +258,11 @@ export const WindowList = ({ index, windows, value, changed, canCreate, onPick, 
                             {open && (
                                 <ul aria-label={area} className="mb-1.5 ml-[15px] border-l border-line pl-1.5">
                                     {list.map(window => (
-                                        <li key={window.id}>
-                                            <button
-                                                type="button"
-                                                title={window.id}
-                                                aria-current={window.id === value ? 'true' : undefined}
-                                                className={cx('flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[12px] transition-colors', window.id === value ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-subtle')}
-                                                onClick={() => onPick(window.id)}
-                                            >
-                                                <Thumbnail template={window.template} />
-                                                <span className="min-w-0 flex-1 truncate">{window.name}</span>
-                                                {changed.has(window.id) && <ChangedDot own={area === OWN_WINDOWS_AREA} />}
-                                            </button>
-                                        </li>
+                                        <WindowRow key={window.id} {...rowOf(window)} title={window.id}>
+                                            <Thumbnail template={window.template} />
+                                            <span className="min-w-0 flex-1 truncate">{window.name}</span>
+                                            {changed.has(window.id) && <ChangedDot own={area === OWN_WINDOWS_AREA} />}
+                                        </WindowRow>
                                     ))}
                                 </ul>
                             )}

@@ -1,6 +1,7 @@
 import type { StudioWindowEntry, TemplateIndex, WindowElement, WindowTemplate } from '#/api/windows';
 
 import { OWN_WINDOWS_AREA } from './dataWindows';
+import { partName } from './inspector/model';
 
 /** The areas of the game the studio lists windows by, as players know them, in this order: the theme's own windows first. */
 export const AREAS = [ OWN_WINDOWS_AREA, 'Catalogue', 'Navigator', 'Inventory', 'Toolbar & purse', 'Room', 'Chat', 'Friends & messenger', 'Groups', 'Wired', 'Help & moderation', 'Games', 'Hotel view', 'Loading screen', 'Other' ];
@@ -117,17 +118,24 @@ export const flatElements = (elements: readonly WindowElement[]): WindowElement[
 /** The windows a part is drawn inside, from the window map. */
 export const windowsOfPart = (windows: readonly StudioWindow[], part: string) => windows.filter(window => window.parts.includes(part));
 
-/**
- * Whether a window has the words: in what players call it, its file, an element's key, name,
- * caption or text key, or in one of the parts drawn inside it - or shows a text the words found.
- */
-export const windowMatches = (index: TemplateIndex, window: StudioWindow, words: string, shown: ReadonlySet<string>) => {
-    if (!words) return true;
+/** What staff call a template of the studio: a window by its name in the list, a part by the window map's name for it, else by its file (`partName`). */
+export const templateName = (index: TemplateIndex | undefined, windows: readonly StudioWindow[], template: string) => windows.find(window => window.id === template)?.name ?? index?.parts?.[template]?.name ?? partName(template);
 
-    if (window.name.toLowerCase().includes(words) || window.id.toLowerCase().includes(words)) return true;
-
-    const elements = [ window.template, ...window.parts.map(part => index.templates[part]) ].flatMap(template => flatElements(template?.elements ?? []));
-
-    return elements.some(element => [ element.key, element.name, element.caption, ...(element.texts ?? []) ].some(value => value?.toLowerCase().includes(words))
+/** Whether a template's elements have the words (an element's key, name, caption or text key), or show a text the words found. */
+const elementsMatch = (template: WindowTemplate | undefined, words: string, shown: ReadonlySet<string>) => flatElements(template?.elements ?? [])
+    .some(element => [ element.key, element.name, element.caption, ...(element.texts ?? []) ].some(value => value?.toLowerCase().includes(words))
         || element.texts?.some(text => shown.has(text)));
+
+/**
+ * What of a window has the words: itself (what players call it, its file, or its elements), and the
+ * parts drawn inside it that have them (what staff call them, their file, or their elements). None
+ * when nothing does; with no words, the window itself.
+ */
+export const windowMatch = (index: TemplateIndex, windows: readonly StudioWindow[], window: StudioWindow, words: string, shown: ReadonlySet<string>): { itself: boolean; parts: string[] } | undefined => {
+    if (!words) return { itself: true, parts: [] };
+
+    const itself = window.name.toLowerCase().includes(words) || window.id.toLowerCase().includes(words) || elementsMatch(window.template, words, shown);
+    const parts = window.parts.filter(part => templateName(index, windows, part).toLowerCase().includes(words) || part.toLowerCase().includes(words) || elementsMatch(index.templates[part], words, shown));
+
+    return (itself || parts.length) ? { itself, parts } : undefined;
 };

@@ -14,10 +14,10 @@ import { kindColour } from './editor/kinds';
 import { valuesOf } from './editor/tree';
 import type { WindowEditor } from './editor/useWindowEditor';
 import { NumField, Section, Toggle } from './inspector/fields';
-import { ancestorsOf, bindOf, elementOf, isPicture, isText, partName, textKeysOf, withBind } from './inspector/model';
+import { ancestorsOf, bindOf, elementOf, isPicture, isText, textKeysOf, withBind } from './inspector/model';
 import { TextFields } from './inspector/TextFields';
 import { type StudioSelection, useStudio } from './studio';
-import { studioWindows, windowsOfPart } from './windows';
+import { studioWindows, templateName, windowsOfPart } from './windows';
 
 /** The way down to the element: the press's own, else its keyed ancestors in the template drawing it. */
 const pathOf = (selection: StudioSelection, index: ReturnType<typeof useTemplateIndex>['data']) => {
@@ -126,7 +126,7 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
 
     if (!studio.window) return <p className="p-6 text-center text-[12px] text-muted">Pick a window on the left, then click anything in it.</p>;
 
-    const nameOf = (template: string) => windows.find(window => window.id === template)?.name ?? index?.parts?.[template]?.name ?? partName(template);
+    const nameOf = (template: string) => templateName(index, windows, template);
     const step = (focus !== null) ? path[focus] : undefined;
     const picked = !step || (focus === path.length - 1);
     // A patch names the element in the template drawing it: a part's own, for an element of a part.

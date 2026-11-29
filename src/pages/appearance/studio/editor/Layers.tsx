@@ -16,7 +16,9 @@ const HOLDERS = /container|region|frame|border|itemlist|itemgrid|scrollable|head
 export type DropWhere = 'before' | 'after' | 'last';
 
 interface LayersProps {
-    trees: readonly { tree: EditTree; label: string }[];
+    /** The tree shown: the window's, or a part's drawn inside it (picked under the window in the window list). */
+    tree: EditTree;
+    label: string;
     selected: readonly Picked[];
     /** The element pointed at, here or on the canvas: its row lit, as the canvas outlines it. */
     hovered: Picked | null;
@@ -50,14 +52,14 @@ const lineage = (node: EditNode) => {
 };
 
 /**
- * The window's elements as layers, as nitro-studio's template editor lists them: the window's tree,
- * the parts drawn inside it under it, each element by its kind's colour, its name and type, and its
+ * A template's elements as layers, as nitro-studio's template editor lists them: the window's tree,
+ * or that of a part drawn inside it, each element by its kind's colour, its name and type, and its
  * eye (shown or hidden), found by a search (Enter picks every match). A row is picked with a click
  * (shift / ctrl adds it), and dragged onto another to go before it, after it (its top or bottom
  * edge) or inside it (its middle, a holder's). The groups around a picked one open by themselves;
  * a row pointed at is outlined on the canvas, and the element pointed at there lights its row.
  */
-export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
+export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
     const [ closed, setClosed ] = useState<ReadonlySet<string>>(() => new Set());
     const [ over, setOver ] = useState<{ row: string; where: DropWhere } | null>(null);
     const [ dragging, setDragging ] = useState<string | null>(null);
@@ -68,31 +70,23 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
     const found = useMemo(() => {
         if (!query) return null;
 
-        const matches: { tree: EditTree; node: EditNode }[] = [];
+        const matches = walk(tree.roots).filter(node => [ labelOf(node, keyOf(tree.roots, node), tree.owner), node.tag, node.caption ].some(text => text?.toLowerCase().includes(query)));
 
-        for (const { tree } of trees) {
-            for (const node of walk(tree.roots)) {
-                if ([ labelOf(node, keyOf(tree.roots, node), tree.owner), node.tag, node.caption ].some(text => text?.toLowerCase().includes(query))) matches.push({ tree, node });
-            }
-        }
-
-        return { matches, shown: new Set(matches.flatMap(({ node }) => lineage(node))) };
-    }, [ trees, query ]);
+        return { matches, shown: new Set(matches.flatMap(lineage)) };
+    }, [ tree, query ]);
 
     // The rows a picked element is inside stay open.
     const holding = useMemo(() => {
         const rows = new Set<string>();
 
-        for (const { tree } of trees) {
-            for (const node of walk(tree.roots)) {
-                const key = keyOf(tree.roots, node);
+        for (const node of walk(tree.roots)) {
+            const key = keyOf(tree.roots, node);
 
-                if (key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key))) lineage(node).slice(1).forEach(parent => rows.add(rowOf(tree, parent)));
-            }
+            if (key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key))) lineage(node).slice(1).forEach(parent => rows.add(rowOf(tree, parent)));
         }
 
         return rows;
-    }, [ trees, selected ]);
+    }, [ tree, selected ]);
 
     const whereOf = (event: DragEvent<HTMLElement>, node: EditNode): DropWhere => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -112,15 +106,15 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
         return next;
     });
 
-    const rows = (tree: EditTree, nodes: readonly EditNode[], depth: number) => nodes.filter(node => !found || found.shown.has(node)).map((node) => {
+    const rows = (nodes: readonly EditNode[], depth: number) => nodes.filter(node => !found || found.shown.has(node)).map((node) => {
         const key = keyOf(tree.roots, node);
         const row = rowOf(tree, node);
         const isSelected = key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key));
         const isHovered = key !== undefined && samePick(hovered, { template: tree.template, key });
         const open = !!found || holding.has(row) || !closed.has(row);
         const dropping = over?.row === row && dragging !== row ? over.where : null;
-        const label = labelOf(node, key, tree.owner);
-        const matched = !!found?.matches.some(match => match.node === node);
+        const name = labelOf(node, key, tree.owner);
+        const matched = !!found?.matches.includes(node);
 
         return (
             <li key={node.uid} role="treeitem" aria-selected={isSelected} aria-expanded={node.children.length ? open : undefined}>
@@ -189,8 +183,8 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
                         {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
                     </button>
                     <span className="size-2 shrink-0 rounded-[3px]" style={{ background: kindColour(node.tag) }} />
-                    <span className={cx('min-w-0 truncate', isSelected && 'font-medium')}>{label}</span>
-                    {label !== node.tag && <span className="min-w-0 shrink truncate text-[10px] text-muted">{node.tag}</span>}
+                    <span className={cx('min-w-0 truncate', isSelected && 'font-medium')}>{name}</span>
+                    {name !== node.tag && <span className="min-w-0 shrink truncate text-[10px] text-muted">{node.tag}</span>}
                     <span className="ml-auto flex shrink-0 items-center gap-0.5">
                         {node.insertedAt !== undefined && <span title="Added by this theme" className="rounded-full bg-good-soft px-1.5 text-[10px] font-semibold text-good">new</span>}
                         {key !== '' && (
@@ -199,13 +193,13 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
                                 title={node.hidden ? 'Hidden: show it' : 'Shown: hide it'}
                                 onClick={event => event.stopPropagation()}
                             >
-                                <input type="checkbox" aria-label={`Show ${label}`} className="sr-only" checked={!node.hidden} disabled={!canEdit || (key === undefined)} onChange={event => onHidden(tree, node, !event.target.checked)} />
+                                <input type="checkbox" aria-label={`Show ${name}`} className="sr-only" checked={!node.hidden} disabled={!canEdit || (key === undefined)} onChange={event => onHidden(tree, node, !event.target.checked)} />
                                 {node.hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                             </label>
                         )}
                     </span>
                 </LayerRow>
-                {node.children.length > 0 && open && <ul role="group">{rows(tree, node.children, depth + 1)}</ul>}
+                {node.children.length > 0 && open && <ul role="group">{rows(node.children, depth + 1)}</ul>}
             </li>
         );
     });
@@ -223,7 +217,7 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
                         if (event.key === 'Escape') setSearch('');
 
                         if (event.key === 'Enter' && found?.matches.length) {
-                            onSelectMany(found.matches.flatMap(({ tree, node }) => {
+                            onSelectMany(found.matches.flatMap((node) => {
                                 const key = keyOf(tree.roots, node);
 
                                 return key === undefined ? [] : [ { template: tree.template, key } ];
@@ -234,12 +228,9 @@ export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, o
                 />
                 {found && <p className="px-0.5 pt-1 text-[10.5px] text-muted">{found.matches.length ? `${found.matches.length} found - Enter picks them all` : 'Nothing matches.'}</p>}
             </div>
-            {trees.map(({ tree, label }) => (
-                <section key={tree.template} aria-label={`Tree of ${label.toLowerCase()}`} className="py-1">
-                    {trees.length > 1 && <h3 className="truncate px-3 pt-1 pb-0.5 text-[10.5px] font-semibold text-muted" title={tree.template}>{label}</h3>}
-                    <ul role="tree" aria-label={label}>{rows(tree, tree.roots, 0)}</ul>
-                </section>
-            ))}
+            <section aria-label={`Tree of ${label.toLowerCase()}`} className="py-1">
+                <ul role="tree" aria-label={label}>{rows(tree.roots, 0)}</ul>
+            </section>
         </div>
     );
 };

@@ -45,7 +45,7 @@ const fieldsOf = (node: EditNode): Op => ({
 });
 
 export interface WindowEditor {
-    /** The window's tree and each part's, the theme's ops applied. */
+    /** The window's tree and each part's, the theme's ops applied: each named as Layers heads it (a part by what staff call it). */
     trees: { tree: EditTree; label: string }[];
     selected: Picked[];
     elements: DesignBoxes['elements'];
@@ -103,7 +103,7 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
     const trees = useMemo(() => (index
         ? templates.filter(template => windowOf(index, template)).map(template => ({
                 tree: editTree(template, windowOf(index, template), studio.ops(template), owner),
-                label: template === window ? 'The window' : `Drawn inside: ${partName(template)}`,
+                label: template === window ? 'The window' : partName(template),
             }))
         : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the ops by value
