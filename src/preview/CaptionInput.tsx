@@ -6,9 +6,6 @@ import { FieldLabel, Input } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 
-/** The text keys a caption shows: each `${key}` in it. */
-const captionKeys = (caption: string) => [ ...caption.matchAll(/\$\{([^}]+)\}/g) ].map(match => match[1]!);
-
 /** The key a caption is, when it is one external text and nothing else. */
 const linkOf = (caption: string) => /^\$\{([^}]+)\}$/.exec(caption)?.[1];
 
@@ -18,14 +15,6 @@ type Option
         | { kind: 'link'; entry: TextEntry }
         | { kind: 'own' };
 
-/** A key the caption links, marked beside its label: the external text it shows. */
-export const TextKeyChip = ({ textKey }: { textKey: string }) => (
-    <span title={`From the external texts: ${textKey}`} className="inline-flex min-w-0 items-center gap-1 rounded bg-accent-soft px-1.5 py-px font-mono text-2xs text-accent">
-        <Link2 className="size-3 shrink-0" aria-hidden />
-        <span className="truncate">{textKey}</span>
-    </span>
-);
-
 interface CaptionInputProps {
     /** The caption the patch sets; undefined while it is the element's own. */
     value: string | undefined;
@@ -33,7 +22,7 @@ interface CaptionInputProps {
     onChange: (caption: string | undefined) => void;
     /** What a linked text says now; the hotel's text when not given. */
     wordsOf?: (key: string, entry: TextEntry | undefined) => string | undefined;
-    /** Changes what a linked text says, in every window showing it: offered once its words are typed over. */
+    /** Changes what a linked text says, in every window showing it: offered once its key is typed over. */
     onWords?: (key: string, words: string, entry: TextEntry | undefined) => void;
     /** Under the field, about the text it links. */
     note?: (key: string, entry: TextEntry | undefined) => ReactNode;
@@ -41,10 +30,11 @@ interface CaptionInputProps {
 }
 
 /**
- * What an element says: words typed in (its own text, drawn as typed), or an external text picked
- * from the drop-down that opens under it, found by what it says or by its key (the caption becomes
- * `${key}`, marked beside the label, and the field shows its words). Typed over a linked text, it
- * offers to change that text's words instead, everywhere it shows. Each change is drawn at once.
+ * What an element says: words typed in (its own text, drawn as typed), or an external text by its
+ * key - picked from the drop-down that opens under it, found by what it says or by its key, or its
+ * key typed whole. Linked, the field shows the key (the caption is `${key}`) with a link mark in it,
+ * what the text says on the mark. Typed over a linked key, it offers to make the words that text's
+ * instead, everywhere it shows. Each change is drawn at once.
  */
 export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, disabled }: CaptionInputProps) => {
     const id = useId();
@@ -58,17 +48,22 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
     const { data: linkedFound } = useTextSearch(linked ?? '', 0);
     const entryOf = (key: string | undefined, items: readonly TextEntry[] | undefined) => (key === undefined ? undefined : items?.find(item => item.key === key));
     const linkedEntry = entryOf(linked, linkedFound?.items);
-    const shown = linked !== undefined ? (wordsOf ? wordsOf(linked, linkedEntry) : linkedEntry?.value) ?? '' : caption;
+    const shown = linked ?? caption;
     const query = useDebounced(open ? shown.trim() : '', 200);
     const { data: found, isFetching } = useTextSearch(query.length >= 2 ? query : '', 0);
+    // A key the texts have, typed whole: linked once the search finds it.
+    const exact = (linked === undefined) && (query === caption.trim()) ? entryOf(query, found?.items) : undefined;
+    const exactKey = open ? exact?.key : undefined;
     const ownLink = own ? linkOf(own) : undefined;
-    // Words typed over a linked text can be its new words instead: the one it linked when entered, else its own caption's.
-    const wordsKey = (linked === undefined) && (shown !== '') ? from ?? ownLink : undefined;
+    // Words typed over a linked key can be its new words instead: the one it linked when entered, else its own caption's.
+    const wordsKey = (linked === undefined) && !exact && (shown !== '') ? from ?? ownLink : undefined;
     const { data: wordsFound } = useTextSearch(wordsKey ?? '', 0);
     const wordsEntry = entryOf(wordsKey, wordsFound?.items);
+    const words = linked !== undefined && linkedEntry ? (wordsOf ? wordsOf(linked, linkedEntry) : undefined) ?? linkedEntry.value : undefined;
 
-    const matches = query.length >= 2 ? (found?.items ?? []).filter(item => item.key !== linked).slice(0, 8) : [];
+    const matches = query.length >= 2 ? (found?.items ?? []).filter(item => (item.key !== linked) && (item.key !== exact?.key)).slice(0, 8) : [];
     const options: Option[] = [
+        ...(exact ? [ { kind: 'link', entry: exact } as const ] : []),
         ...(linked === undefined && shown !== '' ? [ { kind: 'typed' } as const ] : []),
         ...(onWords && wordsKey !== undefined ? [ { kind: 'words', key: wordsKey } as const ] : []),
         ...(linkedEntry ? [ { kind: 'link', entry: linkedEntry } as const ] : []),
@@ -80,13 +75,19 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
         list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
     }, [ active ]);
 
+    // The search answers after the typing: the key is linked when it does.
+    useEffect(() => {
+        if (exactKey !== undefined) onChange(`\${${exactKey}}` === own ? undefined : `\${${exactKey}}`);
+    }, [ exactKey, own, onChange ]);
+
     const set = (next: string | undefined) => onChange(next === own ? undefined : next);
+    const link = (key: string) => set(`\${${key}}`);
 
     const pick = (option: Option | undefined) => {
         if (option?.kind === 'words') {
             onWords?.(option.key, shown, wordsEntry);
-            set(`\${${option.key}}`);
-        } else if (option?.kind === 'link') set(`\${${option.entry.key}}`);
+            link(option.key);
+        } else if (option?.kind === 'link') link(option.entry.key);
         else if (option?.kind === 'own') onChange(undefined);
 
         setOpen(false);
@@ -112,13 +113,13 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
             case 'typed':
                 return <span className="min-w-0 flex-1 truncate">{`“${shown}”`}<span className="ml-1.5 text-muted">as its own text</span></span>;
             case 'words':
-                return <span className="min-w-0 flex-1 truncate">Change the words of <span className="font-mono">{option.key}</span> instead</span>;
+                return <span className="min-w-0 flex-1 truncate">{`“${shown}” as the words of `}<span className="font-mono">{option.key}</span></span>;
             case 'link':
                 return (
-                    <>
-                        <span className="min-w-0 flex-1 truncate">{option.entry.value || <span className="text-muted">(empty)</span>}</span>
-                        <span className="max-w-[45%] shrink-0 truncate font-mono text-2xs text-muted">{option.entry.key}</span>
-                    </>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-mono text-xs">{option.entry.key}</span>
+                        <span className="truncate text-2xs text-muted">{option.entry.value || '(empty)'}</span>
+                    </span>
                 );
             case 'own':
                 return <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate"><RotateCcw className="size-3 shrink-0 text-muted" aria-hidden />Back to its own<span className={cx('truncate text-muted', ownLink !== undefined && 'font-mono text-2xs')}>{ownLink ?? `“${own}”`}</span></span>;
@@ -129,10 +130,7 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
 
     return (
         <div className="flex flex-col gap-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-                <FieldLabel htmlFor={`${id}-input`}>Text</FieldLabel>
-                {captionKeys(caption).map(key => <TextKeyChip key={key} textKey={key} />)}
-            </div>
+            <FieldLabel htmlFor={`${id}-input`}>Text</FieldLabel>
             <div className="relative">
                 <Input
                     id={`${id}-input`}
@@ -141,8 +139,9 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
                     aria-expanded={open}
                     aria-controls={`${id}-list`}
                     aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+                    aria-description={words !== undefined ? `Linked to an external text: ${words}` : undefined}
                     value={shown}
-                    placeholder={linked ?? 'Type, or find an external text'}
+                    placeholder="Type, or find an external text"
                     disabled={disabled}
                     onFocus={() => {
                         setFrom(linked);
@@ -157,7 +156,13 @@ export const CaptionInput = ({ value, own, onChange, wordsOf, onWords, note, dis
                         setOpen(true);
                     }}
                     onKeyDown={keys}
+                    className={cx('w-full', words !== undefined && 'pr-8')}
                 />
+                {words !== undefined && (
+                    <span title={`Linked: “${words}”`} className="absolute inset-y-0 right-2 grid place-items-center text-accent">
+                        <Link2 className="size-4" aria-hidden />
+                    </span>
+                )}
                 {open && (
                     <ul ref={list} id={`${id}-list`} role="listbox" aria-label="Texts" className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-pop">
                         {options.length === 0 && (

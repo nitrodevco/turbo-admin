@@ -1,7 +1,7 @@
 import { type TextEntry, useTextSearch } from '#/api/gamedata';
 import { useThemeTexts } from '#/api/noCode';
 import { FieldLabel, Input } from '#/components/ui';
-import { CaptionInput, TextKeyChip } from '#/preview/CaptionInput';
+import { CaptionInput } from '#/preview/CaptionInput';
 
 import { useStudio } from '../studio';
 import { textKeysOf } from './model';
@@ -25,7 +25,7 @@ const useWords = (shown: Record<string, string>) => {
     };
 };
 
-/** A text a variable of the element shows, by its key: only its words change here (the key is the variable's). */
+/** A text a variable of the element shows, its key over its words: only the words change here (the key is the variable's). */
 const KeyWords = ({ textKey, words }: { textKey: string; words: ReturnType<typeof useWords> }) => {
     const studio = useStudio();
     const { data } = useTextSearch(textKey, 0);
@@ -33,7 +33,7 @@ const KeyWords = ({ textKey, words }: { textKey: string; words: ReturnType<typeo
 
     return (
         <label className="flex flex-col gap-1.5">
-            <span className="flex min-w-0 items-center gap-2"><FieldLabel>Text</FieldLabel><TextKeyChip textKey={textKey} /></span>
+            <FieldLabel><span className="font-mono">{textKey}</span></FieldLabel>
             <Input aria-label={`Text ${textKey}`} value={words.of(textKey, entry) ?? ''} placeholder={textKey} disabled={!studio.canManage} onChange={event => words.change(textKey, event.target.value, entry)} />
             {words.note(textKey, entry)}
         </label>
