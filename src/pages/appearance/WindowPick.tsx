@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cx, rowFill } from '#/lib/cx';
 
 /**
- * A window in a list to pick from (Windows & skins, Texts): what staff call it over its file's id,
+ * A window in a list to pick from (Texts): what staff call it over its file's id,
  * the one picked marked as the studio's list marks it, with `tag` after the name.
  */
 export const WindowPick = ({ name, id, picked, onPick, tag }: { name: string; id: string; picked: boolean; onPick: () => void; tag?: ReactNode }) => (

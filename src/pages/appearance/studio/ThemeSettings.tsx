@@ -84,7 +84,7 @@ const StyleControl = ({ style, fonts, onFocus }: { style: PluginStyle; fonts: re
  * The theme's style properties as controls, by area (colours, art, fonts, places, the loading
  * screen): each change unsaved until the studio's Save, drawn in the preview at once, and the window
  * it restyles shown when its control is used. A property standing in for a skin's art (the window
- * frames', the purse's) is not changed here: it links to its skin under Windows & skins > Skins.
+ * frames', the purse's) is not changed here: it links to its skin under Skins.
  */
 export const ThemeSettings = ({ fonts, onWindow }: { fonts: readonly PluginFont[]; onWindow: (style: PluginStyle) => void }) => {
     const studio = useStudio();
@@ -104,7 +104,7 @@ export const ThemeSettings = ({ fonts, onWindow }: { fonts: readonly PluginFont[
                     </ul>
                     {styles.some(isSkinArt) && (
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-1 pb-2.5 text-xs text-muted" data-testid="skin-art-links">
-                            <span>Changed under Windows &amp; skins &gt; Skins:</span>
+                            <span>Changed under Skins:</span>
                             {styles.filter(isSkinArt).map(style => (
                                 <TextLink key={style.name} inline to={skinsLink(skinOfOverlay(skins, style.overlay!))}>{style.label ?? style.name}</TextLink>
                             ))}

@@ -151,7 +151,7 @@ export const WindowList = ({ index, windows, value, part, changed, patched, canC
     index: TemplateIndex;
     windows: readonly StudioWindow[];
     value: string | null;
-    /** The part of the window shown that the canvas draws by itself, as Windows & skins does; none while it draws the window. */
+    /** The part of the window shown that the canvas draws by itself; none while it draws the window. */
     part: string | null;
     /** The windows the theme changes (saved or not): those its patches reach, and its own. */
     changed: ReadonlySet<string>;

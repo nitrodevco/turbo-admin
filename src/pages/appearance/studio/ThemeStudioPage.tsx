@@ -19,7 +19,6 @@ import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
 import { useSize } from '#/lib/width';
-import { WindowPatches } from '#/pages/plugins/windows/WindowPatches';
 import { type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
 import { ChangesTab } from './ChangesTab';
@@ -43,9 +42,10 @@ import { NewWindowDialog } from './NewWindowDialog';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
+import { WindowPatches } from './WindowPatches';
 import { HUD_WINDOW, studioWindows, templateName } from './windows';
 
-/** The inspector's tabs: the picked element, the theme's own settings, everything it changes, and the patches on what is drawn (as Windows & skins lists them). */
+/** The inspector's tabs: the picked element, the theme's own settings, everything it changes, and the patches on what is drawn. */
 const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' }, { value: 'patches', label: 'Patches' } ];
 
 /** How long after a change the draft is written into the browser: a run of typing is written once. */
@@ -140,7 +140,7 @@ export const ThemeStudioPage = () => {
     const [ hostStates, setHostStates ] = useState<Record<string, DesignState[]>>({});
     const listed = windows.find(window => window.id === windowId);
     const shownWindow = listed && !listed.states.length && hostStates[listed.id] ? { ...listed, states: hostStates[listed.id]! } : listed;
-    // A part of the window drawn on the canvas by itself, as Windows & skins draws it: picked under the window, or the part a link asked for.
+    // A part of the window drawn on the canvas by itself (its own template): picked under the window, or the part a link asked for.
     const askedPart = params.get('part') ?? (asked !== windowId ? asked : null);
     const part = askedPart && shownWindow?.parts.includes(askedPart) ? askedPart : null;
     // What the canvas draws: that part, else the window.

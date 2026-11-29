@@ -19,7 +19,7 @@ interface Change {
     drop?: () => void;
     /** Takes the saved change away (on Save): Habbo's own, or the default, again. */
     revert?: () => void;
-    /** Where it is changed instead of here: a skin's art, under Windows & skins > Skins. */
+    /** Where it is changed instead of here: a skin's art, under Skins. */
     link?: string;
 }
 
@@ -74,7 +74,7 @@ export const ChangesTab = ({ index, windows, patches, draft, onJump }: { index: 
         add(target && windows.some(window => window.id === target) ? target : null, {
             id: `style:${style.name}`,
             what: style.label ?? style.name,
-            detail: art ? 'skin art: replaced, or given back, under Windows & skins > Skins' : inDraft ? (draft.styles[style.name] === null ? `back to ${style.default ?? 'Habbo\'s own'} on Save` : `${draft.styles[style.name]}, unsaved`) : (style.value ?? ''),
+            detail: art ? 'skin art: replaced, or given back, under Skins' : inDraft ? (draft.styles[style.name] === null ? `back to ${style.default ?? 'Habbo\'s own'} on Save` : `${draft.styles[style.name]}, unsaved`) : (style.value ?? ''),
             unsaved: inDraft,
             drop: inDraft ? () => studio.setStyle(style.name, undefined) : undefined,
             revert: !art && style.changed && draft.styles[style.name] !== null ? () => studio.setStyle(style.name, null) : undefined,

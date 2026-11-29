@@ -3,9 +3,8 @@ import { type Plugin, type PluginClientIssue, usePluginContributions, usePlugins
 import { Badge, TextLink } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
-
-import { Outdated, ReportCounts, ReportWords } from '../PatchReports';
-import { issuesOf, patchIssues } from '../reportKinds';
+import { Outdated, ReportCounts, ReportWords } from '#/pages/plugins/PatchReports';
+import { issuesOf, patchIssues } from '#/pages/plugins/reportKinds';
 
 /** One plugin's patches on a window, with what players' clients report of them. */
 const PluginWindowPatches = ({ plugin, id }: { plugin: Plugin; id: string }) => {
@@ -54,8 +53,8 @@ const OwnPatch = ({ patch, issues }: { patch: HotelPatch; issues: readonly Plugi
 
 /**
  * The patches on a window (or a part drawn inside one): the theme worked on's own as they stand,
- * then each other loaded plugin's, with what players' clients report of them. Windows & skins and
- * the Theme studio list them alike.
+ * then each other loaded plugin's, with what players' clients report of them. The Theme studio's
+ * Patches tab.
  */
 export const WindowPatches = ({ id, theme, own }: {
     /** The template the patches are on. */

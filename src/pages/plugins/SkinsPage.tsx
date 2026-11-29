@@ -12,24 +12,19 @@ import { usePathTab } from '#/lib/tabs';
 
 import { PicturesTab } from './skins/PicturesTab';
 import { SkinsTab } from './skins/SkinsTab';
-import { WindowsTab } from './windows/WindowsTab';
 
 const TABS = [
-    { value: 'windows', label: 'Windows', to: '/appearance/windows/windows' },
-    { value: 'skins', label: 'Skins', to: '/appearance/windows/skins' },
-    { value: 'pictures', label: 'Pictures', to: '/appearance/windows/pictures' },
+    { value: 'skins', label: 'Skins', to: '/appearance/skins/skins' },
+    { value: 'pictures', label: 'Pictures', to: '/appearance/skins/pictures' },
 ];
 
 /**
- * Windows & skins, laid out as nitro-studio's client UI pages: the game's windows by the bundle each
- * ships in - each drawn by the game, with its element tree, the patches on it and what clients
- * report of them (its Templates); the skins as a gallery of styles by part, each drawn as players
- * see it, with its states, sprites and the windows drawing it (its Styles); and every sprite of the
- * theme sheet, replaced by a file dropped on it (its Pictures). From the client's own
- * `template-index.json`, `skins.json` and theme sheet; a replacement lands in the theme worked on,
- * picked at the top right.
+ * Skins, laid out as nitro-studio's client UI pages: the skins as a gallery of styles by part, each
+ * drawn as players see it, with its states, sprites and the windows drawing it (its Styles); and
+ * every sprite of the theme sheet, replaced by a file dropped on it (its Pictures). From the client's
+ * own `skins.json` and theme sheet; a replacement lands in the theme worked on, picked at the top right.
  */
-export const WindowsPage = () => {
+export const SkinsPage = () => {
     const [ tab, toTab ] = usePathTab(TABS.map(x => x.value));
     const hubTabs = useHubTabs('themes');
     const navigate = useNavigate();
@@ -37,16 +32,16 @@ export const WindowsPage = () => {
 
     if (toTab) return toTab;
 
-    const tabs: Record<string, ReactNode> = { windows: <WindowsTab />, skins: <SkinsTab />, pictures: <PicturesTab /> };
+    const tabs: Record<string, ReactNode> = { skins: <SkinsTab />, pictures: <PicturesTab /> };
 
     return (
         <>
-            <PageHeader title="Windows & skins" tabs={hubTabs} description="The client's windows, skins and pictures as it draws them: a replacement goes into the theme worked on">
+            <PageHeader title="Skins" tabs={hubTabs} description="The client's skins and the pictures they are drawn from: a replacement goes into the theme worked on">
                 <Button variant="secondary" icon={<RefreshCw />} title="Read the client's files again, after a new client is deployed" onClick={() => void readWindowsAgain(queryClient).catch(toastError)}>Read again</Button>
                 <WorkingOnPicker header />
             </PageHeader>
             <PageBody wide still className="flex flex-col gap-3">
-                {/* The header's tabs are the themes' pages: windows, skins or pictures is chosen here. */}
+                {/* The header's tabs are the themes' pages: skins or pictures is chosen here. */}
                 <div className="self-start">
                     <Segmented label="Show" value={tab} onChange={value => void navigate(TABS.find(x => x.value === value)!.to, { replace: true })} options={TABS} />
                 </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
 import type { WindowElement } from '#/api/windows';
+import { skinsLink } from '#/appearance/styleValues';
 import { cx } from '#/lib/cx';
 
 import type { TestElement } from './windowTest';
@@ -10,7 +11,6 @@ import type { TestElement } from './windowTest';
 const textLink = (key: string) => `/gamedata/texts?${new URLSearchParams({ q: key, open: key })}`;
 
 /** A skin's place in the skins gallery. */
-const skinLink = (skin: string) => `/appearance/windows/skins?${new URLSearchParams({ skin })}`;
 
 interface TreeProps {
     elements: readonly (WindowElement | TestElement)[];
@@ -50,7 +50,7 @@ const Row = ({ element, skinsOf, selected, onHover, depth }: { element: TestElem
                 {element.name && element.name !== key && <span className="font-mono text-xs">{element.name}</span>}
                 {element.caption && <span className="truncate text-xs" title="caption">{`"${element.caption}"`}</span>}
                 {element.texts?.map(text => <Link key={text} to={textLink(text)} className="font-mono text-xs text-accent hover:underline" title="Edit this text">{`text: ${text}`}</Link>)}
-                {skins.map(skin => <Link key={skin} to={skinLink(skin)} className="text-xs text-accent hover:underline" title="This skin's sprites">{`skin ${skin}`}</Link>)}
+                {skins.map(skin => <Link key={skin} to={skinsLink(skin)} className="text-xs text-accent hover:underline" title="This skin's sprites">{`skin ${skin}`}</Link>)}
                 {element.hidden && <span className="text-xs text-muted">hidden</span>}
                 <span className="text-2xs text-muted">{element.rect.join(', ')}</span>
                 {element.added && <span className="text-xs">new</span>}

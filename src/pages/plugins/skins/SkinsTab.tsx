@@ -207,7 +207,7 @@ const StyleDrawer = ({ id, skin, sheet, replacing, onClose }: { id: string; skin
                     <ul className="flex flex-col">
                         {windows.map(([ window, keys ]) => (
                             <li key={window} className="group flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-subtle">
-                                <Link to={`/appearance/windows/windows?${new URLSearchParams({ id: window })}`} className="min-w-0 flex-1 truncate text-ui hover:text-accent" title={window}>
+                                <Link to={`/appearance/studio?${new URLSearchParams({ window })}`} className="min-w-0 flex-1 truncate text-ui hover:text-accent" title={window}>
                                     {index ? windowName(index, window) : window}
                                     <span className="ml-1.5 font-mono text-2xs text-muted">{keys.map(key => (key ? `'${key}'` : 'the window')).join(' ')}</span>
                                 </Link>
