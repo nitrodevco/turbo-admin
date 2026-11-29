@@ -199,6 +199,13 @@ interface DesignPreviewProps {
     /** Drawn over the window, in its pixels: a visual editor's handles. */
     overlay?: ReactNode;
     controls?: Ref<DesignPreviewControls | null>;
+    /** Habbo's own drawn (no patch, no frame override), as an editor's own switch says: given, the preview draws no switch of its own. */
+    base?: boolean;
+    /**
+     * Drawn as a board on an editor's canvas: this name over the window, with the desktop's size and
+     * the client's state, and the window on a shadow; no switch, and no line of what a press picked.
+     */
+    board?: ReactNode;
 }
 
 /**
@@ -209,13 +216,14 @@ interface DesignPreviewProps {
  * as the client itself worked it out. The client listens only to the origins its
  * `preview.allowed_origins` names: until the hotel names the panel's there, it stays on its loading screen.
  */
-export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, highlight, selected, selectedIn, onSelect, onRects, onStates, onBoxes, overlay, controls }: DesignPreviewProps) => {
+export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, highlight, selected, selectedIn, onSelect, onRects, onStates, onBoxes, overlay, controls, base: told, board }: DesignPreviewProps) => {
     const assets = useClientAssets();
     const url = assets?.preview || null;
     const frame = useRef<HTMLIFrameElement>(null);
     const [ ready, setReady ] = useState(false);
     const [ error, setError ] = useState<string | null>(null);
-    const [ base, setBase ] = useState(false);
+    const [ chosen, setBase ] = useState(false);
+    const base = told ?? chosen;
     const [ report, setReport ] = useState<DesignReport | null>(null);
     const [ picked, setPicked ] = useState<DesignSelection | null>(null);
     const select = useRef(onSelect);
@@ -325,23 +333,45 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
     if (!url) return <p className="text-xs text-muted">No preview: the server knows no client to draw it with (Turbo:Admin:ClientPreviewUrl, else Turbo:Admin:ClientConfigUrl).</p>;
 
     const lines = (report && !base) ? feedbackLines(report, owner) : [];
+    const stage = (
+        <div style={{ width: FRAME_WIDTH * zoom, height: FRAME_HEIGHT * zoom }}>
+            <div className="relative origin-top-left" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
+                <iframe ref={frame} src={url} title="The window in the game" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }} className="block border-0" />
+                {overlay && !base && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
+            </div>
+        </div>
+    );
+    const onBoard = board !== undefined;
+    const feedback = lines.length > 0 && (
+        <ul className="flex flex-col gap-0.5" style={onBoard ? { maxWidth: FRAME_WIDTH * zoom } : undefined}>
+            {lines.map(line => <li key={line.text} className={`${onBoard ? 'text-[11px]' : 'text-xs'} ${TONE_CLASS[line.tone]}`}>{line.text}</li>)}
+        </ul>
+    );
+
+    if (onBoard) {
+        return (
+            <div className="flex w-max flex-col gap-1.5">
+                <div className="flex items-center gap-2 text-[11px] whitespace-nowrap text-muted" style={{ maxWidth: FRAME_WIDTH * zoom }}>
+                    <span className="truncate font-medium text-ink/80">{board}</span>
+                    <span className="tabular-nums opacity-80">{`${FRAME_WIDTH} × ${FRAME_HEIGHT}`}</span>
+                    {(!ready || error) && <span className={error ? 'truncate text-bad' : 'truncate'}>{!ready ? 'Waiting for the client' : `The client could not draw it: ${error}`}</span>}
+                    {base && ready && !error && <span className="rounded-full bg-subtle px-1.5 py-px text-[10px] font-semibold">Habbo&apos;s own</span>}
+                </div>
+                <div className="overflow-hidden rounded-[3px] bg-black shadow-[0_1px_3px_rgba(0,0,0,0.18),0_12px_40px_-12px_rgba(0,0,0,0.35)]">{stage}</div>
+                {feedback}
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
-                <Segmented label="Show" value={base ? 'base' : 'draft'} onChange={value => setBase(value === 'base')} options={[ { value: 'draft', label: 'With the changes' }, { value: 'base', label: 'Habbo\'s own' } ]} />
+                {told === undefined && <Segmented label="Show" value={base ? 'base' : 'draft'} onChange={value => setBase(value === 'base')} options={[ { value: 'draft', label: 'With the changes' }, { value: 'base', label: 'Habbo\'s own' } ]} />}
                 <span className="text-xs text-muted">
                     {!ready ? 'Waiting for the client' : error ? `The client could not draw it: ${error}` : base ? 'As Habbo draws it: no patch, no frame override.' : 'The game\'s own window, unsaved changes included. Click an element to pick it.'}
                 </span>
             </div>
-            <div className="overflow-auto rounded-xl border border-line bg-black">
-                <div style={{ width: FRAME_WIDTH * zoom, height: FRAME_HEIGHT * zoom }}>
-                    <div className="relative origin-top-left" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-                        <iframe ref={frame} src={url} title="The window in the game" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }} className="block border-0" />
-                        {overlay && !base && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
-                    </div>
-                </div>
-            </div>
+            <div className="overflow-auto rounded-xl border border-line bg-black">{stage}</div>
             {picked && (selected === undefined) && (
                 <p className="flex items-center gap-1.5 text-xs">
                     <Crosshair className="size-3.5 text-accent" />
@@ -350,11 +380,7 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
                         : <span>{'Picked '}<code className="font-mono">{picked.key === '' ? '\'\' (the window)' : picked.key}</code>{` - ${picked.tag}${picked.name && picked.name !== picked.key ? ` ${picked.name}` : ''}`}</span>}
                 </p>
             )}
-            {lines.length > 0 && (
-                <ul className="flex flex-col gap-0.5">
-                    {lines.map(line => <li key={line.text} className={`text-xs ${TONE_CLASS[line.tone]}`}>{line.text}</li>)}
-                </ul>
-            )}
+            {feedback}
         </div>
     );
 };

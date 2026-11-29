@@ -10,7 +10,7 @@ import { withBind } from '../inspector/model';
 import type { Studio } from '../studio';
 import { HUD_WINDOW } from '../windows';
 import type { Move, Picked } from './EditorOverlay';
-import type { DropWhere } from './Hierarchy';
+import type { DropWhere } from './Layers';
 import { type EditNode, type EditTree, editTree, freeName, isInside, keyOf, nodeOf, portable, walk, withMove, withNodeSets, withoutNode } from './tree';
 
 type Op = Record<string, unknown>;

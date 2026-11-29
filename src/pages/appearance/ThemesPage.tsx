@@ -1,4 +1,4 @@
-import { CopyPlus, Eye, FolderPen, ImageIcon, Layers, MoreHorizontal, Palette, Plus, Power, PowerOff, TriangleAlert, Users } from 'lucide-react';
+import { CopyPlus, Eye, FolderPen, ImageIcon, Layers, MoreHorizontal, Package, Palette, Plus, Power, PowerOff, TriangleAlert, Users } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -13,6 +13,7 @@ import { toast, toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, IconTile, Loading, PageBody, PageHeader } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
+import { PackageDialog } from '#/pages/plugins/PackageDialog';
 import { PLUGIN_STATES } from '#/pages/plugins/pluginStates';
 
 import { NewThemeDialog } from './NewThemeDialog';
@@ -138,14 +139,15 @@ const ThemeRow = ({ theme, depth, onward, audience, hasDefault, known, onMore }:
     );
 };
 
-/** The rest of what can be done with a theme, in a sheet: work on it, who gets it, preview it, its files, copy it, turn it off or on. */
-const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDuplicate }: {
+/** The rest of what can be done with a theme, in a sheet: work on it, who gets it, preview it, its files, copy it, make a plugin of it, turn it off or on. */
+const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDuplicate, onPackage }: {
     theme: PluginTheme | undefined;
     audience: ThemeAudience | undefined;
     canManage: boolean;
     onClose: () => void;
     onAudience: () => void;
     onDuplicate: () => void;
+    onPackage: () => void;
 }) => {
     const navigate = useNavigate();
     const working = useWorkingOn();
@@ -188,6 +190,7 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
                     <SheetItem icon={<ImageIcon />} onClick={() => go(`/appearance/images/${encodeURIComponent(theme.key)}`)}>Images</SheetItem>
                     <SheetItem icon={<Layers />} onClick={() => go(`/appearance/patches#${encodeURIComponent(theme.key)}`)}>Template patches</SheetItem>
                     {canManage && <SheetItem icon={<CopyPlus />} onClick={onDuplicate}>Duplicate</SheetItem>}
+                    {canManage && <SheetItem icon={<Package />} onClick={onPackage}>Make a plugin</SheetItem>}
                     {canManage && theme.key !== HOTEL && (theme.state === 'loaded'
                         ? (
                                 <SheetItem
@@ -224,8 +227,8 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
 /**
  * The themes as a tree (XenForo's Styles): Habbo's own look at the root, each theme under the one it
  * extends, with whether players get it and who, its style properties, and Edit; the rest of what can
- * be done with one is under its "More". The theme staff work on, where every appearance editor
- * saves, is tinted.
+ * be done with one (making a plugin of it among it) is under its "More". The theme staff work on,
+ * where every appearance editor saves, is tinted.
  */
 export const ThemesPage = () => {
     const tabs = useHubTabs('themes');
@@ -242,6 +245,8 @@ export const ThemesPage = () => {
     const [ params, setParams ] = useSearchParams();
     const [ moreKey, setMoreKey ] = useState<string | null>(null);
     const [ audienceKey, setAudienceKey ] = useState<string | null>(null);
+    // The theme made a plugin of: a zip of it as this hotel has it, for another hotel to install.
+    const [ packageKey, setPackageKey ] = useState<string | null>(null);
     const editing = audienceOf(audienceKey);
     const canManage = !!data?.canManage;
     // ?new=1 opens New theme (the Working on picker links here), ?copy=<key> Duplicate.
@@ -310,7 +315,13 @@ export const ThemesPage = () => {
                         setParams({ copy: moreKey ?? '' }, { replace: true });
                         setMoreKey(null);
                     }}
+                    onPackage={() => {
+                        setPackageKey(moreKey);
+                        setMoreKey(null);
+                    }}
                 />
+                {/* Keyed by the theme: the dialog's key and name start from the theme each time it opens. */}
+                {packageKey && <PackageDialog key={packageKey} pluginKey={packageKey} open onClose={() => setPackageKey(null)} />}
                 {editing && (
                     <ThemeAudienceDialog
                         key={editing.key}

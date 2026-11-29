@@ -1,39 +1,40 @@
-import { Eye, Package, Plus, Redo2, Save, Undo2, X } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { AppWindow, Copy, Frame, Layers as LayersIcon, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { useThemeAudiences, useThemes } from '#/api/appearance';
-import { useClientAssets } from '#/api/assets';
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
 import { useSaveText } from '#/api/gamedata';
 import { type HotelPatch, type PluginStyle, useOverlaysChange, usePatches, usePluginFonts, usePluginImages, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
 import { useTemplateIndex } from '#/api/windows';
 import { styleDraft, windowOfStyle } from '#/appearance/styleValues';
 import { folderOf, useWorkingOn } from '#/appearance/workingOn';
+import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
 import { ask } from '#/components/confirm';
 import { ImagePicker } from '#/components/ImagePicker';
 import { useSaved } from '#/components/SaveFeedback';
-import { Tabs } from '#/components/Tabs';
 import { toastError } from '#/components/toast';
-import { Badge, Button, ErrorNotice, IconButton, Loading, PageBody, PageHeader, Segmented, Select, TextLink } from '#/components/ui';
+import { ErrorNotice, Loading, PageBody, PageHeader, TextLink } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
+import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
-import { useWidth } from '#/lib/width';
-import { hasLiveDefault, previewLink, reachOf, themeName, themeTree } from '#/pages/appearance/themes';
-import { DefaultTag, ReachLine, StatusPill } from '#/pages/appearance/ThemeTags';
-import { PackageDialog } from '#/pages/plugins/PackageDialog';
+import { useSize } from '#/lib/width';
 import { type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
 import { ChangesTab } from './ChangesTab';
 import { DataWindowCard } from './DataWindowCard';
-import { ownWindowFiles, windowNameOf, withOwnWindows } from './dataWindows';
+import { OWN_WINDOWS_AREA, ownWindowFiles, windowNameOf, withOwnWindows } from './dataWindows';
+import { CanvasBar } from './editor/CanvasBar';
 import { EditorOverlay } from './editor/EditorOverlay';
 import { EditorToolbar, type EditorView } from './editor/EditorToolbar';
-import { Hierarchy } from './editor/Hierarchy';
+import { Layers } from './editor/Layers';
 import { MoreProperties } from './editor/MoreProperties';
+import { MenuItem, MenuRule } from './editor/Popover';
+import { walk } from './editor/tree';
 import { useWindowEditor } from './editor/useWindowEditor';
+import { zoomStep } from './editor/zoom';
 import { Inspector } from './Inspector';
+import { Section } from './inspector/fields';
 import { partName } from './inspector/model';
 import { NewWindowDialog } from './NewWindowDialog';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
@@ -41,12 +42,45 @@ import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
 import { HUD_WINDOW, studioWindows } from './windows';
 
-const TABS = [ { value: 'windows', label: 'Windows' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' } ];
+/** The inspector's tabs: the picked element, the theme's own settings, and everything it changes. */
+const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' } ];
 
-/** The game's desktop the preview draws on, which "Fit" scales into the centre. */
+/** The game's desktop the preview draws on, which "Fit" scales into the canvas. */
 const DESKTOP_WIDTH = 1008;
+const DESKTOP_HEIGHT = 640;
 
-const ZOOMS = [ { value: 'fit', label: 'Fit' }, { value: '1', label: '100%' }, { value: '0.75', label: '75%' }, { value: '0.5', label: '50%' } ];
+/** Around the board on the canvas (its padding), and the board's name over it: what "Fit" leaves. */
+const CANVAS_PADDING = 32;
+const BOARD_LABEL = 24;
+
+/** Below a wide screen the editor's columns are panes, one shown at a time (`PaneBar`), as nitro-studio's are. */
+type Pane = 'windows' | 'layers' | 'canvas' | 'inspector';
+
+const PANES: Record<Pane, { label: string; icon: ReactNode }> = {
+    windows: { label: 'Windows', icon: <AppWindow /> },
+    layers: { label: 'Layers', icon: <LayersIcon /> },
+    canvas: { label: 'Canvas', icon: <Frame /> },
+    inspector: { label: 'Inspector', icon: <SlidersHorizontal /> },
+};
+
+/** The panes' switcher, over the editor below a wide screen. */
+const PaneBar = ({ panes, pane, onPane }: { panes: Pane[]; pane: Pane; onPane: (pane: Pane) => void }) => (
+    <div role="tablist" aria-label="Panes" className="flex shrink-0 gap-1 border-b border-line bg-subtle/60 p-1 xl:hidden">
+        {panes.map(entry => (
+            <button
+                key={entry}
+                type="button"
+                role="tab"
+                aria-selected={pane === entry}
+                onClick={() => onPane(entry)}
+                className={cx('flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium transition [&_svg]:size-4', pane === entry ? 'bg-surface text-ink shadow-sm' : 'text-muted')}
+            >
+                {PANES[entry].icon}
+                <span className="max-sm:sr-only">{PANES[entry].label}</span>
+            </button>
+        ))}
+    </div>
+);
 
 /** The theme's first patch on a template, the one the studio edits: one that is on before one that is off. */
 const patchOn = (patches: readonly HotelPatch[], template: string) => patches.find(patch => patch.template === template && !patch.disabled) ?? patches.find(patch => patch.template === template);
@@ -58,61 +92,22 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
     return Object.fromEntries(Object.entries(record).filter(([ name ]) => name !== key));
 }
 
-/** The theme edited, who gets it, and what it would do to a player who opened the client as it. */
-const ThemeBar = ({ unsaved, onPick }: { unsaved: number; onPick: (key: string) => void }) => {
-    const working = useWorkingOn();
-    const { data } = useThemes();
-    const audiences = useThemeAudiences().data;
-    const assets = useClientAssets();
-    const audience = audiences?.themes.find(theme => theme.key === working.key);
-    const tree = data ? themeTree(data.themes, data.base) : [];
-    const link = previewLink(assets?.preview, working.key);
-
-    return (
-        <div className="flex flex-wrap items-center gap-2" data-working-on={working.key}>
-            <label className="inline-flex items-center gap-2 text-sm">
-                <span className="text-muted">Theme</span>
-                <Select
-                    aria-label="Theme"
-                    value={working.key}
-                    className="w-auto"
-                    onChange={(event) => {
-                        const next = event.target.value;
-
-                        if (!unsaved) onPick(next);
-                        else ask({ title: `Leave ${plural(unsaved, 'unsaved change')}?`, body: 'They are dropped: save them first to keep them.', confirm: 'Drop them', danger: true }, () => onPick(next));
-                    }}
-                >
-                    {!tree.some(node => node.theme.key === working.key) && <option value={working.key}>{working.name}</option>}
-                    {tree.map(({ theme, depth }) => <option key={theme.key} value={theme.key}>{`${'  '.repeat(Math.max(0, depth - 1))}${themeName(theme)}`}</option>)}
-                </Select>
-            </label>
-            <span className="font-mono text-xs text-muted" title="Save writes here">{folderOf(working.key)}</span>
-            {audience && (
-                <span className="inline-flex min-w-0 items-center gap-2" data-theme-status={audience.status}>
-                    <StatusPill status={audience.status} />
-                    {audience.isDefault && <DefaultTag />}
-                    <ReachLine words={reachOf(audience, hasLiveDefault(audiences?.themes))} />
-                    <TextLink to="/appearance/themes">Who gets it</TextLink>
-                </span>
-            )}
-            {data?.canManage && <TextLink to="/appearance/themes?new=1"><Plus aria-hidden />New theme</TextLink>}
-            {link && audience?.status !== 'off' && (
-                <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 rounded text-xs font-medium text-accent hover:underline [&>svg]:size-3.5" title="Opens the client drawing this theme once, its saved changes">
-                    <Eye aria-hidden />
-                    Preview as
-                </a>
-            )}
-        </div>
-    );
-};
+/** The canvas with no window open: what to do, on the dotted board. */
+const Welcome = ({ windows, changed }: { windows: number; changed: number }) => (
+    <div className="grid max-w-sm place-items-center gap-2 rounded-2xl border border-line bg-surface p-6 text-center shadow-pop">
+        <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent [&_svg]:size-5"><AppWindow /></span>
+        <p className="text-sm font-semibold">Pick a window to edit</p>
+        <p className="text-ui text-muted">{`${plural(windows, 'window')} players see, by area on the left${changed ? `; this theme changes ${changed}` : ''}. Open one, click anything in it, and change it on the right.`}</p>
+    </div>
+);
 
 /**
- * Theme studio: one place to restyle the game. Pick the theme, pick a window by the name players
- * know, see it drawn by the game with its content, click anything in it - the parts other templates
- * draw inside it too - and change it in the inspector beside it. Every change is a draft, drawn at
- * once, undone with Undo and written into the theme by Save; Theme settings has the theme's colours,
- * fonts and art, Changes everything it changes by window.
+ * Theme studio: one place to restyle the game, laid out as nitro-studio's template editor. On the
+ * left the windows by area (the theme's own first) and the open window's layers; in the middle the
+ * window drawn by the game, with its content, on a canvas under the editor's bar; on the right the
+ * inspector for what is picked (anything in the window, the parts other templates draw inside it
+ * too), the theme's settings (its colours, fonts and art) and everything it changes by window. Every
+ * change is a draft, drawn at once, undone with Undo and written into the theme by Save.
  */
 export const ThemeStudioPage = () => {
     const [ params, setParams ] = useSearchParams();
@@ -120,7 +115,7 @@ export const ThemeStudioPage = () => {
     const working = useWorkingOn();
     const theme = working.key;
     const intoTheme = !working.hotel;
-    const tab = TABS.some(each => each.value === params.get('tab')) ? params.get('tab')! : 'windows';
+    const tab = TABS.some(each => each.value === params.get('tab')) ? params.get('tab')! : 'design';
     const asked = params.get('window');
     const state = params.get('state') ?? undefined;
     const { data: gameIndex, error } = useTemplateIndex();
@@ -154,15 +149,21 @@ export const ThemeStudioPage = () => {
     const [ selection, setSelection ] = useState<StudioSelection | null>(null);
     const [ rects, setRects ] = useState<DesignRects | null>(null);
     const [ zoomChoice, setZoomChoice ] = useState('fit');
-    const [ centreWidth, centreRef ] = useWidth();
-    // From a wide screen up, where the three columns stand side by side, they reach the window's bottom.
-    const fillColumns = useFillHeight<HTMLDivElement>('(min-width: 80rem)');
-    const [ packaging, setPackaging ] = useState(false);
+    const [ base, setBase ] = useState(false);
+    const [ canvas, measureCanvas ] = useSize();
+    const canvasElement = useRef<HTMLDivElement | null>(null);
+    const canvasRef = useCallback((element: HTMLDivElement | null) => {
+        canvasElement.current = element;
+        measureCanvas(element);
+    }, [ measureCanvas ]);
+    // From a laptop up the editor reaches the window's bottom, its columns scrolling inside it.
+    const fill = useFillHeight<HTMLDivElement>();
     const [ creating, setCreating ] = useState(false);
     const saveWindow = useSaveWindow(theme);
     const removeWindow = useRemoveWindow(theme);
     const ownFiles = useMemo(() => ownWindowFiles(theme, ownWindows, draft.windows), [ theme, ownWindows, draft.windows ]);
     const shownOwn = dataWindowNameOf(theme, windowId);
+    const ownFile = shownOwn ? ownFiles[`${theme}/${shownOwn}`] : undefined;
     const controls = useRef<DesignPreviewControls | null>(null);
     // A click on the editor's overlay asks the client what is there: whether it adds to the picked ones.
     const additivePick = useRef(false);
@@ -179,7 +180,24 @@ export const ThemeStudioPage = () => {
     const [ saving, setSaving ] = useState(false);
     const patches = useMemo(() => patchData?.patches ?? [], [ patchData ]);
     const canManage = !!patchData?.canManage;
-    const zoom = zoomChoice === 'fit' ? Math.min(1, centreWidth > 0 ? centreWidth / DESKTOP_WIDTH : 1) : Number(zoomChoice);
+    const fitted = Math.min(1, canvas.width > 0 ? (canvas.width - (CANVAS_PADDING * 2)) / DESKTOP_WIDTH : 1, canvas.height > 0 ? (canvas.height - (CANVAS_PADDING * 2) - BOARD_LABEL) / DESKTOP_HEIGHT : 1);
+    const zoom = zoomChoice === 'fit' ? Math.max(0.2, fitted) : Number(zoomChoice);
+    // The pane picked for the window open; a window opened shows itself on the canvas.
+    const [ chosenPane, setChosenPane ] = useState<{ window: string | null; pane: Pane } | null>(null);
+    const pane: Pane = chosenPane?.window === windowId ? chosenPane.pane : windowId ? 'canvas' : 'windows';
+    const paneClass = (of: Pane) => (pane === of ? 'max-xl:flex-1' : 'max-xl:hidden');
+
+    // The windows the theme changes (saved or not): those its patches reach (or a part drawn inside them), and its own.
+    const changed = useMemo(() => {
+        const patched = new Set(patches.filter(patch => !patch.disabled && opsOf(patch).length).map(patch => patch.template));
+
+        for (const [ template, ops ] of Object.entries(draft.patches)) {
+            if (ops.length) patched.add(template);
+            else patched.delete(template);
+        }
+
+        return new Set(windows.filter(window => window.area === OWN_WINDOWS_AREA || patched.has(window.id) || window.parts.some(part => patched.has(part))).map(window => window.id));
+    }, [ patches, draft.patches, windows ]);
 
     const setParam = (changes: Record<string, string | null>) => setParams((previous) => {
         const next = new URLSearchParams(previous);
@@ -246,11 +264,6 @@ export const ThemeStudioPage = () => {
     // `index` here is the merged one `studio.index` carries (the theme's own windows in it): read directly, as the compiler
     // refuses reading `studio` (it holds the preview's controls ref) during render.
     const editor = useWindowEditor(studio, index, shownWindow?.parts ?? [], template => windows.find(window => window.id === template)?.name ?? index?.parts?.[template]?.name ?? partName(template));
-    const editorRef = useRef(editor);
-
-    useEffect(() => {
-        editorRef.current = editor;
-    });
 
     // The theme as players would get it with the draft saved: its patches with the draft's in their place, its style values, the texts.
     const previewDraft = useMemo<DesignDraft>(() => {
@@ -326,16 +339,42 @@ export const ThemeStudioPage = () => {
         }
     };
 
+    const discard = () => ask({ title: `Drop ${plural(unsaved, 'unsaved change')}?`, confirm: 'Discard', danger: true }, history.clear);
+
+    // What the keys reach, as it is at this render: the editor, Save (with whether there is anything to save), and the zoom.
+    const keys = useRef({ editor, save, canSave: false, zoom });
+
+    useEffect(() => {
+        keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoom };
+    });
+
     const { undo, redo } = history;
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if ((event.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable]')) return;
+            const { editor: tools, save: write, canSave } = keys.current;
 
-            const tools = editorRef.current;
+            // Ctrl+S saves from anywhere, a field included: the browser's own "save page" is never what is meant here.
+            if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 's')) {
+                event.preventDefault();
+
+                if (canSave) void write();
+
+                return;
+            }
+
+            if ((event.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable]')) return;
 
             if (event.key === 'Escape') {
                 tools.clear();
+
+                return;
+            }
+
+            // Shift+1 fits the window into the canvas, Shift+0 draws it at its size (by the key, whatever the layout types).
+            if (event.shiftKey && !(event.ctrlKey || event.metaKey || event.altKey) && (event.code === 'Digit1' || event.code === 'Digit0')) {
+                event.preventDefault();
+                setZoomChoice(event.code === 'Digit1' ? 'fit' : '1');
 
                 return;
             }
@@ -378,6 +417,29 @@ export const ThemeStudioPage = () => {
         return () => window.removeEventListener('keydown', onKey);
     }, [ undo, redo ]);
 
+    // Ctrl (or a pinch) and the wheel over the canvas zoom it a step; the wheel alone scrolls it. The canvas is there once the windows are read.
+    const hasCanvas = !!index;
+
+    useEffect(() => {
+        const element = canvasElement.current;
+
+        if (!element) return;
+
+        const onWheel = (event: WheelEvent) => {
+            if (!(event.ctrlKey || event.metaKey)) return;
+
+            event.preventDefault();
+
+            const next = zoomStep(keys.current.zoom, event.deltaY < 0 ? 1 : -1);
+
+            if (next !== undefined) setZoomChoice(String(next));
+        };
+
+        element.addEventListener('wheel', onWheel, { passive: false });
+
+        return () => element.removeEventListener('wheel', onWheel);
+    }, [ hasCanvas ]);
+
     // A style's control used: the window it restyles is shown.
     const showWindowOf = (style: PluginStyle) => {
         const target = windowOfStyle(index, style);
@@ -385,148 +447,241 @@ export const ThemeStudioPage = () => {
         if (target && target !== windowId) pickWindow(target);
     };
 
+    // Another theme picked at the top: its own draft starts empty, so unsaved changes to this one are dropped, asked first.
     const pickTheme = (key: string) => {
-        history.clear();
-        setSelection(null);
-        working.setKey(key);
+        const work = () => {
+            history.clear();
+            setSelection(null);
+            working.setKey(key);
+        };
+
+        if (!unsaved) work();
+        else ask({ title: `Leave ${plural(unsaved, 'unsaved change')}?`, body: 'They are dropped: save them first to keep them.', confirm: 'Drop them', danger: true }, work);
     };
 
-    const left: Record<string, ReactNode> = {
-        windows: index && (
-            <>
-                {canManage && <div className="shrink-0 px-2 pt-2"><Button variant="secondary" icon={<Plus />} className="w-full" onClick={() => setCreating(true)} data-testid="studio-new-window">New window</Button></div>}
-                <WindowList index={index} windows={windows} value={windowId} onPick={pickWindow} />
-            </>
-        ),
-        settings: <div className="min-h-0 flex-1 overflow-y-auto"><ThemeSettings fonts={fonts} onWindow={showWindowOf} /></div>,
-        changes: index && <div className="min-h-0 flex-1 overflow-y-auto"><ChangesTab index={index} windows={windows} patches={patches} draft={draft} onJump={pickWindow} /></div>,
-    };
+    const layerCount = editor.trees.reduce((sum, { tree }) => sum + walk(tree.roots).length, 0);
+    const panes: Pane[] = windowId ? [ 'windows', 'layers', 'canvas', 'inspector' ] : [ 'windows', 'inspector' ];
 
     return (
         <StudioContext value={studio}>
-            <PageHeader wide title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`} />
-            <PageBody wide still>
-                <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-                    <ThemeBar unsaved={unsaved} onPick={pickTheme} />
-                    <span className="ml-auto flex flex-wrap items-center gap-2">
-                        <IconButton label="Undo (Ctrl+Z)" icon={<Undo2 />} disabled={!history.canUndo} onClick={undo} />
-                        <IconButton label="Redo (Ctrl+Y)" icon={<Redo2 />} disabled={!history.canRedo} onClick={redo} />
-                        <span className="text-sm tabular-nums" aria-live="polite" data-unsaved={unsaved}>{unsaved ? plural(unsaved, 'unsaved change') : 'All saved'}</span>
-                        <Button icon={<Save />} disabled={!unsaved || saving || !canManage} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Button>
-                        <Button variant="ghost" icon={<X />} disabled={!unsaved || saving} onClick={() => ask({ title: `Drop ${plural(unsaved, 'unsaved change')}?`, confirm: 'Discard', danger: true }, history.clear)}>Discard</Button>
-                        {canManage && <IconButton label="Make a plugin of this theme" icon={<Package />} onClick={() => setPackaging(true)} />}
-                    </span>
-                </div>
+            <PageHeader wide title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
+                <WorkingOnPicker header onPick={pickTheme} />
+            </PageHeader>
+            <PageBody wide still className="flex flex-col gap-3">
                 {error && <ErrorNotice error={error} />}
                 {patchError && <ErrorNotice error={patchError} />}
                 {!index && !error && <Loading />}
                 {index && (
-                    <div ref={fillColumns} className="grid gap-4 lg:gap-6 xl:h-(--fill-height) xl:grid-cols-[19rem_minmax(0,1fr)_20rem]">
-                        <section aria-label="Windows and settings" className="card flex min-h-[24rem] flex-col overflow-clip">
-                            <Tabs value={tab} tabs={TABS} onChange={value => setParam({ tab: value === 'windows' ? null : value })} label="Studio" className="shrink-0 px-2" />
-                            {left[tab]}
-                        </section>
-                        <section aria-label="The window" className="card flex min-w-0 flex-col gap-2 overflow-y-auto p-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-base font-semibold">{shownWindow?.name ?? windowId ?? 'Pick a window'}</h2>
-                                {shownWindow && <Badge>{shownWindow.area}</Badge>}
-                                {shownWindow && shownWindow.parts.length > 0 && <span className="text-xs text-muted">{`${plural(shownWindow.parts.length, 'part')} drawn inside: click them in the window`}</span>}
-                                <span className="ml-auto flex items-center gap-2">
-                                    {shownWindow && shownWindow.states.length > 0 && (
-                                        <Select aria-label="State" value={state ?? shownWindow.states[0]!.id} className="w-auto" onChange={event => setParam({ state: event.target.value })}>
-                                            {shownWindow.states.map(each => <option key={each.id} value={each.id}>{each.name}</option>)}
-                                        </Select>
-                                    )}
-                                    <Segmented label="Zoom" value={zoomChoice} onChange={setZoomChoice} options={ZOOMS} />
-                                </span>
-                            </div>
-                            {shownOwn && ownFiles[`${theme}/${shownOwn}`] && (
-                                <DataWindowCard
-                                    theme={theme}
-                                    name={shownOwn}
-                                    file={ownFiles[`${theme}/${shownOwn}`]!}
-                                    others={Object.entries(ownFiles).map(([ id, file ]) => ({ name: id.slice(theme.length + 1), title: file.title })).filter(other => other.name !== shownOwn)}
-                                    canManage={canManage}
-                                    onChange={(file, group) => changeWindow(shownOwn, file, group)}
-                                    onDuplicate={() => createWindow(windowNameOf(`${ownFiles[`${theme}/${shownOwn}`]!.title} copy`, Object.keys(ownFiles).map(id => id.slice(theme.length + 1))), { ...ownFiles[`${theme}/${shownOwn}`]!, title: `${ownFiles[`${theme}/${shownOwn}`]!.title} (copy)` })}
-                                    onDelete={() => ask({ title: `Delete the window "${ownFiles[`${theme}/${shownOwn}`]!.title}"?`, confirm: 'Delete', danger: true }, () => {
-                                        changeWindow(shownOwn, null);
-                                        setParam({ window: null });
-                                    })}
-                                />
-                            )}
-                            {windowId && <EditorToolbar editor={editor} view={view} onView={setView} canEdit={canManage} />}
-                            {windowId === HUD_WINDOW && (
-                                <p className="text-xs text-muted" data-testid="hud-hint">
-                                    {'Every piece is its own window: click it to change it. To move a whole piece, pick "the window" under its name in Element and drag it. The chat bubbles are chat styles: '}
-                                    <TextLink inline to="/appearance/chat-bubbles">Chat bubbles</TextLink>
-                                    .
-                                </p>
-                            )}
-                            <div ref={centreRef} className="min-w-0">
-                                {windowId
-                                    ? (
-                                            <DesignPreview
-                                                template={windowId}
-                                                state={state ?? shownWindow?.states[0]?.id}
-                                                zoom={zoom}
-                                                draft={previewDraft}
-                                                owner={theme}
-                                                selected={selection?.key ?? null}
-                                                selectedIn={selection && selection.template !== windowId ? selection.template : undefined}
-                                                controls={controls}
-                                                onRects={setRects}
-                                                onStates={setHostStates}
-                                                onBoxes={editor.onBoxes}
-                                                onSelect={(picked) => {
-                                                    const additive = additivePick.current;
-                                                    const template = picked.part ?? windowId;
-
-                                                    additivePick.current = false;
-
-                                                    // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
-                                                    if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
-
-                                                    setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
-                                                }}
-                                                overlay={(
-                                                    <EditorOverlay
-                                                        elements={editor.elements}
-                                                        selected={editor.selected}
-                                                        show={view}
-                                                        snapToOthers={view.snapToOthers}
-                                                        canEdit={canManage}
-                                                        onPick={(x, y, additive) => {
-                                                            additivePick.current = additive;
-                                                            controls.current?.pick(x, y);
-                                                        }}
-                                                        onMarquee={editor.pickMany}
-                                                        onMove={editor.move}
-                                                        onResize={editor.resize}
-                                                        onDrop={editor.drop}
-                                                    />
-                                                )}
-                                            />
-                                        )
-                                    : <p className="p-6 text-center text-sm text-muted">Pick a window on the left: the catalogue, the purse, the navigator…</p>}
-                            </div>
-                        </section>
-                        <section aria-label="Inspector" className="card min-h-[16rem] overflow-y-auto">
-                            {windowId && editor.trees.length > 0 && (
-                                <details open className="border-b border-line">
-                                    <summary className="cursor-pointer px-3 py-2 text-xs font-medium">Hierarchy</summary>
-                                    <div className="max-h-80 overflow-y-auto px-2 pb-2">
-                                        <Hierarchy trees={editor.trees} selected={editor.selected} canEdit={canManage} onSelect={editor.pick} onHidden={editor.hide} onMove={editor.reorder} />
+                    <div
+                        ref={fill}
+                        data-unsaved={unsaved}
+                        className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card max-lg:-mx-2 max-lg:h-[calc(100dvh-11rem)] max-lg:min-h-[28rem] lg:h-(--fill-height)"
+                    >
+                        <PaneBar panes={panes} pane={pane} onPane={next => setChosenPane({ window: windowId, pane: next })} />
+                        <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_18.5rem] [&>*]:min-h-0">
+                            <aside aria-label="Windows and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
+                                <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_45%] xl:border-b xl:border-line', windowId ? paneClass('windows') : 'flex-1')}>
+                                    <WindowList index={index} windows={windows} value={windowId} changed={changed} canCreate={canManage} onPick={pickWindow} onCreate={() => setCreating(true)} />
+                                </div>
+                                {windowId && (
+                                    <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_55%]', paneClass('layers'))}>
+                                        <div className="flex h-10 shrink-0 items-center justify-between border-b border-line px-3">
+                                            <span className="text-[12px] font-semibold">Layers</span>
+                                            <span className="text-[10.5px] text-muted tabular-nums">{layerCount || ''}</span>
+                                        </div>
+                                        <div className="min-h-0 flex-1 overflow-y-auto">
+                                            {editor.trees.length > 0
+                                                ? <Layers trees={editor.trees} selected={editor.selected} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
+                                                : <p className="p-3 text-[12px] text-muted">The game draws this window itself: pick its parts on the canvas.</p>}
+                                        </div>
                                     </div>
-                                </details>
-                            )}
-                            <Inspector />
-                            <MoreProperties editor={editor} />
-                        </section>
+                                )}
+                            </aside>
+                            <section aria-label="The window" className={cx('flex min-h-0 min-w-0 flex-col', windowId ? paneClass('canvas') : 'max-xl:hidden')}>
+                                {windowId && (
+                                    <>
+                                        <EditorToolbar
+                                            name={shownWindow?.name ?? windowId}
+                                            area={shownWindow?.area}
+                                            window={windowId}
+                                            unsaved={unsaved}
+                                            base={base}
+                                            onBase={setBase}
+                                            editor={editor}
+                                            view={view}
+                                            onView={setView}
+                                            canEdit={canManage}
+                                            history={history}
+                                            zoom={zoom}
+                                            zoomChoice={zoomChoice}
+                                            onZoom={setZoomChoice}
+                                            states={shownWindow?.states ?? []}
+                                            state={state}
+                                            onState={next => setParam({ state: next })}
+                                            saving={saving}
+                                            onSave={() => void save()}
+                                            more={close => (
+                                                <>
+                                                    {ownFile && shownOwn && (
+                                                        <>
+                                                            <MenuItem
+                                                                icon={<Copy />}
+                                                                label="Duplicate window"
+                                                                disabled={!canManage}
+                                                                onClick={() => {
+                                                                    close();
+                                                                    createWindow(windowNameOf(`${ownFile.title} copy`, Object.keys(ownFiles).map(id => id.slice(theme.length + 1))), { ...ownFile, title: `${ownFile.title} (copy)` });
+                                                                }}
+                                                            />
+                                                            <MenuItem
+                                                                icon={<Trash2 />}
+                                                                label="Delete window"
+                                                                danger
+                                                                disabled={!canManage}
+                                                                onClick={() => {
+                                                                    close();
+                                                                    ask({ title: `Delete the window "${ownFile.title}"?`, confirm: 'Delete', danger: true }, () => {
+                                                                        changeWindow(shownOwn, null);
+                                                                        setParam({ window: null });
+                                                                    });
+                                                                }}
+                                                            />
+                                                            <MenuRule />
+                                                        </>
+                                                    )}
+                                                    <MenuItem
+                                                        icon={<Plus />}
+                                                        label="New window"
+                                                        disabled={!canManage}
+                                                        onClick={() => {
+                                                            close();
+                                                            setCreating(true);
+                                                        }}
+                                                    />
+                                                    <MenuRule />
+                                                    <MenuItem
+                                                        icon={<X />}
+                                                        label="Discard unsaved changes"
+                                                        danger
+                                                        disabled={!unsaved || saving}
+                                                        onClick={() => {
+                                                            close();
+                                                            discard();
+                                                        }}
+                                                    />
+                                                </>
+                                            )}
+                                        />
+                                        {windowId === HUD_WINDOW && (
+                                            <p className="shrink-0 border-b border-line bg-subtle/60 px-3 py-1.5 text-[11.5px] text-muted" data-testid="hud-hint">
+                                                {'Every piece is its own window: click it to change it. To move a whole piece, pick "the window" under its name in Layers and drag it. The chat bubbles are chat styles: '}
+                                                <TextLink inline to="/appearance/chat-bubbles">Chat bubbles</TextLink>
+                                                .
+                                            </p>
+                                        )}
+                                    </>
+                                )}
+                                <div className="relative min-h-0 flex-1">
+                                    <div
+                                        ref={canvasRef}
+                                        className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]"
+                                        style={{ backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' }}
+                                    >
+                                        <div className="grid min-h-full w-max min-w-full place-items-center" style={{ padding: CANVAS_PADDING }}>
+                                            {windowId
+                                                ? (
+                                                        <DesignPreview
+                                                            board={shownWindow?.name ?? windowId}
+                                                            base={base}
+                                                            template={windowId}
+                                                            state={state ?? shownWindow?.states[0]?.id}
+                                                            zoom={zoom}
+                                                            draft={previewDraft}
+                                                            owner={theme}
+                                                            selected={selection?.key ?? null}
+                                                            selectedIn={selection && selection.template !== windowId ? selection.template : undefined}
+                                                            controls={controls}
+                                                            onRects={setRects}
+                                                            onStates={setHostStates}
+                                                            onBoxes={editor.onBoxes}
+                                                            onSelect={(picked) => {
+                                                                const additive = additivePick.current;
+                                                                const template = picked.part ?? windowId;
+
+                                                                additivePick.current = false;
+
+                                                                // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
+                                                                if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
+
+                                                                setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
+                                                            }}
+                                                            overlay={(
+                                                                <EditorOverlay
+                                                                    elements={editor.elements}
+                                                                    selected={editor.selected}
+                                                                    show={view}
+                                                                    snapToOthers={view.snapToOthers}
+                                                                    canEdit={canManage}
+                                                                    onPick={(x, y, additive) => {
+                                                                        additivePick.current = additive;
+                                                                        controls.current?.pick(x, y);
+                                                                    }}
+                                                                    onMarquee={editor.pickMany}
+                                                                    onMove={editor.move}
+                                                                    onResize={editor.resize}
+                                                                    onDrop={editor.drop}
+                                                                />
+                                                            )}
+                                                        />
+                                                    )
+                                                : <Welcome windows={windows.length} changed={changed.size} />}
+                                        </div>
+                                    </div>
+                                    {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
+                                </div>
+                            </section>
+                            <aside aria-label="Inspector" className={cx('flex min-h-0 flex-col xl:border-l xl:border-line', paneClass('inspector'))}>
+                                <div role="tablist" aria-label="Inspector" className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+                                    {TABS.map(each => (
+                                        <button
+                                            key={each.value}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={tab === each.value}
+                                            onClick={() => setParam({ tab: each.value === 'design' ? null : each.value })}
+                                            className={cx('h-7 rounded-md px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors', tab === each.value ? 'bg-subtle text-ink' : 'text-muted hover:text-ink')}
+                                        >
+                                            {each.label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div role="tabpanel" aria-label={TABS.find(each => each.value === tab)!.label} className="min-h-0 flex-1 overflow-y-auto">
+                                    {tab === 'design' && (
+                                        <>
+                                            {ownFile && shownOwn && (
+                                                <Section title="This theme's window">
+                                                    <DataWindowCard
+                                                        theme={theme}
+                                                        name={shownOwn}
+                                                        file={ownFile}
+                                                        others={Object.entries(ownFiles).map(([ id, file ]) => ({ name: id.slice(theme.length + 1), title: file.title })).filter(other => other.name !== shownOwn)}
+                                                        canManage={canManage}
+                                                        onChange={(file, group) => changeWindow(shownOwn, file, group)}
+                                                    />
+                                                </Section>
+                                            )}
+                                            <Inspector editor={editor} />
+                                            <MoreProperties editor={editor} />
+                                        </>
+                                    )}
+                                    {tab === 'settings' && <ThemeSettings fonts={fonts} onWindow={showWindowOf} />}
+                                    {tab === 'changes' && <ChangesTab index={index} windows={windows} patches={patches} draft={draft} onJump={pickWindow} />}
+                                </div>
+                            </aside>
+                        </div>
                     </div>
                 )}
             </PageBody>
-            <PackageDialog pluginKey={theme} open={packaging} onClose={() => setPackaging(false)} />
             <ImagePicker
                 open={!!editor.picturing}
                 title="The new image's picture"

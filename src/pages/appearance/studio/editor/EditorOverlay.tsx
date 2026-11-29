@@ -9,7 +9,7 @@ const FRAME_WIDTH = 1008;
 /** A press that moves less than this is a click. */
 const CLICK_SLOP_PX = 3;
 
-const HANDLE_PX = 8;
+const HANDLE_PX = 9;
 
 /** An edge this close to another element's edge or centre snaps to it, a guide drawn along it. */
 const SNAP_PX = 5;
@@ -267,7 +267,7 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
             {picked.flatMap(element => element.rects.map((box, at) => {
                 const shown = shifted(box);
 
-                return <div key={`${element.template}|${element.key}|${at}`} data-picked={element.key} className="absolute outline-2 outline-accent outline-dashed" style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height }} />;
+                return <div key={`${element.template}|${element.key}|${at}`} data-picked={element.key} className="absolute outline-2 outline-accent" style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height }} />;
             }))}
             {handlesBox && canEdit && (
                 <div aria-label="The picked element" className="absolute" style={{ left: handlesBox.x, top: handlesBox.y, width: handlesBox.width, height: handlesBox.height }}>
@@ -276,7 +276,7 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
                             key={handle.kind}
                             aria-label={`Resize ${handle.kind}`}
                             data-handle={handle.kind}
-                            className="absolute border border-accent bg-white"
+                            className="absolute rounded-[2px] border-[1.5px] border-accent bg-white shadow-sm"
                             style={{ left: handle.left, top: handle.top, width: HANDLE_PX, height: HANDLE_PX, marginLeft: -HANDLE_PX / 2, marginTop: -HANDLE_PX / 2, cursor: handle.cursor }}
                         />
                     ))}
