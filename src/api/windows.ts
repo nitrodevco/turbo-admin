@@ -1,7 +1,6 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query';
 
 import { openZip } from '#/lib/zip';
-import { dataUrlOf } from '#/preview/images';
 
 import { useClientAssets } from './assets';
 import { api } from './client';
@@ -131,7 +130,8 @@ export const useThemeSheet = () => {
             const frames = (JSON.parse(new TextDecoder().decode(sheet)) as { frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }> }).frames;
 
             return {
-                url: await dataUrlOf(new Blob([ png as BlobPart ], { type: 'image/png' })),
+                // A short `blob:` address, not a data url: every sprite cut from the sheet names it in its own style.
+                url: URL.createObjectURL(new Blob([ png as BlobPart ], { type: 'image/png' })),
                 frames: Object.fromEntries(Object.entries(frames).map(([ name, { frame } ]) => [ name, frame ])),
             };
         },

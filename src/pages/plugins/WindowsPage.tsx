@@ -1,367 +1,33 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy, Plus, RefreshCw, RotateCcw, Upload } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { RefreshCw } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
-import { useClientAssets } from '#/api/assets';
-import { useTextSearch } from '#/api/gamedata';
-import { type HotelPatch, type PluginStyle, uploadPluginImage, useHotelOverlays, useOverlayChange, usePatches, usePluginStyles, useStyleChange } from '#/api/noCode';
-import { type Plugin, usePluginContributions, usePlugins } from '#/api/plugins';
-import { readWindowsAgain, type SkinEntry, type SkinMap, type SkinSprite, type TemplateIndex, type ThemeSheet, useSkinMap, useTemplateIndex, useThemeSheet, windowOf } from '#/api/windows';
-import { useWorkingOn } from '#/appearance/workingOn';
+import { readWindowsAgain } from '#/api/windows';
 import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
-import { useSaved } from '#/components/SaveFeedback';
-import { SearchInput } from '#/components/SearchInput';
 import { toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, FileButton, Label, ListPanel, Loading, PageBody, PageHeader, Panel, Segmented, TextLink } from '#/components/ui';
+import { Button, PageBody, PageHeader, Segmented } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
-import { copyText } from '#/lib/clipboard';
-import { useDebounced } from '#/lib/debounce';
-import { plural } from '#/lib/plural';
 import { usePathTab } from '#/lib/tabs';
-import { flatElements, windowName } from '#/pages/appearance/studio/windows';
-import { WindowPick } from '#/pages/appearance/WindowPick';
-import { DesignPreview } from '#/preview/DesignPreview';
 
-import { PatchEditor, PatchRow } from './PatchesPage';
-import { ReportCounts, ReportWords } from './PatchReports';
-import { patchIssues } from './reportKinds';
-import { SkinSetUpload } from './SkinSetUpload';
-import { WindowTree } from './WindowTree';
+import { PicturesTab } from './skins/PicturesTab';
+import { SkinsTab } from './skins/SkinsTab';
+import { WindowsTab } from './windows/WindowsTab';
 
 const TABS = [
     { value: 'windows', label: 'Windows', to: '/appearance/windows/windows' },
     { value: 'skins', label: 'Skins', to: '/appearance/windows/skins' },
+    { value: 'pictures', label: 'Pictures', to: '/appearance/windows/pictures' },
 ];
 
-const LIST_LIMIT = 200;
-
-/** The skins each element of a window draws, by its key. */
-const skinsByKey = (skins: SkinMap | undefined, id: string) => {
-    const found = new Map<string, string[]>();
-
-    for (const [ skin, entry ] of Object.entries(skins?.skins ?? {})) {
-        for (const key of entry.windows[id] ?? []) found.set(key, [ ...(found.get(key) ?? []), skin ]);
-    }
-
-    return found;
-};
-
-/** Whether a window has the words: in its id, its name, or an element's key, name, caption or text key - or shows a text the words found. */
-const matches = (index: TemplateIndex, id: string, words: string, shown: ReadonlySet<string>) => {
-    if (!words) return true;
-
-    if (id.toLowerCase().includes(words)) return true;
-
-    const found = windowOf(index, id);
-
-    return !!found && (found.name.toLowerCase().includes(words) || flatElements(found.elements).some(element => [ element.key, element.name, element.caption, ...(element.texts ?? []) ].some(value => value?.toLowerCase().includes(words))
-        || element.texts?.some(text => shown.has(text))));
-};
-
-/** A sprite cut from the theme sheet at its own size, as players see it untinted. */
-const Sprite = ({ sheet, sprite, rect }: { sheet: ThemeSheet | undefined; sprite: string; rect?: SkinSprite['rect'] }) => {
-    const frame = sheet?.frames[sprite];
-
-    if (!sheet || !frame) return <span className="inline-block size-8 rounded border border-dashed border-line" />;
-
-    const x = frame.x + (rect?.x ?? 0);
-    const y = frame.y + (rect?.y ?? 0);
-    const width = rect?.width ?? frame.w;
-    const height = rect?.height ?? frame.h;
-
-    return <span className="inline-block shrink-0 border border-line [image-rendering:pixelated]" style={{ width, height, background: `url(${sheet.url}) -${x}px -${y}px` }} title={`${width}x${height}`} />;
-};
-
-const IMAGE_TYPES = 'image/png,image/gif,image/jpeg,image/webp';
-
-/** Where a sprite's replacement goes: the plugin its image is uploaded into, and what the hotel already replaces. */
-interface Replacing {
-    /** The plugin the image is uploaded into (`wwwroot/styles/`); the hotel's own by default. */
-    target: string;
-    /** The hotel's `asset.overlays` entries: a url per overlay key. */
-    overlays: Record<string, string>;
-    /** The hotel's image styles by the overlay they stand in for (the base theme declares the window frames and the purse's). */
-    styles: Map<string, PluginStyle>;
-    canManage: boolean;
-}
-
 /**
- * Upload replacement: the image goes into the target plugin's images, under the sprite's own name;
- * then the base theme's image style for that sprite takes it (so the Theme tab shows it and resets
- * it), or else the hotel's `asset.overlays` entry for the sprite. Remove gives the sprite back.
- */
-const SpriteReplacement = ({ sprite, replacing }: { sprite: SkinSprite; replacing: Replacing }) => {
-    const overlay = useOverlayChange(replacing.target);
-    const style = useStyleChange(replacing.target, true);
-    const saved = useSaved();
-    const [ uploading, setUploading ] = useState(false);
-    const styled = replacing.styles.get(sprite.overlay);
-    const current = replacing.overlays[sprite.overlay];
-    const busy = uploading || overlay.isPending || style.isPending;
-
-    const upload = async (file: File) => {
-        setUploading(true);
-
-        try {
-            const extension = /\.[a-z0-9]+$/i.exec(file.name)?.[0].toLowerCase() ?? '';
-            const image = await uploadPluginImage(replacing.target, file, `${sprite.overlay.split('/').pop()}${extension}`);
-
-            // The style is the target's own (the hotel's value, or the theme's default): it names its own image by its path.
-            if (styled) await style.mutateAsync({ name: styled.name, value: image.path });
-            else await overlay.mutateAsync({ overlay: sprite.overlay, url: image.url });
-
-            saved(`${sprite.sprite}: replaced by ${image.path} (${replacing.target})`);
-        } catch (error) {
-            toastError(error);
-        } finally {
-            setUploading(false);
-        }
-    };
-
-    const giveBack = () => (styled
-        ? style.mutateAsync({ name: styled.name, value: null })
-        : overlay.mutateAsync({ overlay: sprite.overlay, url: null }))
-        .then(() => saved(`${sprite.sprite}: Habbo's own again`), toastError);
-
-    return (
-        <>
-            {current && (
-                <span className="inline-flex items-center gap-1 text-xs">
-                    <Badge tone="amber">replaced</Badge>
-                    <img src={current} alt={`${sprite.sprite} replacement`} className="max-h-8 max-w-24 border border-line bg-subtle object-contain [image-rendering:pixelated]" title={current} />
-                    {styled && <span className="text-muted">{`style ${styled.name}`}</span>}
-                </span>
-            )}
-            {replacing.canManage && (
-                <FileButton small accept={IMAGE_TYPES} icon={<Upload />} busy={busy} title={`A replacement for ${sprite.sprite}: PNG, GIF, JPEG or WebP, at most 2 MB`} onFile={file => void upload(file)}>
-                    {busy ? 'Uploading…' : 'Upload replacement'}
-                </FileButton>
-            )}
-            {current && replacing.canManage && <Button small variant="ghost" icon={<RotateCcw />} disabled={busy} onClick={() => void giveBack()}>Habbo&apos;s again</Button>}
-        </>
-    );
-};
-
-/** One skin: its sprites (size, nine-slice, the overlay key that replaces it, its replacement) and the windows drawing it. */
-const SkinCard = ({ id, skin, sheet, replacing }: { id: string; skin: SkinEntry; sheet: ThemeSheet | undefined; replacing: Replacing | undefined }) => {
-    const windows = Object.entries(skin.windows);
-
-    return (
-        <div className="flex flex-col gap-2 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono font-medium">{id}</span>
-                {skin.tintColor && <Badge><span className="inline-block size-2.5 rounded-sm" style={{ background: skin.tintColor }} />{`tint ${skin.tintColor}`}</Badge>}
-                <span className="text-xs text-muted">{`${plural(skin.sprites.length, 'sprite')}, ${plural(windows.length, 'window')}`}</span>
-            </div>
-            <ul className="flex flex-col gap-2">
-                {skin.sprites.map(sprite => (
-                    <li key={sprite.part} className="flex flex-wrap items-center gap-3 text-ui">
-                        <Sprite sheet={sheet} sprite={sprite.sprite} rect={sprite.rect} />
-                        <span className="text-muted">{sprite.part}</span>
-                        <span className="font-mono text-xs">{sprite.sprite}</span>
-                        {sprite.width !== undefined && <span className="text-xs">{`${sprite.width}x${sprite.height}`}</span>}
-                        {sprite.slice && <span className="text-xs text-muted">{`nine-slice ${sprite.slice.left} ${sprite.slice.top} ${sprite.slice.right} ${sprite.slice.bottom}`}</span>}
-                        <Button
-                            small
-                            variant="ghost"
-                            icon={<Copy />}
-                            title="Copy the asset.overlays entry: replaces this sprite, at its size, in every window drawing it"
-                            onClick={() => void copyText(`"${sprite.overlay}": ""`, `Copied ${sprite.overlay}: paste it into asset.overlays with the image's address.`)}
-                        >
-                            overlay key
-                        </Button>
-                        {replacing && <SpriteReplacement sprite={sprite} replacing={replacing} />}
-                    </li>
-                ))}
-            </ul>
-            {windows.length > 0 && (
-                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    <span className="text-muted">Drawn by:</span>
-                    {windows.map(([ win, keys ]) => (
-                        <TextLink inline key={win} to={`/appearance/windows/windows?${new URLSearchParams({ id: win })}`} className="font-mono">{`${win} ${keys.map(key => `'${key}'`).join(' ')}`}</TextLink>
-                    ))}
-                </p>
-            )}
-            {skin.sprites.length > 0 && <p className="text-xs text-muted">An overlay of a sprite re-skins every window above, and every other skin drawing the same sprite.</p>}
-        </div>
-    );
-};
-
-/** The skins gallery: every skin of the theme, found by its id, a sprite's name or a window drawing it. */
-const SkinsTab = () => {
-    const { data: skins, error } = useSkinMap();
-    const { data: plugins } = usePlugins();
-    const { key: target } = useWorkingOn();
-    const { data: hotelStyles } = usePluginStyles(target);
-    const { data: overlays, error: overlaysError } = useHotelOverlays();
-    const replacing = useMemo<Replacing | undefined>(() => {
-        if (!overlays || !plugins) return undefined;
-
-        const styles = new Map((hotelStyles?.styles ?? []).filter(style => style.type === 'image' && style.overlay).map(style => [ style.overlay!, style ]));
-
-        return { target, overlays, styles, canManage: plugins.canManage };
-    }, [ target, overlays, plugins, hotelStyles ]);
-    const { data: sheet, error: sheetError } = useThemeSheet();
-    const assets = useClientAssets();
-    const [ params, setParams ] = useSearchParams();
-    const [ text, setText ] = useState(() => params.get('skin') ?? '');
-    const words = useDebounced(text).trim().toLowerCase();
-    const found = Object.entries(skins?.skins ?? {}).filter(([ id, skin ]) => !words || id.toLowerCase() === words || (!params.get('skin') && (id.toLowerCase().includes(words) || skin.sprites.some(sprite => sprite.sprite.includes(words)) || Object.keys(skin.windows).some(win => win.toLowerCase().includes(words)))));
-
-    return (
-        <>
-            {skins && replacing?.canManage && <SkinSetUpload skins={skins} target={target} canManage={replacing.canManage} />}
-            <Panel className="overflow-clip">
-                <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-                    <SearchInput
-                        value={text}
-                        onValueChange={(value) => {
-                            setText(value);
-                            setParams({}, { replace: true });
-                        }}
-                        placeholder="Skin (frame:3), sprite or window"
-                        className="min-w-48 flex-1 sm:max-w-96"
-                        aria-label="Find skins"
-                    />
-                    {skins && <span className="text-xs text-muted">{`${found.length} of ${Object.keys(skins.skins).length} skins`}</span>}
-                    {replacing?.canManage && <span className="ml-auto"><WorkingOnPicker /></span>}
-                </div>
-                {error && <div className="p-4"><ErrorNotice error={error} /></div>}
-                {overlaysError && <div className="p-4"><ErrorNotice error={overlaysError} /></div>}
-                {sheetError && <div className="p-4"><ErrorNotice error={sheetError} /></div>}
-                {assets && !assets.templates && <p className="border-b border-line px-4 py-3 text-xs text-muted">The sprites aren&apos;t drawn: the hotel&apos;s external variables name no asset.bundles.templates, where the client loads its theme sheet.</p>}
-                {!skins && !error && <Loading />}
-                {skins && found.length === 0 && <EmptyState>No skin has those words.</EmptyState>}
-                <ul className="divide-y divide-line">{found.slice(0, LIST_LIMIT).map(([ id, skin ]) => <li key={id}><SkinCard id={id} skin={skin} sheet={sheet} replacing={replacing} /></li>)}</ul>
-            </Panel>
-        </>
-    );
-};
-
-/** One plugin's patches on a window, with what players' clients report of them. */
-const PluginWindowPatches = ({ plugin, id }: { plugin: Plugin; id: string }) => {
-    const { data } = usePluginContributions(plugin.key);
-    const patches = data?.items.filter(item => item.kind === 'template-patch' && item.name === id) ?? [];
-    const issues = patchIssues(data?.clientIssues).filter(issue => issue.subject === id);
-
-    if (patches.length === 0 && issues.length === 0) return null;
-
-    return (
-        <li className="flex flex-col gap-1 py-2.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <span className="font-medium">{plugin.name ?? plugin.key}</span>
-                {patches.map(patch => <span key={patch.name} className="text-xs text-muted">{patch.detail}</span>)}
-                <span className="ml-auto flex items-center gap-2">
-                    <ReportCounts issues={issues} />
-                    <TextLink to={`/appearance/studio?${new URLSearchParams({ tab: 'settings', theme: plugin.key })}`}>Theme</TextLink>
-                </span>
-            </div>
-            <ReportWords issues={issues} />
-        </li>
-    );
-};
-
-/** A window: the patches on it with their client status, a new one, and its element tree. */
-const WindowDetail = ({ index, skins, id }: { index: TemplateIndex; skins: SkinMap | undefined; id: string }) => {
-    const found = windowOf(index, id);
-    const { data: hotel } = usePatches(useWorkingOn().key);
-    const hotelIssues = patchIssues(usePluginContributions(hotel?.key ?? '').data?.clientIssues);
-    const { data: plugins } = usePlugins();
-    const [ draft, setDraft ] = useState<HotelPatch | null>(null);
-    const [ editing, setEditing ] = useState<string | null>(null);
-    const [ hovered, setHovered ] = useState<string | null>(null);
-    const [ picked, setPicked ] = useState<string | null>(null);
-    const bySkin = useMemo(() => skinsByKey(skins, id), [ skins, id ]);
-    const own = hotel?.patches.filter(patch => patch.template === id) ?? [];
-    const others = plugins?.plugins.filter(plugin => plugin.state === 'loaded' && plugin.key !== hotel?.key) ?? [];
-    const start = (key: string) => setDraft({ id: '', name: `${id.split('/').pop() ?? id} ${key || 'window'}`, template: id, order: null, ops: [ { element: key, set: {} } ], disabled: false });
-
-    if (!found) return <EmptyState>{`The client has no window ${id}.`}</EmptyState>;
-
-    return (
-        <div className="flex flex-col gap-4">
-            <Panel
-                title={windowName(index, id)}
-                description={(
-                    <>
-                        <span className="font-mono">{id}</span>
-                        {index.templates[id] ? ` · ${found.width}x${found.height}` : ' · drawn by Nitro itself, not a template: a patch reaches its root \'\' (frame colour, style and position).'}
-                    </>
-                )}
-                actions={hotel?.canManage && <Button icon={<Plus />} onClick={() => start('')}>New patch</Button>}
-            >
-                <div className="flex flex-col gap-3 p-4">
-                    {draft && <div className="rounded-lg border border-line bg-canvas/50 p-3 sm:p-4"><PatchEditor key={JSON.stringify(draft.ops)} patch={draft} onDone={() => setDraft(null)} /></div>}
-                    <div>
-                        <Label as="h3">Patches on this window</Label>
-                        <ul className="divide-y divide-line text-sm">
-                            {own.map(patch => (
-                                <PatchRow key={patch.id} patch={patch} issues={hotelIssues} canManage={!!hotel?.canManage} open={editing === patch.id} onToggle={() => setEditing(editing === patch.id ? null : patch.id)} onWindow={false} className="px-0 py-2.5" />
-                            ))}
-                            {others.map(plugin => <PluginWindowPatches key={plugin.key} plugin={plugin} id={id} />)}
-                        </ul>
-                        {own.length === 0 && <p className="py-2 text-xs text-muted">{`No patch of ${hotel ? 'yours' : 'the theme you work on'} changes this window yet: pick an element's key below to start one.`}</p>}
-                    </div>
-                    {/* One client at a time: an open editor has its own preview, with its draft. */}
-                    {!draft && !editing && <DesignPreview template={id} highlight={hovered} onSelect={selection => setPicked(selection.key)} />}
-                    <div className="max-h-[60dvh] overflow-auto">
-                        <WindowTree elements={found.elements} skinsOf={key => bySkin.get(key) ?? []} onPick={hotel?.canManage ? start : undefined} selected={picked} onHover={setHovered} />
-                    </div>
-                </div>
-            </Panel>
-        </div>
-    );
-};
-
-/** The window list: every template window and every window Nitro draws itself, found by name, element, text key or shown text. */
-const WindowsTab = () => {
-    const { data: index, error } = useTemplateIndex();
-    const { data: skins } = useSkinMap();
-    const [ params, setParams ] = useSearchParams();
-    const id = params.get('id');
-    const [ text, setText ] = useState(() => params.get('q') ?? '');
-    const words = useDebounced(text).trim().toLowerCase();
-    // The keys of the hotel's texts showing the words: a window showing one is found by what it shows.
-    const { data: texts } = useTextSearch(words.length >= 3 ? words : '', 0);
-    const shown = useMemo(() => new Set(words.length >= 3 ? texts?.items.map(item => item.key) ?? [] : []), [ texts, words ]);
-    const ids = useMemo(() => (index ? [ ...Object.keys(index.templates), ...Object.keys(index.frames) ].sort() : []), [ index ]);
-    const found = useMemo(() => (index ? ids.filter(each => matches(index, each, words, shown)) : []), [ index, ids, words, shown ]);
-
-    return (
-        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(16rem,24rem)_1fr]">
-            <ListPanel>
-                <div className="flex flex-col gap-1 border-b border-line px-4 py-3">
-                    <SearchInput value={text} onValueChange={setText} placeholder="Window, element, text key or shown text" aria-label="Find windows" />
-                    {index && <span className="text-xs text-muted">{`${found.length} of ${plural(ids.length, 'window')}${shown.size ? `, ${plural(shown.size, 'text shows', 'texts show')} those words` : ''}`}</span>}
-                </div>
-                {error && <div className="p-4"><ErrorNotice error={error} /></div>}
-                {!index && !error && <Loading />}
-                <ul className="max-h-[60dvh] min-h-0 overflow-y-auto lg:max-h-none">
-                    {index && found.slice(0, LIST_LIMIT).map(each => (
-                        <li key={each}>
-                            <WindowPick
-                                name={windowName(index, each)}
-                                id={each}
-                                picked={each === id}
-                                onPick={() => setParams(previous => ({ ...Object.fromEntries(previous), id: each }))}
-                                tag={index.frames[each] && <Badge>nitro</Badge>}
-                            />
-                        </li>
-                    ))}
-                </ul>
-                {found.length > LIST_LIMIT && <p className="p-3 text-xs text-muted">{`${found.length - LIST_LIMIT} more: narrow the search.`}</p>}
-            </ListPanel>
-            {index && id ? <WindowDetail index={index} skins={skins} id={id} /> : <EmptyState framed>Pick a window.</EmptyState>}
-        </div>
-    );
-};
-
-/**
- * Windows & skins: the game's windows as the client has them - each template window and each window
- * Nitro draws itself, with its element tree, the patches on it and what clients report of them - and
- * the theme's skins with their sprites and the windows drawing them. From the client's own
- * `template-index.json` and `skins.json`, read through the server.
+ * Windows & skins, laid out as nitro-studio's client UI pages: the game's windows by the bundle each
+ * ships in - each drawn by the game, with its element tree, the patches on it and what clients
+ * report of them (its Templates); the skins as a gallery of styles by part, each drawn as players
+ * see it, with its states, sprites and the windows drawing it (its Styles); and every sprite of the
+ * theme sheet, replaced by a file dropped on it (its Pictures). From the client's own
+ * `template-index.json`, `skins.json` and theme sheet; a replacement lands in the theme worked on,
+ * picked at the top right.
  */
 export const WindowsPage = () => {
     const [ tab, toTab ] = usePathTab(TABS.map(x => x.value));
@@ -371,18 +37,16 @@ export const WindowsPage = () => {
 
     if (toTab) return toTab;
 
-    const tabs: Record<string, ReactNode> = { windows: <WindowsTab />, skins: <SkinsTab /> };
+    const tabs: Record<string, ReactNode> = { windows: <WindowsTab />, skins: <SkinsTab />, pictures: <PicturesTab /> };
 
     return (
         <>
-            <PageHeader
-                title="Windows & skins"
-                tabs={hubTabs}
-            >
+            <PageHeader title="Windows & skins" tabs={hubTabs} description="The client's windows, skins and pictures as it draws them: a replacement goes into the theme worked on">
                 <Button variant="secondary" icon={<RefreshCw />} title="Read the client's files again, after a new client is deployed" onClick={() => void readWindowsAgain(queryClient).catch(toastError)}>Read again</Button>
+                <WorkingOnPicker header />
             </PageHeader>
-            <PageBody>
-                {/* The header's tabs are the themes' pages: windows or skins is chosen here. */}
+            <PageBody wide still className="flex flex-col gap-3">
+                {/* The header's tabs are the themes' pages: windows, skins or pictures is chosen here. */}
                 <div className="self-start">
                     <Segmented label="Show" value={tab} onChange={value => void navigate(TABS.find(x => x.value === value)!.to, { replace: true })} options={TABS} />
                 </div>
