@@ -37,7 +37,7 @@ export const keyedElements = (elements: readonly WindowElement[]) => {
 };
 
 /** A sprite cut from the theme sheet, at most `max` pixels a side. */
-export const SheetSprite = ({ sheet, sprite, max = 24 }: { sheet: ThemeSheet | undefined; sprite: string; max?: number }) => {
+const SheetSprite = ({ sheet, sprite, max = 24 }: { sheet: ThemeSheet | undefined; sprite: string; max?: number }) => {
     const frame = sheet?.frames[sprite];
 
     if (!sheet || !frame) return <span className="inline-block size-6 rounded border border-dashed border-line" />;

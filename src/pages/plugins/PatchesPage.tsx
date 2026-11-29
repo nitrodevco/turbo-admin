@@ -337,9 +337,11 @@ export const PatchesPage = () => {
 
     return (
         <>
-            <PageHeader title="Template patches" tabs={tabs} description="Changes to the game's windows, as data: yours and each plugin's, with what players' clients report of them" />
+            <PageHeader title="Template patches" tabs={tabs} description="Changes to the game's windows, as data: yours and each plugin's, with what players' clients report of them">
+                {/* Where Make a plugin and New patch land: the theme worked on, as the Theme studio picks it. */}
+                <WorkingOnPicker header />
+            </PageHeader>
             <PageBody>
-                <WorkingOnPicker className="card px-4 py-2.5" />
                 {error && <ErrorNotice error={error} />}
                 {outdated > 0 && (
                     <WarningNotice>

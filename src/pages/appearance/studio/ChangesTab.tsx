@@ -1,9 +1,9 @@
 import { CornerDownRight, RotateCcw, Undo2 } from 'lucide-react';
 
 import type { HotelPatch, PluginStyle } from '#/api/noCode';
-import type { TemplateIndex } from '#/api/windows';
-import { windowOfStyle } from '#/appearance/styleValues';
-import { Badge, EmptyState, IconButton } from '#/components/ui';
+import { type TemplateIndex, useSkinMap } from '#/api/windows';
+import { isSkinArt, skinOfOverlay, skinsLink, windowOfStyle } from '#/appearance/styleValues';
+import { Badge, EmptyState, IconButton, TextLink } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 import { type StudioDraft, useStudio } from './studio';
@@ -19,6 +19,8 @@ interface Change {
     drop?: () => void;
     /** Takes the saved change away (on Save): Habbo's own, or the default, again. */
     revert?: () => void;
+    /** Where it is changed instead of here: a skin's art, under Windows & skins > Skins. */
+    link?: string;
 }
 
 /** The window a template's patch is seen in: its own, or the first window the part is drawn inside. */
@@ -36,6 +38,7 @@ const opsCount = (ops: unknown) => (Array.isArray(ops) ? ops.length : 0);
  */
 export const ChangesTab = ({ index, windows, patches, draft, onJump }: { index: TemplateIndex; windows: readonly StudioWindow[]; patches: readonly HotelPatch[]; draft: StudioDraft; onJump: (window: string) => void }) => {
     const studio = useStudio();
+    const skins = useSkinMap().data;
     const groups = new Map<string, Change[]>();
     const add = (window: string | null, change: Change) => groups.set(window ?? '', [ ...(groups.get(window ?? '') ?? []), change ]);
     const templates = new Set([ ...patches.map(patch => patch.template), ...Object.keys(draft.patches) ]);
@@ -65,19 +68,21 @@ export const ChangesTab = ({ index, windows, patches, draft, onJump }: { index: 
         if (!style.changed && !inDraft) continue;
 
         const target = windowOfStyle(index, style) ?? null;
+        // A skin's art is listed, and given back where it is replaced: under Skins.
+        const art = isSkinArt(style);
 
         add(target && windows.some(window => window.id === target) ? target : null, {
             id: `style:${style.name}`,
             what: style.label ?? style.name,
-            detail: inDraft ? (draft.styles[style.name] === null ? `back to ${style.default ?? 'Habbo\'s own'} on Save` : `${draft.styles[style.name]}, unsaved`) : (style.value ?? ''),
+            detail: art ? 'skin art: replaced, or given back, under Windows & skins > Skins' : inDraft ? (draft.styles[style.name] === null ? `back to ${style.default ?? 'Habbo\'s own'} on Save` : `${draft.styles[style.name]}, unsaved`) : (style.value ?? ''),
             unsaved: inDraft,
             drop: inDraft ? () => studio.setStyle(style.name, undefined) : undefined,
-            revert: style.changed && draft.styles[style.name] !== null ? () => studio.setStyle(style.name, null) : undefined,
+            revert: !art && style.changed && draft.styles[style.name] !== null ? () => studio.setStyle(style.name, null) : undefined,
+            ...(art ? { link: skinsLink(skinOfOverlay(skins, style.overlay!)) } : {}),
         });
     }
 
     for (const [ key, value ] of Object.entries(draft.texts)) add(null, { id: `text:${key}`, what: `Text ${key}`, detail: `${value}, unsaved`, unsaved: true, drop: () => studio.setText(key, undefined) });
-    for (const [ key, url ] of Object.entries(draft.overlays)) add(null, { id: `art:${key}`, what: `Art of ${key.split('/').pop()}`, detail: url === null ? 'the library\'s own again on Save' : 'new art, unsaved', unsaved: true, drop: () => studio.setOverlay(key, undefined) });
 
     if (!groups.size) return <EmptyState>This theme changes nothing yet: pick a window and click what to change.</EmptyState>;
 
@@ -103,6 +108,7 @@ export const ChangesTab = ({ index, windows, patches, draft, onJump }: { index: 
                                 </span>
                                 {studio.canManage && change.drop && <IconButton label="Drop the unsaved change" icon={<Undo2 />} small onClick={change.drop} />}
                                 {studio.canManage && change.revert && <IconButton label="Revert: Habbo's own (or the default) again, on Save" icon={<RotateCcw />} small onClick={change.revert} />}
+                                {change.link && <TextLink to={change.link}>Skins</TextLink>}
                             </li>
                         ))}
                     </ul>

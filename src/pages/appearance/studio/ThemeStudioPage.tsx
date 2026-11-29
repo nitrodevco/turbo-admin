@@ -1,10 +1,10 @@
-import { AppWindow, Copy, Frame, Layers as LayersIcon, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { AppWindow, Copy, Frame, History, Layers as LayersIcon, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
 import { useSaveText } from '#/api/gamedata';
-import { type HotelPatch, type PluginStyle, useOverlaysChange, usePatches, usePluginFonts, usePluginImages, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
+import { type HotelPatch, type PluginStyle, usePatches, usePluginFonts, usePluginImages, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
 import { useTemplateIndex } from '#/api/windows';
 import { styleDraft, windowOfStyle } from '#/appearance/styleValues';
 import { folderOf, useWorkingOn } from '#/appearance/workingOn';
@@ -12,8 +12,8 @@ import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
 import { ask } from '#/components/confirm';
 import { ImagePicker } from '#/components/ImagePicker';
 import { useSaved } from '#/components/SaveFeedback';
-import { toastError } from '#/components/toast';
-import { ErrorNotice, Loading, PageBody, PageHeader, TextLink } from '#/components/ui';
+import { toast, toastError } from '#/components/toast';
+import { Ago, Button, ErrorNotice, Loading, PageBody, PageHeader, TextLink } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
@@ -24,11 +24,14 @@ import { type DesignDraft, DesignPreview, type DesignPreviewControls, type Desig
 import { ChangesTab } from './ChangesTab';
 import { DataWindowCard } from './DataWindowCard';
 import { OWN_WINDOWS_AREA, ownWindowFiles, windowNameOf, withOwnWindows } from './dataWindows';
+import { clearDraft, readDraft, writeDraft } from './drafts';
 import { CanvasBar } from './editor/CanvasBar';
+import { CanvasMenu } from './editor/CanvasMenu';
 import { EditorOverlay } from './editor/EditorOverlay';
 import { EditorToolbar, type EditorView } from './editor/EditorToolbar';
 import { Layers } from './editor/Layers';
 import { MoreProperties } from './editor/MoreProperties';
+import type { Picked } from './editor/picked';
 import { MenuItem, MenuRule } from './editor/Popover';
 import { walk } from './editor/tree';
 import { useWindowEditor } from './editor/useWindowEditor';
@@ -44,6 +47,9 @@ import { HUD_WINDOW, studioWindows } from './windows';
 
 /** The inspector's tabs: the picked element, the theme's own settings, and everything it changes. */
 const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' } ];
+
+/** How long after a change the draft is written into the browser: a run of typing is written once. */
+const KEEP_DELAY_MS = 400;
 
 /** The game's desktop the preview draws on, which "Fit" scales into the canvas. */
 const DESKTOP_WIDTH = 1008;
@@ -150,6 +156,11 @@ export const ThemeStudioPage = () => {
     const [ rects, setRects ] = useState<DesignRects | null>(null);
     const [ zoomChoice, setZoomChoice ] = useState('fit');
     const [ base, setBase ] = useState(false);
+    // The element pointed at, on the canvas or in Layers; the canvas's right-click menu, where it opened.
+    const [ hovered, setHovered ] = useState<Picked | null>(null);
+    const [ menu, setMenu ] = useState<{ x: number; y: number } | null>(null);
+    // The theme whose kept draft was answered (brought back, discarded, or replaced by a change made here): offered no more.
+    const [ answered, setAnswered ] = useState<string | null>(null);
     const [ canvas, measureCanvas ] = useSize();
     const canvasElement = useRef<HTMLDivElement | null>(null);
     const canvasRef = useCallback((element: HTMLDivElement | null) => {
@@ -172,7 +183,6 @@ export const ThemeStudioPage = () => {
     const removePatch = useRemovePatch(theme);
     const styleChange = useStyleChange(theme, intoTheme);
     const saveText = useSaveText();
-    const overlaysChange = useOverlaysChange(theme);
     // A theme's texts are its own file's (drawn for its players over the hotel's); the hotel's are Gamedata > Texts'.
     const themeTexts = useThemeTexts(theme, intoTheme).data?.texts;
     const themeTextsChange = useThemeTextsChange(theme);
@@ -233,10 +243,16 @@ export const ThemeStudioPage = () => {
 
     const pickWindow = (id: string) => {
         setSelection(null);
+        setHovered(null);
         setParam({ window: id, state: null });
     };
 
-    const change = (next: StudioDraft, group?: string) => history.change(next, group);
+    // A change made answers the offer of a kept draft: the new draft is the one kept from then on.
+    const change = (next: StudioDraft, group?: string) => {
+        if (answered !== theme) setAnswered(theme);
+
+        history.change(next, group);
+    };
 
     const studio: Studio = {
         theme,
@@ -255,8 +271,6 @@ export const ThemeStudioPage = () => {
         setStyle: (name, value, group) => change({ ...draft, styles: value === undefined ? without(draft.styles, name) : { ...draft.styles, [name]: value } }, group),
         text: key => draft.texts[key],
         setText: (key, value, group) => change({ ...draft, texts: value === undefined ? without(draft.texts, key) : { ...draft.texts, [key]: value } }, group),
-        overlay: key => draft.overlays[key],
-        setOverlay: (key, url, group) => change({ ...draft, overlays: url === undefined ? without(draft.overlays, key) : { ...draft.overlays, [key]: url } }, group),
         rects,
         pick: (x, y) => controls.current?.pick(x, y),
     };
@@ -286,10 +300,7 @@ export const ThemeStudioPage = () => {
 
         const drawn = styleDraft(theme, styles, values, fonts);
 
-        // New art is drawn at once: each bitmap's uploaded image in the asset manager (the library's own for one given back).
-        const art = Object.entries(draft.overlays).filter(([ , url ]) => url !== null).map(([ key, url ]) => ({ path: [ 'asset.overlays', key ], value: url }));
-
-        return { patches: { [theme]: { patches: files, ...(filesBase ? { base: filesBase } : {}) } }, styles: drawn.styles, variables: [ ...(drawn.variables ?? []), ...art ], texts: intoTheme ? { ...themeTexts, ...draft.texts } : draft.texts, windows: ownFiles };
+        return { patches: { [theme]: { patches: files, ...(filesBase ? { base: filesBase } : {}) } }, styles: drawn.styles, variables: drawn.variables ?? [], texts: intoTheme ? { ...themeTexts, ...draft.texts } : draft.texts, windows: ownFiles };
     }, [ patches, draft, styles, fonts, theme, intoTheme, themeTexts, filesBase, ownFiles ]);
 
     const changeWindow = (name: string, file: DataWindowFile | null, group?: string) => change({ ...draft, windows: { ...draft.windows, [name]: file } }, group);
@@ -327,9 +338,6 @@ export const ThemeStudioPage = () => {
                 else if (ownWindows?.some(window => window.name === name)) await removeWindow.mutateAsync(name);
             }
 
-            // Every bitmap in one change: each is checked before any is written.
-            if (Object.keys(draft.overlays).length) await overlaysChange.mutateAsync(draft.overlays);
-
             history.clear();
             saved(`${plural(unsaved, 'change')} to ${working.name}`);
         } catch (failure) {
@@ -340,6 +348,46 @@ export const ThemeStudioPage = () => {
     };
 
     const discard = () => ask({ title: `Drop ${plural(unsaved, 'unsaved change')}?`, confirm: 'Discard', danger: true }, history.clear);
+
+    // The draft is kept in this browser as it changes (`drafts.ts`), and let go of once it is saved, discarded or undone to
+    // nothing. `keeping` is the theme this page keeps one for; `pending` writes what the last change has not written yet.
+    const keeping = useRef<string | null>(null);
+    const pending = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        if (!unsaved) {
+            pending.current = null;
+
+            if (keeping.current === theme) {
+                clearDraft(theme);
+                keeping.current = null;
+            }
+
+            return;
+        }
+
+        keeping.current = theme;
+
+        const write = () => {
+            pending.current = null;
+            writeDraft(theme, { draft, at: Date.now(), base: Object.fromEntries(Object.keys(draft.patches).map(template => [ template, JSON.stringify(opsOf(patchOn(patches, template))) ])) });
+        };
+
+        pending.current = write;
+
+        const timer = window.setTimeout(write, KEEP_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [ draft, unsaved, theme, patches ]);
+
+    // Leaving the page: the last change is kept too.
+    useEffect(() => () => pending.current?.(), []);
+
+    // Kept from before, for the theme worked on: offered back until it is answered.
+    const kept = useMemo(() => (answered === theme ? null : readDraft(theme)), [ theme, answered ]);
+    const offered = kept && !unsaved && draftCount(kept.draft) > 0 ? kept : null;
+    // The windows saved since they were kept: bringing them back puts these over what was saved.
+    const savedSince = offered ? Object.entries(offered.base).filter(([ template, ops ]) => JSON.stringify(opsOf(patchOn(patches, template))) !== ops).map(([ template ]) => template) : [];
 
     // What the keys reach, as it is at this render: the editor, Save (with whether there is anything to save), and the zoom.
     const keys = useRef({ editor, save, canSave: false, zoom });
@@ -447,16 +495,20 @@ export const ThemeStudioPage = () => {
         if (target && target !== windowId) pickWindow(target);
     };
 
-    // Another theme picked at the top: its own draft starts empty, so unsaved changes to this one are dropped, asked first.
+    // Another theme picked at the top: this one's unsaved changes are kept in the browser (offered back when it is worked on
+    // again), and the other's draft starts empty.
     const pickTheme = (key: string) => {
-        const work = () => {
-            history.clear();
-            setSelection(null);
-            working.setKey(key);
-        };
+        if (unsaved) {
+            pending.current?.();
+            toast(`${plural(unsaved, 'unsaved change')} to ${working.name} kept in this browser: they come back when you work on it again.`);
+        }
 
-        if (!unsaved) work();
-        else ask({ title: `Leave ${plural(unsaved, 'unsaved change')}?`, body: 'They are dropped: save them first to keep them.', confirm: 'Drop them', danger: true }, work);
+        keeping.current = null;
+        history.clear();
+        setSelection(null);
+        setHovered(null);
+        setAnswered(null);
+        working.setKey(key);
     };
 
     const layerCount = editor.trees.reduce((sum, { tree }) => sum + walk(tree.roots).length, 0);
@@ -477,6 +529,39 @@ export const ThemeStudioPage = () => {
                         data-unsaved={unsaved}
                         className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card max-lg:-mx-2 max-lg:h-[calc(100dvh-11rem)] max-lg:min-h-[28rem] lg:h-(--fill-height)"
                     >
+                        {offered && (
+                            <div role="status" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warn-line bg-warn-soft px-3 py-2 text-[12.5px]" data-testid="kept-draft">
+                                <History aria-hidden className="size-4 shrink-0 text-warn" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="font-medium">{`${plural(draftCount(offered.draft), 'unsaved change')} to ${working.name} kept in this browser`}</span>
+                                    <span className="text-muted">
+                                        {' - from '}
+                                        <Ago at={new Date(offered.at).toISOString()} />
+                                        .
+                                    </span>
+                                    {savedSince.length > 0 && <span className="block text-warn">{`Saved since in ${savedSince.map(template => windows.find(window => window.id === template)?.name ?? partName(template)).join(', ')}: bringing them back puts these changes over what was saved.`}</span>}
+                                </span>
+                                <Button
+                                    small
+                                    onClick={() => {
+                                        history.change(offered.draft);
+                                        setAnswered(theme);
+                                    }}
+                                >
+                                    Bring them back
+                                </Button>
+                                <Button
+                                    small
+                                    variant="ghost"
+                                    onClick={() => {
+                                        clearDraft(theme);
+                                        setAnswered(theme);
+                                    }}
+                                >
+                                    Discard
+                                </Button>
+                            </div>
+                        )}
                         <PaneBar panes={panes} pane={pane} onPane={next => setChosenPane({ window: windowId, pane: next })} />
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_18.5rem] [&>*]:min-h-0">
                             <aside aria-label="Windows and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
@@ -491,7 +576,7 @@ export const ThemeStudioPage = () => {
                                         </div>
                                         <div className="min-h-0 flex-1 overflow-y-auto">
                                             {editor.trees.length > 0
-                                                ? <Layers trees={editor.trees} selected={editor.selected} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
+                                                ? <Layers trees={editor.trees} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
                                                 : <p className="p-3 text-[12px] text-muted">The game draws this window itself: pick its parts on the canvas.</p>}
                                         </div>
                                     </div>
@@ -619,6 +704,10 @@ export const ThemeStudioPage = () => {
                                                                 <EditorOverlay
                                                                     elements={editor.elements}
                                                                     selected={editor.selected}
+                                                                    hovered={hovered}
+                                                                    scale={zoom}
+                                                                    onHover={setHovered}
+                                                                    onMenu={(x, y) => setMenu({ x, y })}
                                                                     show={view}
                                                                     snapToOthers={view.snapToOthers}
                                                                     canEdit={canManage}
@@ -638,6 +727,7 @@ export const ThemeStudioPage = () => {
                                         </div>
                                     </div>
                                     {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
+                                    {menu && windowId && !base && <CanvasMenu at={menu} editor={editor} canEdit={canManage} onClose={() => setMenu(null)} />}
                                 </div>
                             </section>
                             <aside aria-label="Inspector" className={cx('flex min-h-0 flex-col xl:border-l xl:border-line', paneClass('inspector'))}>

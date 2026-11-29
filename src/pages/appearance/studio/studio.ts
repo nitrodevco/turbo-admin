@@ -16,16 +16,14 @@ export interface StudioDraft {
     styles: Record<string, string | null>;
     /** Per text key, the text windows show. */
     texts: Record<string, string>;
-    /** Per library bitmap (`asset.overlays` key), the address of the art uploaded into the theme for it; null gives the library's own back. */
-    overlays: Record<string, string | null>;
     /** Per window of the theme's own (defined as data, by its name), its file in place of the saved one; null deletes it on Save. */
     windows: Record<string, DataWindowFile | null>;
 }
 
-export const EMPTY_DRAFT: StudioDraft = { patches: {}, styles: {}, texts: {}, overlays: {}, windows: {} };
+export const EMPTY_DRAFT: StudioDraft = { patches: {}, styles: {}, texts: {}, windows: {} };
 
-/** How many things a draft changes: a template's patch, a style, a text, a bitmap, a window each count once. */
-export const draftCount = (draft: StudioDraft) => Object.keys(draft.patches).length + Object.keys(draft.styles).length + Object.keys(draft.texts).length + Object.keys(draft.overlays).length + Object.keys(draft.windows).length;
+/** How many things a draft changes: a template's patch, a style, a text, a window each count once. */
+export const draftCount = (draft: StudioDraft) => Object.keys(draft.patches).length + Object.keys(draft.styles).length + Object.keys(draft.texts).length + Object.keys(draft.windows).length;
 
 /** Consecutive changes of one group (a colour dragged in the picker, a number typed digit by digit, a drag) within this are one step back. */
 const GROUP_MS = 1500;
@@ -128,9 +126,6 @@ export interface Studio {
     /** A text's draft value; undefined when the draft leaves it. */
     text: (key: string) => string | undefined;
     setText: (key: string, value: string | undefined, group?: string) => void;
-    /** A library bitmap's draft art (its `asset.overlays` address, null: the library's own again); undefined when the draft leaves it. */
-    overlay: (key: string) => string | null | undefined;
-    setOverlay: (key: string, url: string | null | undefined, group?: string) => void;
     /** Where the picked element is drawn in the preview, each time it moves. */
     rects: DesignRects | null;
     /** Picks the element at a point of the preview (its own pixels), as a press there would. */

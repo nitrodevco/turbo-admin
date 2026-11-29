@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { cx } from '#/lib/cx';
@@ -7,32 +7,45 @@ import { cx } from '#/lib/cx';
 const GAP = 6;
 const EDGE = 8;
 
+/** Where a floating menu is drawn, in the window's pixels: its top, and its left or its right edge. */
+export interface MenuPlace {
+    top: number;
+    left?: number;
+    right?: number;
+}
+
 /**
- * A menu that opens under a button of the studio's bar: drawn on the page itself (a portal, `fixed`),
- * so the editor's frame, which clips what spills out of it, never cuts it off. It closes on a pick
- * (the `close` handed to `children`), a press anywhere else, Escape (which nothing else takes then:
- * the studio's own Escape lets go of the picked elements), or the page scrolling or resizing.
+ * A menu drawn on the page itself (a portal, `fixed`), so the editor's frame, which clips what spills
+ * out of it, never cuts it off; kept inside the window. It closes (`onClose`) on a press anywhere but
+ * in it or in `inside` (the button it opened from), on Escape (which nothing else takes then: the
+ * studio's own Escape lets go of the picked elements), or the page scrolling or resizing.
  */
-export const Popover = ({ trigger, children, align = 'left', className }: {
-    trigger: (open: boolean, toggle: (event: MouseEvent<HTMLElement>) => void) => ReactNode;
-    children: (close: () => void) => ReactNode;
-    align?: 'left' | 'right';
-    className?: string;
-}) => {
-    const root = useRef<HTMLSpanElement>(null);
+export const FloatingMenu = ({ place, onClose, inside, className, children }: { place: MenuPlace; onClose: () => void; inside?: RefObject<HTMLElement | null>; className?: string; children: ReactNode }) => {
     const menu = useRef<HTMLDivElement>(null);
-    const [ anchor, setAnchor ] = useState<DOMRect | null>(null);
-    const open = anchor !== null;
-    const close = () => setAnchor(null);
+    const close = useRef(onClose);
 
     useEffect(() => {
-        if (!open) return;
+        close.current = onClose;
+    });
 
-        const shut = () => setAnchor(null);
+    // Past the window's right or bottom edge (a right-click near it): moved back in.
+    useLayoutEffect(() => {
+        const element = menu.current;
+
+        if (!element) return;
+
+        const box = element.getBoundingClientRect();
+
+        if (box.right > window.innerWidth - EDGE) element.style.left = `${Math.max(EDGE, window.innerWidth - EDGE - box.width)}px`;
+        if (box.bottom > window.innerHeight - EDGE) element.style.top = `${Math.max(EDGE, window.innerHeight - EDGE - box.height)}px`;
+    }, [ place.top, place.left, place.right ]);
+
+    useEffect(() => {
+        const shut = () => close.current();
         const pressed = (event: PointerEvent) => {
             const target = event.target as Node;
 
-            if (!root.current?.contains(target) && !menu.current?.contains(target)) shut();
+            if (!inside?.current?.contains(target) && !menu.current?.contains(target)) shut();
         };
         const escape = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
@@ -41,7 +54,7 @@ export const Popover = ({ trigger, children, align = 'left', className }: {
             event.stopPropagation();
             shut();
         };
-        // A scroll inside the menu is its own; any other moves the button from under it.
+        // A scroll inside the menu is its own; any other moves what it opened from.
         const scrolled = (event: Event) => {
             if (!menu.current?.contains(event.target as Node)) shut();
         };
@@ -57,7 +70,35 @@ export const Popover = ({ trigger, children, align = 'left', className }: {
             window.removeEventListener('resize', shut);
             document.removeEventListener('scroll', scrolled, true);
         };
-    }, [ open ]);
+    }, [ inside ]);
+
+    return createPortal(
+        <div
+            ref={menu}
+            className={cx('fixed z-50 animate-rise overflow-y-auto rounded-xl border border-line bg-surface shadow-pop', className)}
+            style={{ ...place, maxHeight: window.innerHeight - place.top - EDGE }}
+            onContextMenu={event => event.preventDefault()}
+        >
+            {children}
+        </div>,
+        document.body,
+    );
+};
+
+/**
+ * A menu that opens under a button of the studio's bar (a `FloatingMenu`). It closes on a pick (the
+ * `close` handed to `children`) and as a floating menu does.
+ */
+export const Popover = ({ trigger, children, align = 'left', className }: {
+    trigger: (open: boolean, toggle: (event: MouseEvent<HTMLElement>) => void) => ReactNode;
+    children: (close: () => void) => ReactNode;
+    align?: 'left' | 'right';
+    className?: string;
+}) => {
+    const root = useRef<HTMLSpanElement>(null);
+    const [ anchor, setAnchor ] = useState<DOMRect | null>(null);
+    const open = anchor !== null;
+    const close = () => setAnchor(null);
 
     // The box it opens under, found from the press: the toggle is handed out while rendering, where no ref is read.
     const toggle = (event: MouseEvent<HTMLElement>) => setAnchor(open ? null : event.currentTarget.closest('[data-popover]')?.getBoundingClientRect() ?? null);
@@ -65,19 +106,15 @@ export const Popover = ({ trigger, children, align = 'left', className }: {
     return (
         <span ref={root} data-popover className="inline-flex shrink-0">
             {trigger(open, toggle)}
-            {anchor && createPortal(
-                <div
-                    ref={menu}
-                    className={cx('fixed z-50 animate-rise overflow-y-auto rounded-xl border border-line bg-surface shadow-pop', className)}
-                    style={{
-                        top: anchor.bottom + GAP,
-                        maxHeight: window.innerHeight - anchor.bottom - GAP - EDGE,
-                        ...(align === 'right' ? { right: Math.max(EDGE, window.innerWidth - anchor.right) } : { left: Math.max(EDGE, anchor.left) }),
-                    }}
+            {anchor && (
+                <FloatingMenu
+                    place={{ top: anchor.bottom + GAP, ...(align === 'right' ? { right: Math.max(EDGE, window.innerWidth - anchor.right) } : { left: Math.max(EDGE, anchor.left) }) }}
+                    inside={root}
+                    onClose={close}
+                    className={className}
                 >
                     {children(close)}
-                </div>,
-                document.body,
+                </FloatingMenu>
             )}
         </span>
     );

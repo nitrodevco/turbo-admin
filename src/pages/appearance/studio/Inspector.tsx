@@ -1,12 +1,14 @@
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ChevronRight, Type, X } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 
 import { type PluginStyle, usePluginFonts } from '#/api/noCode';
 import { useTemplateIndex, windowOf } from '#/api/windows';
+import { skinsLink } from '#/appearance/styleValues';
 import { ImageInput } from '#/components/ImageInput';
 import { IconButton, Labeled, Select } from '#/components/ui';
 import { cx } from '#/lib/cx';
-import { ALIGN_H, ALIGN_V, colourValue, SCALES, setOf, withEntry, withSet } from '#/preview/patchOps';
+import { ALIGN_H, ALIGN_V, colourValue, SCALES, setOf, skinComponentOf, withEntry, withSet } from '#/preview/patchOps';
 import { ColourField, keyedElements, PairParam, StylePicker, VarField } from '#/preview/VisualEditor';
 import { FLASH_FONT_FACES } from '#/vendor/flash-text/flashFontFaces';
 
@@ -14,7 +16,6 @@ import { kindColour } from './editor/kinds';
 import type { WindowEditor } from './editor/useWindowEditor';
 import { NumField, Section, Toggle } from './inspector/fields';
 import { ancestorsOf, bindOf, elementOf, isPicture, isText, partName, textKeysOf, withBind } from './inspector/model';
-import { SkinCard } from './inspector/SkinCard';
 import { TextFields } from './inspector/TextFields';
 import { type StudioSelection, useStudio } from './studio';
 import { studioWindows, windowsOfPart } from './windows';
@@ -138,7 +139,7 @@ const AlignBar = ({ editor, disabled }: { editor: WindowEditor; disabled: boolea
  * The picked element, edited where it is drawn, as nitro-studio's inspector has it: its kind and name
  * at the top with the way down to it (window > part > element, a part named as players know it and
  * how many windows share it; a step pressed edits that one), then its sections - its place and size,
- * its look (colour, skin, each sprite of it with its art replaced in the theme, its picture), what it
+ * its look (colour, the skin it is drawn in - whose art is Windows & skins' - its picture), what it
  * says (its texts and font), its variables and how it follows a resize. Each change is unsaved until
  * the studio's Save, and drawn in the preview at once. With nothing picked, the window itself.
  */
@@ -253,10 +254,9 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
                     )}
                     <Section title="Look">
                         <ColourField label={key === '' && tag === 'frame' ? 'Window colour' : 'Colour'} value={colourValue(values.color ?? null)} own={colourValue(drawn?.color ?? null)} onChange={argb => set('color', argb)} onReset={() => set('color', undefined, 'color-reset')} />
-                        <Labeled label="Skin">
+                        <Labeled label="Skin" group hint={<Link to={skinsLink(style === undefined ? skinComponentOf(tag) : `${skinComponentOf(tag)}:${style}`)} className="text-accent hover:underline">Its art is changed under Windows &amp; skins &gt; Skins</Link>}>
                             <StylePicker tag={tag} value={style} onChange={next => set('style', next === ownStyle ? undefined : next)} />
                         </Labeled>
-                        <SkinCard tag={tag} style={style} />
                         {isPicture(tag) && (
                             <Labeled label="Picture">
                                 <ImageInput

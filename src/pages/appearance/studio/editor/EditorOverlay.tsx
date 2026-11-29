@@ -1,18 +1,22 @@
-import { type DragEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
+import { type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 
 import type { DesignBox } from '#/preview/DesignPreview';
 import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 
+import { kindColour } from './kinds';
+import { type Picked, samePick } from './picked';
+
 /** The game's desktop the preview draws on: the overlay's own pixels. */
 const FRAME_WIDTH = 1008;
 
-/** A press that moves less than this is a click. */
+/** A press that moves less than this (screen pixels) is a click. */
 const CLICK_SLOP_PX = 3;
 
+/** A resize handle's side, in screen pixels: the same at every zoom. */
 const HANDLE_PX = 9;
 
-/** An edge this close to another element's edge or centre snaps to it, a guide drawn along it. */
-const SNAP_PX = 5;
+/** An edge this close (screen pixels) to another element's edge or centre snaps to it, a guide drawn along it. */
+const SNAP_PX = 6;
 
 /** How long after a drop the moved boxes are drawn where they were dropped, until the preview has drawn them there. */
 const DROP_SETTLE_MS = 500;
@@ -30,13 +34,6 @@ export interface BoxedElement {
     rects: DesignBox[];
 }
 
-export interface Picked {
-    template: string;
-    key: string;
-}
-
-const same = (a: Picked, b: Picked) => (a.template === b.template) && (a.key === b.key);
-
 const HANDLES: { kind: DragKind; left: string; top: string; cursor: string }[] = [
     { kind: 'nw', left: '0%', top: '0%', cursor: 'nwse-resize' },
     { kind: 'n', left: '50%', top: '0%', cursor: 'ns-resize' },
@@ -51,8 +48,8 @@ const HANDLES: { kind: DragKind; left: string; top: string; cursor: string }[] =
 /** The edges and centre of a box along one axis. */
 const linesOf = (box: DesignBox, axis: 'x' | 'y') => (axis === 'x' ? [ box.x, box.x + (box.width / 2), box.x + box.width ] : [ box.y, box.y + (box.height / 2), box.y + box.height ]);
 
-/** The smallest shift (within SNAP_PX) that puts one of `moving`'s lines on one of `others`', and the line. */
-const snapAxis = (moving: DesignBox, others: readonly DesignBox[], axis: 'x' | 'y'): { shift: number; at: number } | null => {
+/** The smallest shift (within `within`) that puts one of `moving`'s lines on one of `others`', and the line. */
+const snapAxis = (moving: DesignBox, others: readonly DesignBox[], axis: 'x' | 'y', within: number): { shift: number; at: number } | null => {
     let best: { shift: number; at: number } | null = null;
 
     for (const line of linesOf(moving, axis)) {
@@ -60,12 +57,29 @@ const snapAxis = (moving: DesignBox, others: readonly DesignBox[], axis: 'x' | '
             for (const at of linesOf(other, axis)) {
                 const shift = at - line;
 
-                if ((Math.abs(shift) <= SNAP_PX) && (!best || (Math.abs(shift) < Math.abs(best.shift)))) best = { shift, at };
+                if ((Math.abs(shift) <= within) && (!best || (Math.abs(shift) < Math.abs(best.shift)))) best = { shift, at };
             }
         }
     }
 
     return best;
+};
+
+const holds = (box: DesignBox, x: number, y: number) => (x >= box.x) && (x <= box.x + box.width) && (y >= box.y) && (y <= box.y + box.height);
+
+/** The element drawn under a point: the smallest box holding it, the innermost as the eye reads it. */
+const elementAt = (elements: readonly BoxedElement[], x: number, y: number) => {
+    let best: { element: BoxedElement; area: number } | null = null;
+
+    for (const element of elements) {
+        for (const box of element.rects) {
+            const area = box.width * box.height;
+
+            if (holds(box, x, y) && (!best || (area < best.area))) best = { element, area };
+        }
+    }
+
+    return best?.element;
 };
 
 export interface Move {
@@ -79,12 +93,20 @@ export interface Move {
 interface EditorOverlayProps {
     elements: readonly BoxedElement[];
     selected: readonly Picked[];
+    /** The element pointed at, on the canvas or in Layers: outlined and named. */
+    hovered: Picked | null;
+    /** Screen pixels per overlay pixel (the preview's zoom): what is drawn over the window is drawn at the screen's scale. */
+    scale: number;
     /** What debug drawing is on: every element's box, its name, its tags. */
     show: { rects: boolean; names: boolean; tags: boolean };
     snapToOthers: boolean;
     canEdit: boolean;
     /** A click: the element there picked by the client, `additive` (shift / ctrl) adding it to or taking it from the selection. */
     onPick: (x: number, y: number, additive: boolean) => void;
+    /** The pointer over another element, or off them all. */
+    onHover: (picked: Picked | null) => void;
+    /** A right-click at a point of the screen: what is there picked first, unless it is picked already. */
+    onMenu: (clientX: number, clientY: number) => void;
     /** A marquee drawn: the elements wholly inside it, `additive` keeping those picked. */
     onMarquee: (picked: Picked[], additive: boolean) => void;
     onMove: (move: Move) => void;
@@ -99,21 +121,38 @@ type Drag
         | { mode: 'resize'; kind: DragKind; x: number; y: number; from: DesignBox }
         | { mode: 'marquee'; x: number; y: number; moved: boolean; additive: boolean };
 
+/** What an element is, on a tag over its outline, in its kind's colour (the accent's when picked), as nitro-studio names one. */
+const ElementChip = ({ element, scale, picked }: { element: BoxedElement; scale: number; picked: boolean }) => (
+    <span
+        className="absolute bottom-full left-0 flex max-w-60 origin-bottom-left items-center gap-1 truncate rounded-t-[4px] px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white"
+        style={{ background: picked ? 'var(--color-accent-solid)' : kindColour(element.tag), color: picked ? 'var(--color-on-accent)' : undefined, transform: `scale(${1 / scale})` }}
+    >
+        {element.key === '' ? 'the window' : element.tag}
+        {element.key !== '' && <span className="truncate font-normal opacity-85">{element.name ?? element.key}</span>}
+    </span>
+);
+
 /**
- * The window editor over the preview: the picked elements outlined (handles on one picked alone),
- * dragged together to move them - snapped to the edges and centres of the others, a guide drawn -
- * a marquee drawn over empty space to pick what it holds, a click to pick (shift or ctrl to add),
- * a palette entry dropped to add it there, and the debug drawing (every box, names, tags).
+ * The window editor over the preview: the element pointed at outlined and named, the picked ones
+ * outlined (handles on one picked alone), dragged together to move them - snapped to the edges and
+ * centres of the others, a guide drawn - a marquee drawn over empty space to pick what it holds, a
+ * click to pick (shift or ctrl to add), a right-click for the menu, a palette entry dropped to add
+ * it there, and the debug drawing (every box, names, tags). Outlines, handles and labels are drawn at
+ * the screen's scale, as crisp and as big at 25% as at 200%.
  */
-export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit, onPick, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
+export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
     const root = useRef<HTMLDivElement>(null);
     const drag = useRef<Drag | null>(null);
     const [ live, setLive ] = useState<{ dx: number; dy: number; guides: { x?: number; y?: number } } | null>(null);
     const [ resizing, setResizing ] = useState<{ kind: DragKind; dx: number; dy: number } | null>(null);
     const [ marquee, setMarquee ] = useState<DesignBox | null>(null);
-    const picked = elements.filter(element => selected.some(each => same(each, element)));
-    const others = elements.filter(element => !selected.some(each => same(each, element)) && (element.key !== ''));
+    const picked = elements.filter(element => selected.some(each => samePick(each, element)));
+    const others = elements.filter(element => !selected.some(each => samePick(each, element)) && (element.key !== ''));
     const group = unionOf(picked.flatMap(element => element.rects));
+    // Pointed at and not picked, and nothing being dragged: outlined and named.
+    const pointed = !live && !marquee && !resizing && hovered ? elements.find(element => samePick(element, hovered) && !selected.some(each => samePick(each, element))) : undefined;
+    // One screen pixel, in the overlay's pixels.
+    const px = 1 / scale;
 
     /** A pointer's place in the overlay's pixels, whatever the preview's zoom. */
     const pointOf = (clientX: number, clientY: number) => {
@@ -123,15 +162,22 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
         return { x: (clientX - frame.left) * ratio, y: (clientY - frame.top) * ratio };
     };
 
-    const inGroup = (x: number, y: number) => picked.some(element => element.rects.some(box => (x >= box.x) && (x <= box.x + box.width) && (y >= box.y) && (y <= box.y + box.height)));
+    const inGroup = (x: number, y: number) => picked.some(element => element.rects.some(box => holds(box, x, y)));
 
     const snapped = (dx: number, dy: number, from: DesignBox) => {
         const moving = { ...from, x: from.x + dx, y: from.y + dy };
         const boxes = snapToOthers ? others.flatMap(element => element.rects) : [];
-        const sx = snapAxis(moving, boxes, 'x');
-        const sy = snapAxis(moving, boxes, 'y');
+        const sx = snapAxis(moving, boxes, 'x', SNAP_PX * px);
+        const sy = snapAxis(moving, boxes, 'y', SNAP_PX * px);
 
         return { dx: dx + (sx?.shift ?? 0), dy: dy + (sy?.shift ?? 0), snappedX: !!sx, snappedY: !!sy, guides: { ...(sx ? { x: sx.at } : {}), ...(sy ? { y: sy.at } : {}) } };
+    };
+
+    const hover = (x: number, y: number) => {
+        const under = elementAt(elements, x, y);
+        const next = under ? { template: under.template, key: under.key } : null;
+
+        if (!samePick(next, hovered) && (next || hovered)) onHover(next);
     };
 
     const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -151,10 +197,14 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
 
     const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
         const at = drag.current;
-
-        if (!at) return;
-
         const { x, y } = pointOf(event.clientX, event.clientY);
+
+        if (!at) {
+            hover(x, y);
+
+            return;
+        }
+
         const dx = x - at.x;
         const dy = y - at.y;
 
@@ -165,7 +215,7 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
             return;
         }
 
-        if (!at.moved && (Math.abs(dx) < CLICK_SLOP_PX) && (Math.abs(dy) < CLICK_SLOP_PX)) return;
+        if (!at.moved && (Math.abs(dx) < CLICK_SLOP_PX * px) && (Math.abs(dy) < CLICK_SLOP_PX * px)) return;
 
         at.moved = true;
 
@@ -205,10 +255,10 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
 
         if (at.mode === 'marquee') {
             const box = { x: Math.min(at.x, x), y: Math.min(at.y, y), width: Math.abs(x - at.x), height: Math.abs(y - at.y) };
-            const holds = (rect: DesignBox) => (rect.width > 0) && (rect.x >= box.x) && (rect.y >= box.y) && (rect.x + rect.width <= box.x + box.width) && (rect.y + rect.height <= box.y + box.height);
+            const inside = (rect: DesignBox) => (rect.width > 0) && (rect.x >= box.x) && (rect.y >= box.y) && (rect.x + rect.width <= box.x + box.width) && (rect.y + rect.height <= box.y + box.height);
 
             setMarquee(null);
-            onMarquee(others.concat(at.additive ? picked : []).filter(element => element.rects.length && element.rects.every(holds)).map(({ template, key }) => ({ template, key })), at.additive);
+            onMarquee(others.concat(at.additive ? picked : []).filter(element => element.rects.length && element.rects.every(inside)).map(({ template, key }) => ({ template, key })), at.additive);
 
             return;
         }
@@ -217,6 +267,17 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
 
         onMove({ dx: snap.dx, dy: snap.dy, snapped: { x: snap.snappedX, y: snap.snappedY }, done: true });
         window.setTimeout(() => setLive(null), DROP_SETTLE_MS);
+    };
+
+    const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+        event.preventDefault();
+
+        const { x, y } = pointOf(event.clientX, event.clientY);
+
+        // A right-click on what is picked keeps the pick (several of them, to act on together); anywhere else picks what is there.
+        if (!inGroup(x, y)) onPick(x, y, false);
+
+        onMenu(event.clientX, event.clientY);
     };
 
     const onDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -252,22 +313,33 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerLeave={() => hovered && !drag.current && onHover(null)}
+            onContextMenu={onContextMenu}
             onDragOver={onDragOver}
             onDrop={onDropped}
         >
             {(show.rects || show.names || show.tags) && elements.map(element => element.rects.slice(0, 1).map(box => (
-                <div key={`${element.template}|${element.key}`} data-debug-rect={element.key} className={`absolute ${show.rects ? 'outline outline-1 outline-fuchsia-500/70' : ''}`} style={{ left: box.x, top: box.y, width: box.width, height: box.height }}>
+                <div key={`${element.template}|${element.key}`} data-debug-rect={element.key} className="absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height, ...(show.rects ? { outline: `${px}px solid rgb(217 70 239 / 0.7)` } : {}) }}>
                     {(show.names || show.tags) && (
-                        <span className="absolute top-0 left-0 max-w-full truncate bg-black/70 px-0.5 font-mono text-[9px] leading-tight text-white">
+                        <span className="absolute top-0 left-0 max-w-full origin-top-left truncate bg-black/70 px-0.5 font-mono text-[9px] leading-tight text-white" style={{ transform: `scale(${px})`, maxWidth: box.width * scale }}>
                             {[ show.names ? (element.name ?? (element.key || 'window')) : null, show.tags ? [ element.tag, ...element.tags ].join(' ') : null ].filter(Boolean).join(' · ')}
                         </span>
                     )}
                 </div>
             )))}
+            {pointed?.rects.map((box, at) => (
+                <div key={`hover|${at}`} data-hovered={pointed.key} className="absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height, outline: `${px}px dashed var(--color-accent)`, outlineOffset: 0 }}>
+                    {at === 0 && <ElementChip element={pointed} scale={scale} picked={false} />}
+                </div>
+            ))}
             {picked.flatMap(element => element.rects.map((box, at) => {
                 const shown = shifted(box);
 
-                return <div key={`${element.template}|${element.key}|${at}`} data-picked={element.key} className="absolute outline-2 outline-accent" style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height }} />;
+                return (
+                    <div key={`${element.template}|${element.key}|${at}`} data-picked={element.key} className="absolute" style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height, outline: `${1.5 * px}px solid var(--color-accent)` }}>
+                        {at === 0 && picked.length === 1 && !live && !resizing && <ElementChip element={element} scale={scale} picked />}
+                    </div>
+                );
             }))}
             {handlesBox && canEdit && (
                 <div aria-label="The picked element" className="absolute" style={{ left: handlesBox.x, top: handlesBox.y, width: handlesBox.width, height: handlesBox.height }}>
@@ -276,15 +348,15 @@ export const EditorOverlay = ({ elements, selected, show, snapToOthers, canEdit,
                             key={handle.kind}
                             aria-label={`Resize ${handle.kind}`}
                             data-handle={handle.kind}
-                            className="absolute rounded-[2px] border-[1.5px] border-accent bg-white shadow-sm"
-                            style={{ left: handle.left, top: handle.top, width: HANDLE_PX, height: HANDLE_PX, marginLeft: -HANDLE_PX / 2, marginTop: -HANDLE_PX / 2, cursor: handle.cursor }}
+                            className="absolute bg-white shadow-sm"
+                            style={{ left: handle.left, top: handle.top, width: HANDLE_PX * px, height: HANDLE_PX * px, marginLeft: -HANDLE_PX * px / 2, marginTop: -HANDLE_PX * px / 2, border: `${1.5 * px}px solid var(--color-accent)`, borderRadius: 2 * px, cursor: handle.cursor }}
                         />
                     ))}
                 </div>
             )}
-            {live?.guides.x !== undefined && <div data-guide="x" className="absolute top-0 bottom-0 w-px bg-rose-500" style={{ left: live.guides.x }} />}
-            {live?.guides.y !== undefined && <div data-guide="y" className="absolute right-0 left-0 h-px bg-rose-500" style={{ top: live.guides.y }} />}
-            {marquee && <div data-marquee className="absolute border border-accent bg-accent/10" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height }} />}
+            {live?.guides.x !== undefined && <div data-guide="x" className="absolute top-0 bottom-0 bg-rose-500" style={{ left: live.guides.x, width: px }} />}
+            {live?.guides.y !== undefined && <div data-guide="y" className="absolute right-0 left-0 bg-rose-500" style={{ top: live.guides.y, height: px }} />}
+            {marquee && <div data-marquee className="absolute bg-accent/10" style={{ left: marquee.x, top: marquee.y, width: marquee.width, height: marquee.height, border: `${px}px solid var(--color-accent)` }} />}
         </div>
     );
 };

@@ -1,9 +1,10 @@
 import { RotateCcw } from 'lucide-react';
 
 import type { PluginFont, PluginStyle } from '#/api/noCode';
-import { CLIENTS_OWN, GROUP_HINTS, pickerValue, resetTo, SHIPPED_FONTS } from '#/appearance/styleValues';
+import { useSkinMap } from '#/api/windows';
+import { CLIENTS_OWN, GROUP_HINTS, isSkinArt, pickerValue, resetTo, SHIPPED_FONTS, skinOfOverlay, skinsLink } from '#/appearance/styleValues';
 import { ImageInput } from '#/components/ImageInput';
-import { Badge, COLOUR_FIELD_CLASS, EmptyState, IconButton, Input, Select } from '#/components/ui';
+import { Badge, COLOUR_FIELD_CLASS, EmptyState, IconButton, Input, Select, TextLink } from '#/components/ui';
 
 import { useStudio } from './studio';
 
@@ -82,10 +83,12 @@ const StyleControl = ({ style, fonts, onFocus }: { style: PluginStyle; fonts: re
 /**
  * The theme's style properties as controls, by area (colours, art, fonts, places, the loading
  * screen): each change unsaved until the studio's Save, drawn in the preview at once, and the window
- * it restyles shown when its control is used.
+ * it restyles shown when its control is used. A property standing in for a skin's art (the window
+ * frames', the purse's) is not changed here: it links to its skin under Windows & skins > Skins.
  */
 export const ThemeSettings = ({ fonts, onWindow }: { fonts: readonly PluginFont[]; onWindow: (style: PluginStyle) => void }) => {
     const studio = useStudio();
+    const skins = useSkinMap().data;
     const groups = [ ...Map.groupBy(studio.styles, style => style.group ?? 'Styles') ];
 
     if (!groups.length) return <EmptyState>This theme names no style properties: one that extends Habbo&apos;s own has them.</EmptyState>;
@@ -97,8 +100,16 @@ export const ThemeSettings = ({ fonts, onWindow }: { fonts: readonly PluginFont[
                     <h3 className="sticky top-0 z-10 bg-surface px-3 pt-2 text-xs font-medium text-muted">{name}</h3>
                     {GROUP_HINTS[name] && <p className="bg-surface px-3 pb-1 text-xs text-muted">{GROUP_HINTS[name]}</p>}
                     <ul className="divide-y divide-line">
-                        {styles.map(style => <StyleControl key={style.name} style={style} fonts={fonts} onFocus={() => onWindow(style)} />)}
+                        {styles.filter(style => !isSkinArt(style)).map(style => <StyleControl key={style.name} style={style} fonts={fonts} onFocus={() => onWindow(style)} />)}
                     </ul>
+                    {styles.some(isSkinArt) && (
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-1 pb-2.5 text-xs text-muted" data-testid="skin-art-links">
+                            <span>Changed under Windows &amp; skins &gt; Skins:</span>
+                            {styles.filter(isSkinArt).map(style => (
+                                <TextLink key={style.name} inline to={skinsLink(skinOfOverlay(skins, style.overlay!))}>{style.label ?? style.name}</TextLink>
+                            ))}
+                        </p>
+                    )}
                 </section>
             ))}
         </div>

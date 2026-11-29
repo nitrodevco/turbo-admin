@@ -1,5 +1,5 @@
 import type { PluginFont, PluginStyle } from '#/api/noCode';
-import type { TemplateIndex } from '#/api/windows';
+import type { SkinMap, TemplateIndex } from '#/api/windows';
 import type { DesignDraft } from '#/preview/DesignPreview';
 import { designTemplateOfFrame } from '#/preview/designSamples';
 
@@ -18,6 +18,20 @@ export const GROUP_HINTS: Record<string, string> = {
 };
 
 /** Whose default a style goes back to: Habbo's own (the base theme's, or the client's) or that of the theme that set one. */
+/**
+ * Whether a style property stands in for a skin's sprite (the base theme's frame art, title bar art,
+ * the purse's): skin art, changed under Windows & skins > Skins (which writes it through this style),
+ * not with the theme's other settings.
+ */
+export const isSkinArt = (style: PluginStyle) => (style.type === 'image') && !!style.overlay;
+
+/** Where a skin's art is changed: its style under Windows & skins > Skins (`frame:3`), or the skins of a part (`frame`). */
+export const skinsLink = (skin: string) => `/appearance/windows/skins?${new URLSearchParams(skin.includes(':') ? { skin } : { part: skin })}`;
+
+/** The skin a sprite's overlay key is drawn in (`frame:3`), for the link to it; the skin's part when the map is not read yet. */
+export const skinOfOverlay = (skins: SkinMap | undefined, overlay: string) => Object.entries(skins?.skins ?? {}).find(([ , skin ]) => skin.sprites.some(sprite => sprite.overlay === overlay))?.[0]
+    ?? /theme-habbo-([a-z]+)-/i.exec(overlay)?.[1] ?? 'frame';
+
 export const resetTo = (style: PluginStyle) => (style.origin === 'habbo' || style.origin === null ? CLIENTS_OWN : `${style.origin}'s default`);
 
 /** A typed value as the client reads it (turbo-cloud `ThemeStyles.ClientValue`): in `templates.styles`, and in the variable it also goes to. Undefined while it is no value yet. */

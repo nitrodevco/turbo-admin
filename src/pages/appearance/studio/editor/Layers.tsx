@@ -3,8 +3,8 @@ import { type DragEvent, type HTMLAttributes, useEffect, useMemo, useRef, useSta
 
 import { cx } from '#/lib/cx';
 
-import type { Picked } from './EditorOverlay';
 import { kindColour } from './kinds';
+import { type Picked, samePick } from './picked';
 import { type EditNode, type EditTree, keyOf, walk } from './tree';
 
 /** What the drag of a row carries: its template and key. */
@@ -18,6 +18,9 @@ export type DropWhere = 'before' | 'after' | 'last';
 interface LayersProps {
     trees: readonly { tree: EditTree; label: string }[];
     selected: readonly Picked[];
+    /** The element pointed at, here or on the canvas: its row lit, as the canvas outlines it. */
+    hovered: Picked | null;
+    onHover: (picked: Picked | null) => void;
     canEdit: boolean;
     onSelect: (picked: Picked, additive: boolean) => void;
     /** Every row a search found, picked at once (Enter in the search). */
@@ -51,9 +54,10 @@ const lineage = (node: EditNode) => {
  * the parts drawn inside it under it, each element by its kind's colour, its name and type, and its
  * eye (shown or hidden), found by a search (Enter picks every match). A row is picked with a click
  * (shift / ctrl adds it), and dragged onto another to go before it, after it (its top or bottom
- * edge) or inside it (its middle, a holder's). The groups around a picked one open by themselves.
+ * edge) or inside it (its middle, a holder's). The groups around a picked one open by themselves;
+ * a row pointed at is outlined on the canvas, and the element pointed at there lights its row.
  */
-export const Layers = ({ trees, selected, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
+export const Layers = ({ trees, selected, hovered, onHover, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
     const [ closed, setClosed ] = useState<ReadonlySet<string>>(() => new Set());
     const [ over, setOver ] = useState<{ row: string; where: DropWhere } | null>(null);
     const [ dragging, setDragging ] = useState<string | null>(null);
@@ -112,6 +116,7 @@ export const Layers = ({ trees, selected, canEdit, onSelect, onSelectMany, onHid
         const key = keyOf(tree.roots, node);
         const row = rowOf(tree, node);
         const isSelected = key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key));
+        const isHovered = key !== undefined && samePick(hovered, { template: tree.template, key });
         const open = !!found || holding.has(row) || !closed.has(row);
         const dropping = over?.row === row && dragging !== row ? over.where : null;
         const label = labelOf(node, key, tree.owner);
@@ -123,7 +128,7 @@ export const Layers = ({ trees, selected, canEdit, onSelect, onSelectMany, onHid
                     selected={isSelected}
                     className={cx(
                         'group relative flex h-7 cursor-default items-center gap-1 pr-1.5 text-[12px] transition-colors',
-                        isSelected ? 'bg-accent-soft text-accent' : 'hover:bg-subtle',
+                        isSelected ? 'bg-accent-soft text-accent' : isHovered ? 'bg-subtle' : 'hover:bg-subtle',
                         node.hidden && !isSelected && 'text-muted',
                         matched && !isSelected && 'text-accent',
                         dragging === row && 'opacity-40',
@@ -166,6 +171,8 @@ export const Layers = ({ trees, selected, canEdit, onSelect, onSelectMany, onHid
                         if (moved && (moved !== node)) onMove(tree, moved, (key === '') ? 'last' : whereOf(event, node), node);
                     }}
                     onClick={event => (key !== undefined) && onSelect({ template: tree.template, key }, event.shiftKey || event.ctrlKey || event.metaKey)}
+                    onMouseEnter={() => (key !== undefined) && onHover({ template: tree.template, key })}
+                    onMouseLeave={() => isHovered && onHover(null)}
                 >
                     {dropping === 'before' && <span className="absolute inset-x-1 top-0 h-0.5 rounded bg-accent" />}
                     {dropping === 'after' && <span className="absolute inset-x-1 bottom-0 h-0.5 rounded bg-accent" />}
