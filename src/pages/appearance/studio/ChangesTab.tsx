@@ -154,7 +154,7 @@ export const ChangesTab = ({ index, windows, patches, draft, focus, onJump }: { 
                     <WindowPatches id={focus.template} theme={studio.theme} own={focus.own} />
                     <p className="p-3 text-xs text-muted">
                         {'Turn a patch off, remove it or edit its ops on '}
-                        <TextLink inline to="/appearance/patches">Template patches</TextLink>
+                        <TextLink inline to={`/appearance/themes#${encodeURIComponent(studio.theme)}`}>Themes</TextLink>
                         .
                     </p>
                 </section>

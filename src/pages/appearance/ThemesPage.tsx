@@ -1,11 +1,12 @@
 import { CopyPlus, Eye, FolderPen, ImageIcon, Layers, MoreHorizontal, Package, Palette, Plus, Power, PowerOff, TriangleAlert, Users } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { type PluginTheme, type ThemeAudience, useThemeAudiences, useThemes } from '#/api/appearance';
 import { useClientAssets } from '#/api/assets';
 import { type PluginActionResponse, type PluginState, useSetPluginEnabled } from '#/api/plugins';
 import { folderOf, HOTEL, useWorkingOn } from '#/appearance/workingOn';
+import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
 import { ask } from '#/components/confirm';
 import { PhoneLabel, Row, RowList } from '#/components/RowList';
 import { Sheet, SheetItem } from '#/components/Sheet';
@@ -16,8 +17,10 @@ import { cx } from '#/lib/cx';
 import { PackageDialog } from '#/pages/plugins/PackageDialog';
 import { PLUGIN_STATES } from '#/pages/plugins/pluginStates';
 
+import { useThemePatches } from './allPatches';
 import { NewThemeDialog } from './NewThemeDialog';
 import { ThemeAudienceDialog } from './ThemeAudience';
+import { OutdatedPatchesNotice, ThemePatches } from './ThemePatches';
 import { audienceNames, hasLiveDefault, onwardLevels, previewLink, reachOf, themeName, themeTree } from './themes';
 import { DefaultTag, ReachLine, StatusPill } from './ThemeTags';
 
@@ -139,7 +142,7 @@ const ThemeRow = ({ theme, depth, onward, audience, hasDefault, known, onMore }:
     );
 };
 
-/** The rest of what can be done with a theme, in a sheet: work on it, who gets it, preview it, its files, copy it, make a plugin of it, turn it off or on. */
+/** The rest of what can be done with a theme, in a sheet: work on it, who gets it, preview it, its images and patches, copy it, make a plugin of it, turn it off or on. */
 const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDuplicate, onPackage }: {
     theme: PluginTheme | undefined;
     audience: ThemeAudience | undefined;
@@ -150,6 +153,7 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
     onPackage: () => void;
 }) => {
     const navigate = useNavigate();
+    const { search } = useLocation();
     const working = useWorkingOn();
     const assets = useClientAssets();
     const setEnabled = useSetPluginEnabled();
@@ -188,7 +192,8 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
                         </SheetItem>
                     )}
                     <SheetItem icon={<ImageIcon />} onClick={() => go(`/appearance/images/${encodeURIComponent(theme.key)}`)}>Images</SheetItem>
-                    <SheetItem icon={<Layers />} onClick={() => go(`/appearance/patches#${encodeURIComponent(theme.key)}`)}>Template patches</SheetItem>
+                    {/* Its patches are under the themes on this page: brought into sight. */}
+                    <SheetItem icon={<Layers />} onClick={() => go(`${search}#${encodeURIComponent(theme.key)}`)}>Template patches</SheetItem>
                     {canManage && <SheetItem icon={<CopyPlus />} onClick={onDuplicate}>Duplicate</SheetItem>}
                     {canManage && <SheetItem icon={<Package />} onClick={onPackage}>Make a plugin</SheetItem>}
                     {canManage && theme.key !== HOTEL && (theme.state === 'loaded'
@@ -228,7 +233,10 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
  * The themes as a tree (XenForo's Styles): Habbo's own look at the root, each theme under the one it
  * extends, with whether players get it and who, its style properties, and Edit; the rest of what can
  * be done with one (making a plugin of it among it) is under its "More". The theme staff work on,
- * where every appearance editor saves, is tinted.
+ * where every appearance editor saves, is tinted. Under them, every template patch the hotel's
+ * clients are given: the working-on theme's, made and edited there, then each plugin's, with what
+ * players' clients report of them. When a client update left patches naming a window or an element
+ * it no longer has, the page opens saying how many, and `?show=outdated` lists only those.
  */
 export const ThemesPage = () => {
     const tabs = useHubTabs('themes');
@@ -243,23 +251,38 @@ export const ThemesPage = () => {
     // With no default, a Live theme is every player's (docs/plugin-data.md, "Who gets which theme").
     const hasDefault = hasLiveDefault(audiences?.themes);
     const [ params, setParams ] = useSearchParams();
+    const patches = useThemePatches();
+    const onlyOutdated = params.get('show') === 'outdated' && patches.outdated > 0;
     const [ moreKey, setMoreKey ] = useState<string | null>(null);
     const [ audienceKey, setAudienceKey ] = useState<string | null>(null);
     // The theme made a plugin of: a zip of it as this hotel has it, for another hotel to install.
     const [ packageKey, setPackageKey ] = useState<string | null>(null);
     const editing = audienceOf(audienceKey);
     const canManage = !!data?.canManage;
-    // ?new=1 opens New theme (the Working on picker links here), ?copy=<key> Duplicate.
+    // ?new=1 opens New theme (the Working on picker links here), ?copy=<key> Duplicate; each changes only its own of the address's keys.
     const making = params.has('new') || params.has('copy');
-    const closeMaking = () => setParams({}, { replace: true });
+    const withParams = (change: (next: URLSearchParams) => void) => setParams((was) => {
+        const next = new URLSearchParams(was);
+
+        change(next);
+
+        return next;
+    }, { replace: true });
+    const closeMaking = () => withParams((next) => {
+        next.delete('new');
+        next.delete('copy');
+    });
 
     return (
         <>
-            <PageHeader title="Themes" tabs={tabs}>
-                {canManage && <Button icon={<Plus />} onClick={() => setParams({ new: '1' }, { replace: true })}>New theme</Button>}
+            <PageHeader title="Themes" tabs={tabs} description="Every theme, who gets it, and the template patches players' clients are given">
+                {/* Where New patch and Make a plugin under the themes land: the theme worked on, as the Theme studio picks it. */}
+                <WorkingOnPicker header />
+                {canManage && <Button icon={<Plus />} onClick={() => withParams(next => next.set('new', '1'))}>New theme</Button>}
             </PageHeader>
             <PageBody>
                 {error && <ErrorNotice error={error} />}
+                <OutdatedPatchesNotice count={patches.outdated} only={onlyOutdated} onToggle={() => withParams(next => (onlyOutdated ? next.delete('show') : next.set('show', 'outdated')))} />
                 {!data && !error && <Loading />}
                 {data && (
                     <section aria-label="Themes" className="card overflow-clip">
@@ -301,6 +324,7 @@ export const ThemesPage = () => {
                         </p>
                     </section>
                 )}
+                <ThemePatches state={patches} onlyOutdated={onlyOutdated} />
                 <NewThemeDialog open={making} copyOf={params.get('copy')} onClose={closeMaking} />
                 <ThemeActions
                     theme={themeOf(moreKey)}
@@ -312,7 +336,7 @@ export const ThemesPage = () => {
                         setMoreKey(null);
                     }}
                     onDuplicate={() => {
-                        setParams({ copy: moreKey ?? '' }, { replace: true });
+                        withParams(next => next.set('copy', moreKey ?? ''));
                         setMoreKey(null);
                     }}
                     onPackage={() => {

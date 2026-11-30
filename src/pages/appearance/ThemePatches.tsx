@@ -1,31 +1,45 @@
-import { useQueries } from '@tanstack/react-query';
 import { Braces, ChevronRight, Package, Plus, Power, PowerOff, Save, Trash2, X } from 'lucide-react';
-import { useCallback, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 
-import { pluginTemplatePatchesQuery, usePluginTemplatePatches } from '#/api/appearance';
+import { usePluginTemplatePatches } from '#/api/appearance';
 import { type HotelPatch, usePatches, useRemovePatch, useSavePatch } from '#/api/noCode';
-import { type Plugin, type PluginActionResponse, type PluginClientIssue, usePluginContributions, usePlugins, useSetPluginEnabled } from '#/api/plugins';
-import { type TemplateIndex, useTemplateIndex } from '#/api/windows';
+import { type Plugin, type PluginActionResponse, type PluginClientIssue, usePluginContributions, useSetPluginEnabled } from '#/api/plugins';
+import { useTemplateIndex } from '#/api/windows';
 import { folderOf, useWorkingOn } from '#/appearance/workingOn';
-import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
 import { ask } from '#/components/confirm';
 import { useSaved } from '#/components/SaveFeedback';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Textarea, TextButton, TextLink, WarningNotice } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { Badge, Button, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, Loading, Panel, Textarea, TextButton, TextLink, WarningNotice } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
-import { outdatedReasons } from '#/pages/appearance/outdated';
+import { PackageDialog } from '#/pages/plugins/PackageDialog';
+import { Outdated, ReportCounts, ReportWords } from '#/pages/plugins/PatchReports';
+import { PatchTest } from '#/pages/plugins/PatchTest';
+import { PLUGIN_STATES } from '#/pages/plugins/pluginStates';
+import { issuesOf, patchIssues } from '#/pages/plugins/reportKinds';
 import { DesignPreview } from '#/preview/DesignPreview';
 import { useOpsHistory } from '#/preview/opsHistory';
 import { VisualEditor } from '#/preview/VisualEditor';
 
-import { PackageDialog } from './PackageDialog';
-import { Outdated, ReportCounts, ReportWords } from './PatchReports';
-import { PatchTest } from './PatchTest';
-import { PLUGIN_STATES } from './pluginStates';
-import { issuesOf, patchIssues } from './reportKinds';
+import { isOutdated, type ThemePatchesState } from './allPatches';
+
+/**
+ * Brings a theme's patches into sight once they are drawn, when the address's `#<key>` names that
+ * theme (its More > Template patches, on the same page); `ready` says they are drawn.
+ */
+const useScrolledTo = <T extends HTMLElement>(key: string, ready: boolean) => {
+    // Each visit's own key: the same theme's patches asked for again are scrolled to again.
+    const { hash, key: visit } = useLocation();
+    const box = useRef<T>(null);
+    const named = !!hash && decodeURIComponent(hash.slice(1)) === key;
+
+    useEffect(() => {
+        if (named && ready) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, [ named, ready, visit ]);
+
+    return { box, named };
+};
 
 /** A plugin action's answer as a toast: what it did, or why not. */
 const said = { onSuccess: (answer: PluginActionResponse) => (answer.ok ? toast(answer.message) : toastError(new Error(answer.message))), onError: toastError };
@@ -197,9 +211,6 @@ const PatchRow = ({ patch, issues, canManage, open, onToggle }: {
     );
 };
 
-/** Whether a patch names a window or an element the client the hotel runs no longer has: a client update renamed or took it out. */
-const isOutdated = (index: TemplateIndex | undefined, patch: { template: string; ops: unknown }) => !!index && outdatedReasons(index, patch.template, patch.ops).length > 0;
-
 /**
  * The patches of the theme staff work on (the hotel's own by default): made, edited, turned off and
  * removed here; held in its data plugin's files. With `onlyOutdated`, those that are on and outdated.
@@ -212,10 +223,13 @@ const HotelPatches = ({ onlyOutdated }: { onlyOutdated: boolean }) => {
     const [ open, setOpen ] = useState<string | null>(null);
     const [ packaging, setPackaging ] = useState(false);
     const shown = data?.patches.filter(patch => !onlyOutdated || (!patch.disabled && isOutdated(index, patch))) ?? [];
+    const { box } = useScrolledTo<HTMLElement>(target, !!data);
 
     return (
         <Panel
-            title={`${targetName}'s patches`}
+            ref={box}
+            className="scroll-mt-20"
+            title={`${targetName}'s template patches`}
             description={`Saved in ${folderOf(target)}: turning that plugin off takes them all away at once.`}
             actions={data?.canManage && (
                 <>
@@ -254,11 +268,13 @@ const PluginPatches = ({ plugin, canManage, onlyOutdated }: { plugin: Plugin; ca
     const issues = patchIssues(contributions?.clientIssues);
     const state = PLUGIN_STATES[plugin.state];
     const shown = !onlyOutdated ? patches : plugin.state === 'loaded' ? patches.filter(patch => isOutdated(index, patch)) : [];
+    const { box, named } = useScrolledTo<HTMLLIElement>(plugin.key, !!data);
 
-    if (onlyOutdated ? shown.length === 0 : patches.length === 0 && issues.length === 0) return null;
+    // A plugin with nothing to show is left out, unless its More asked for its patches: it says it has none.
+    if (!named && (onlyOutdated ? shown.length === 0 : patches.length === 0 && issues.length === 0)) return null;
 
     return (
-        <li id={plugin.key} className="flex scroll-mt-20 flex-col gap-2.5 px-4 py-3">
+        <li ref={box} className="flex scroll-mt-20 flex-col gap-2.5 px-4 py-3" data-patches-of={plugin.key}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span className="font-medium">{plugin.name ?? plugin.key}</span>
                 <span className="font-mono text-xs text-muted">{plugin.key}</span>
@@ -292,59 +308,46 @@ const PluginPatches = ({ plugin, canManage, onlyOutdated }: { plugin: Plugin; ca
             )}
             {/* Reports with no patch left to put them beside (its file emptied since): said under the plugin. */}
             {patches.length === 0 && <ReportWords issues={issues} />}
+            {data && patches.length === 0 && issues.length === 0 && <p className="text-xs text-muted">No template patches.</p>}
         </li>
     );
 };
 
 /**
- * Every window patch the hotel's clients are given: the working-on theme's own, which staff make
- * here, then each plugin's, with what clients report of them (applied, unmatched by a new client
- * release, conflicting with another owner's) and what a client update took away. When a client
- * update left patches naming a window or element it no longer has (XenForo's Outdated templates),
- * it says how many, before any player's client reports them, and `?show=outdated` lists only those:
- * the working-on theme's that are on, and those of plugins that are on.
+ * When a client update left patches naming a window or element it no longer has (XenForo's Outdated
+ * templates): how many, before any player's client reports them, and a switch to list only those
+ * (`?show=outdated`).
  */
-export const PatchesPage = () => {
-    const tabs = useHubTabs('themes');
-    const { data, error } = usePlugins();
-    const { key: target } = useWorkingOn();
-    const index = useTemplateIndex().data;
-    const hotel = usePatches(target).data;
-    const [ params, setParams ] = useSearchParams();
-    // Each owner's group: the plugins that are on, then those turned off, whose patches come back with them.
-    const owners = [ ...(data?.plugins ?? []) ].filter(plugin => plugin.key !== target).sort((a, b) => Number(b.state === 'loaded') - Number(a.state === 'loaded'));
-    const files = useQueries({ queries: owners.filter(plugin => plugin.state === 'loaded').map(plugin => pluginTemplatePatchesQuery(plugin.key)) });
-    const mineOutdated = hotel?.patches.filter(patch => !patch.disabled && isOutdated(index, patch)).length ?? 0;
-    const pluginsOutdated = files.reduce((sum, file) => sum + (file.data?.patches.filter(patch => isOutdated(index, patch)).length ?? 0), 0);
-    const outdated = mineOutdated + pluginsOutdated;
-    const onlyOutdated = params.get('show') === 'outdated' && outdated > 0;
+export const OutdatedPatchesNotice = ({ count, only, onToggle }: { count: number; only: boolean; onToggle: () => void }) => count > 0 && (
+    <WarningNotice>
+        <span data-outdated={count}>
+            {`${plural(count, 'template patch', 'template patches')} ${count === 1 ? 'names' : 'name'} a window or an element this client no longer has: a client update renamed or removed it. Fix the key, or remove the patch. `}
+        </span>
+        <TextButton className="align-baseline" onClick={onToggle}>
+            {only ? 'Show every patch' : `Show only ${count === 1 ? 'it' : 'them'}`}
+        </TextButton>
+    </WarningNotice>
+);
+
+/**
+ * The template patches, under the themes: the working-on theme's own, which staff make here, then
+ * each plugin's, with what clients report of them (applied, unmatched by a new client release,
+ * conflicting with another owner's) and what a client update took away. With `onlyOutdated`, only
+ * the outdated ones: the working-on theme's that are on, and those of plugins that are on.
+ */
+export const ThemePatches = ({ state, onlyOutdated }: { state: ThemePatchesState; onlyOutdated: boolean }) => {
+    const { data, error } = state.plugins;
 
     return (
-        <>
-            <PageHeader title="Template patches" tabs={tabs} description="Changes to the game's windows, as data: yours and each plugin's, with what players' clients report of them">
-                {/* Where Make a plugin and New patch land: the theme worked on, as the Theme studio picks it. */}
-                <WorkingOnPicker header />
-            </PageHeader>
-            <PageBody>
-                {error && <ErrorNotice error={error} />}
-                {outdated > 0 && (
-                    <WarningNotice>
-                        <span data-outdated={outdated}>
-                            {`${plural(outdated, 'patch', 'patches')} ${outdated === 1 ? 'names' : 'name'} a window or an element this client no longer has: a client update renamed or removed it. Fix the key, or remove the patch. `}
-                        </span>
-                        <TextButton className="align-baseline" onClick={() => setParams(onlyOutdated ? {} : { show: 'outdated' }, { replace: true })}>
-                            {onlyOutdated ? 'Show every patch' : `Show only ${outdated === 1 ? 'it' : 'them'}`}
-                        </TextButton>
-                    </WarningNotice>
-                )}
-                <HotelPatches onlyOutdated={onlyOutdated} />
-                {(!onlyOutdated || pluginsOutdated > 0) && (
-                    <Panel title="Plugins' patches" description="From each plugin's wwwroot/template-patches.json. Players get a change at their next load.">
-                        {!data && !error && <Loading />}
-                        <ul className="divide-y divide-line">{owners.map(plugin => <PluginPatches key={plugin.key} plugin={plugin} canManage={!!data?.canManage} onlyOutdated={onlyOutdated} />)}</ul>
-                    </Panel>
-                )}
-            </PageBody>
-        </>
+        <section aria-label="Template patches" className="flex flex-col gap-4 lg:gap-6">
+            {error && <ErrorNotice error={error} />}
+            <HotelPatches onlyOutdated={onlyOutdated} />
+            {(!onlyOutdated || state.pluginsOutdated > 0) && (
+                <Panel title="Plugins' template patches" description="From each plugin's wwwroot/template-patches.json. Players get a change at their next load.">
+                    {!data && !error && <Loading />}
+                    <ul className="divide-y divide-line">{state.owners.map(plugin => <PluginPatches key={plugin.key} plugin={plugin} canManage={!!data?.canManage} onlyOutdated={onlyOutdated} />)}</ul>
+                </Panel>
+            )}
+        </section>
     );
 };

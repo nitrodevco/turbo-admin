@@ -48,7 +48,6 @@ import { PlayersPage } from '#/pages/permissions/PlayersPage';
 import { PlayerPage as PlayerProfilePage } from '#/pages/players/PlayerPage';
 import { PlayersPage as PlayerListPage } from '#/pages/players/PlayersPage';
 import { PluginAiPage } from '#/pages/PluginAiPage';
-import { PatchesPage } from '#/pages/plugins/PatchesPage';
 import { PluginPage } from '#/pages/plugins/PluginPage';
 import { PluginSchedulePage } from '#/pages/PluginSchedulePage';
 import { PluginsPage } from '#/pages/PluginsPage';
@@ -136,7 +135,8 @@ export const App = () => (
             <Route path="appearance/skins" element={<ToTab to="../studio" />} />
             <Route path="appearance/skins/skins" element={<ToTab to="../../studio" />} />
             <Route path="appearance/skins/pictures" element={<Navigate to="/appearance/studio?skin=pictures" replace />} />
-            <Route path="appearance/patches" element={<PatchesPage />} />
+            {/* Template patches are the Themes page's, under the themes (`?show=outdated`, `#<theme>` kept). */}
+            <Route path="appearance/patches" element={<ToTab to="../themes" />} />
             <Route path="appearance/images/:key?" element={<ImagesPage />} />
             <Route path="appearance/texts/:tab?" element={<AppearanceTextsPage />} />
             <Route path="appearance/chat-bubbles" element={<ChatBubblesPage />} />
