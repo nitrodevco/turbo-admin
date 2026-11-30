@@ -8,10 +8,10 @@ import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { plural } from '#/lib/plural';
 
-import { SkinSetUpload } from '../SkinSetUpload';
 import { IMAGE_TYPES, type Replacing, useReplacing, useSpriteReplace } from './replacing';
-import { backdropClass, partGroup, spriteEntries } from './skinParts';
+import { CHECKER, partGroup, spriteEntries } from './skinParts';
 import { SpritePicture } from './SkinPicture';
+import { SkinSetUpload } from './SkinSetUpload';
 
 type Filter = 'all' | 'replaced';
 
@@ -59,7 +59,7 @@ const PictureCard = ({ picture, sheet, replacing, actions }: { picture: Picture;
             className={cx('group flex h-full flex-col gap-1 rounded-lg border bg-surface p-1.5 text-left transition-colors', over ? 'border-accent ring-2 ring-accent/30' : 'border-line hover:border-accent/50', busy && 'opacity-60')}
             title={`${sprite.sprite}${canManage ? ' - drop an image on it, or click, to replace it' : ''}\nDrawn by ${picture.skins.join(', ')}`}
         >
-            <span className={cx('relative grid place-items-center overflow-hidden rounded-md p-1.5', backdropClass('checker'))} style={{ height: place.height }}>
+            <span className={cx('relative grid place-items-center overflow-hidden rounded-md p-1.5', CHECKER)} style={{ height: place.height }}>
                 <SpritePicture sprite={sprite} sheet={sheet} replacement={replacement} fit={{ width: (place.span * COLUMN) - 24, height: place.height - 12 }} />
                 {replacement && <span title="Replaced by the theme" className="absolute top-1 right-1 size-2 rounded-full bg-amber-500" />}
             </span>
@@ -131,7 +131,7 @@ const PictureCard = ({ picture, sheet, replacing, actions }: { picture: Picture;
  * file dropped on one (or picked from it) replaces it in the theme worked on, for every window
  * drawing it; a whole set of them at once with Upload a set.
  */
-export const PicturesTab = () => {
+export const AllPictures = () => {
     const { data: skins, error } = useSkinMap();
     const { data: sheet, error: sheetError } = useThemeSheet();
     const { replacing, error: overlaysError } = useReplacing();

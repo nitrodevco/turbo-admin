@@ -99,22 +99,22 @@ export const groupParts = (keys: readonly string[]): { group: PartGroup; keys: s
         .filter(entry => entry.keys.length > 0);
 };
 
-/** A skin's id (`frame:3`): its component and its style. */
-export const skinId = (component: string, style: string) => `${component}:${style}`;
+/** The skin view that shows every picture of the theme sheet, not one part's skins. */
+export const ALL_PICTURES = 'pictures';
 
-/** What a picture is drawn on: a checkerboard (its see-through parts shown), white, dark, or a room's floor as players see a window over it. */
-export const BACKDROPS = [
-    { value: 'checker', label: 'Checker', className: 'bg-[conic-gradient(var(--color-subtle)_25%,var(--color-surface)_0_50%,var(--color-subtle)_0_75%,var(--color-surface)_0)] bg-[length:12px_12px]' },
-    { value: 'room', label: 'Room', className: 'bg-[#8c7a58]' },
-    { value: 'light', label: 'Light', className: 'bg-white' },
-    { value: 'dark', label: 'Dark', className: 'bg-[#1f2937]' },
-] as const;
+/** What the studio shows of the skins for a `?skin=` value: every picture, a part's styles (`frame`), or one style (`frame:3`). */
+export const skinView = (value: string | null) => (!value ? null : value === ALL_PICTURES ? { pictures: true as const } : value.includes(':') ? { part: value.slice(0, value.indexOf(':')), style: value } : { part: value, style: null });
 
-export type Backdrop = typeof BACKDROPS[number]['value'];
+/** How many of a skin's sprites the theme replaced. */
+export const replacedIn = (skin: SkinEntry, replaced: Readonly<Record<string, string>>) => skin.sprites.filter(sprite => replaced[sprite.overlay]).length;
 
-export const backdropClass = (backdrop: Backdrop) => BACKDROPS.find(entry => entry.value === backdrop)!.className;
+/** A part's styles in number order (`frame:2` before `frame:10`). */
+export const stylesOf = (skins: readonly [ string, SkinEntry ][]) => [ ...skins ].sort(([ , a ], [ , b ]) => Number(a.style) - Number(b.style) || a.style.localeCompare(b.style));
 
-/** Each sprite's skin entry, by the sprite's name: what the Pictures tab replaces through (its overlay key). */
+/** What a sprite is drawn on in its own box: a checkerboard, its see-through parts shown. */
+export const CHECKER = 'bg-[conic-gradient(var(--color-subtle)_25%,var(--color-surface)_0_50%,var(--color-subtle)_0_75%,var(--color-surface)_0)] bg-[length:12px_12px]';
+
+/** Each sprite's skin entry, by the sprite's name: what Every picture replaces through (its overlay key). */
 export const spriteEntries = (skins: SkinMap | undefined) => {
     const found = new Map<string, { sprite: SkinEntry['sprites'][number]; skins: string[] }>();
 

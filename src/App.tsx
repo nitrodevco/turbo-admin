@@ -50,7 +50,6 @@ import { PlayersPage as PlayerListPage } from '#/pages/players/PlayersPage';
 import { PluginAiPage } from '#/pages/PluginAiPage';
 import { PatchesPage } from '#/pages/plugins/PatchesPage';
 import { PluginPage } from '#/pages/plugins/PluginPage';
-import { SkinsPage } from '#/pages/plugins/SkinsPage';
 import { PluginSchedulePage } from '#/pages/PluginSchedulePage';
 import { PluginsPage } from '#/pages/PluginsPage';
 import { ReportPage } from '#/pages/reports/ReportPage';
@@ -129,12 +128,14 @@ export const App = () => (
             <Route path="plugins/ai" element={<PluginAiPage />} />
             <Route path="appearance/studio" element={<ThemeStudioPage />} />
             <Route path="appearance/themes" element={<ThemesPage />} />
-            {/* Windows & skins is gone: its skins and pictures are Skins', and a window is seen in the Theme studio. */}
+            {/* Windows & skins, then Skins, are gone: windows, skins and pictures are the Theme studio's (`?skin=`). */}
             <Route path="appearance/windows" element={<ToTab to="../studio" />} />
             <Route path="appearance/windows/windows" element={<ToTab to="../../studio" />} />
-            <Route path="appearance/windows/skins" element={<ToTab to="../../skins" />} />
-            <Route path="appearance/windows/pictures" element={<ToTab to="../../skins/pictures" />} />
-            <Route path="appearance/skins/:tab?" element={<SkinsPage />} />
+            <Route path="appearance/windows/skins" element={<ToTab to="../../studio" />} />
+            <Route path="appearance/windows/pictures" element={<Navigate to="/appearance/studio?skin=pictures" replace />} />
+            <Route path="appearance/skins" element={<ToTab to="../studio" />} />
+            <Route path="appearance/skins/skins" element={<ToTab to="../../studio" />} />
+            <Route path="appearance/skins/pictures" element={<Navigate to="/appearance/studio?skin=pictures" replace />} />
             <Route path="appearance/patches" element={<PatchesPage />} />
             <Route path="appearance/images/:key?" element={<ImagesPage />} />
             <Route path="appearance/texts/:tab?" element={<AppearanceTextsPage />} />

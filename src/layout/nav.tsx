@@ -1,4 +1,4 @@
-import { Activity, Armchair, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, CloudDownload, Coins, DatabaseBackup, Disc3, DoorOpen, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, Layers, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, PackagePlus, Paintbrush, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users } from 'lucide-react';
+import { Activity, Armchair, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, CloudDownload, Coins, DatabaseBackup, Disc3, DoorOpen, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, Layers, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, PackagePlus, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -53,8 +53,7 @@ const PAGES = {
     texts: { to: '/gamedata/products', also: [ '/gamedata/texts', '/gamedata/variables' ], label: 'Texts & variables', icon: <Languages />, end: false, key: 'x', needs: 'canViewGamedata', words: 'product data external texts variables' },
     publish: { to: '/gamedata/publish', label: 'Publish', icon: <Send />, end: false, key: 'n', needs: 'canViewGamedata' },
     themes: { to: '/appearance/themes', label: 'Themes', icon: <Palette />, end: false, key: 'z', needs: 'canViewPlugins', words: 'look design styles extends habbo theme.json' },
-    studio: { to: '/appearance/studio', label: 'Theme studio', icon: <SwatchBook />, end: false, needs: 'canViewPlugins', words: 'design windows templates keys skins elements style properties colours colors fonts frame art purse catalogue position loading screen inspector changes undo' },
-    skins: { to: '/appearance/skins', label: 'Skins', icon: <Paintbrush />, end: false, needs: 'canViewPlugins', words: 'sprites overlays nine-slice theme sheet pictures replace upload set frames buttons' },
+    studio: { to: '/appearance/studio', label: 'Theme studio', icon: <SwatchBook />, end: false, needs: 'canViewPlugins', words: 'design windows templates keys skins sprites overlays nine-slice theme sheet pictures replace upload set sync elements style properties colours colors fonts frame art purse catalogue position loading screen inspector changes undo' },
     patches: { to: '/appearance/patches', label: 'Template patches', icon: <Layers />, end: false, needs: 'canViewPlugins', words: 'template modifications ops applied unmatched ineffective outdated client update broken missing elements' },
     images: { to: '/appearance/images', label: 'Images', icon: <ImageIcon />, end: false, needs: 'canViewPlugins', words: 'upload art icons pictures styles folder' },
     chatBubbles: { to: '/appearance/chat-bubbles', label: 'Chat bubbles', icon: <MessageCircle />, end: false, needs: 'canViewContent', words: 'chat styles speech bubbles chatstyles club staff art reg points' },
@@ -108,7 +107,7 @@ const MODERATION: NavEntry = { label: 'Moderation', icon: <Flag />, pages: [ 're
 const GROUPS: NavEntry = { label: 'Groups', icon: <Shield />, pages: [ 'groups', 'badgeParts' ], hint: 'Groups, their members, and badge parts' };
 const PLUGINS: NavEntry = { label: 'Plugins', icon: <Plug />, pages: [ 'plugins', 'pluginSchedule', 'pluginAi' ], hint: 'What the server loaded, turning it off or on, its scheduled tasks and AI' };
 const ACCESS: NavEntry = { label: 'Access', icon: <KeyRound />, pages: [ 'permissions', 'staff' ], hint: 'Groups, nodes and staff passkeys' };
-const THEMES: NavEntry = { label: 'Themes', icon: <Palette />, pages: [ 'studio', 'themes', 'patches', 'images', 'appearanceTexts', 'skins' ], hint: 'The theme studio, every theme and who gets it, and its patches, images, texts and skins' };
+const THEMES: NavEntry = { label: 'Themes', icon: <Palette />, pages: [ 'studio', 'themes', 'patches', 'images', 'appearanceTexts' ], hint: 'The theme studio (windows and skins), every theme and who gets it, and its patches, images and texts' };
 
 const SECTIONS: NavSection[] = [
     { label: null, entries: [ OVERVIEW ] },

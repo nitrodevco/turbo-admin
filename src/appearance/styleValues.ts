@@ -25,8 +25,8 @@ export const GROUP_HINTS: Record<string, string> = {
  */
 export const isSkinArt = (style: PluginStyle) => (style.type === 'image') && !!style.overlay;
 
-/** Where a skin's art is changed: its style under Skins (`frame:3`), or the skins of a part (`frame`). */
-export const skinsLink = (skin: string) => `/appearance/skins?${new URLSearchParams(skin.includes(':') ? { skin } : { part: skin })}`;
+/** Where a skin's art is changed: its style in the Theme studio (`frame:3`), or the styles of a part (`frame`). */
+export const skinsLink = (skin: string) => `/appearance/studio?${new URLSearchParams({ skin })}`;
 
 /** The skin a sprite's overlay key is drawn in (`frame:3`), for the link to it; the skin's part when the map is not read yet. */
 export const skinOfOverlay = (skins: SkinMap | undefined, overlay: string) => Object.entries(skins?.skins ?? {}).find(([ , skin ]) => skin.sprites.some(sprite => sprite.overlay === overlay))?.[0]

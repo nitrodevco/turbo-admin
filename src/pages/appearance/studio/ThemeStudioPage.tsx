@@ -1,11 +1,12 @@
-import { AppWindow, Copy, Frame, History, Layers as LayersIcon, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AppWindow, Copy, Frame, History, Layers as LayersIcon, Paintbrush, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
 import { useSaveText } from '#/api/gamedata';
 import { type HotelPatch, type PluginStyle, usePatches, usePluginFonts, usePluginImages, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
-import { useTemplateIndex } from '#/api/windows';
+import { readWindowsAgain, useSkinMap, useTemplateIndex } from '#/api/windows';
 import { styleDraft, windowOfStyle } from '#/appearance/styleValues';
 import { folderOf, useWorkingOn } from '#/appearance/workingOn';
 import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
@@ -39,6 +40,10 @@ import { zoomStep } from './editor/zoom';
 import { Inspector } from './Inspector';
 import { Section } from './inspector/fields';
 import { NewWindowDialog } from './NewWindowDialog';
+import { useReplacing } from './skins/replacing';
+import { SkinCanvas } from './skins/SkinCanvas';
+import { SkinInspector } from './skins/SkinInspector';
+import { SkinList } from './skins/SkinList';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
@@ -60,10 +65,11 @@ const CANVAS_PADDING = 32;
 const BOARD_LABEL = 24;
 
 /** Below a wide screen the editor's columns are panes, one shown at a time (`PaneBar`), as nitro-studio's are. */
-type Pane = 'windows' | 'layers' | 'canvas' | 'inspector';
+type Pane = 'windows' | 'skins' | 'layers' | 'canvas' | 'inspector';
 
 const PANES: Record<Pane, { label: string; icon: ReactNode }> = {
     windows: { label: 'Windows', icon: <AppWindow /> },
+    skins: { label: 'Skins', icon: <Paintbrush /> },
     layers: { label: 'Layers', icon: <LayersIcon /> },
     canvas: { label: 'Canvas', icon: <Frame /> },
     inspector: { label: 'Inspector', icon: <SlidersHorizontal /> },
@@ -98,23 +104,26 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
     return Object.fromEntries(Object.entries(record).filter(([ name ]) => name !== key));
 }
 
-/** The canvas with no window open: what to do, on the dotted board. */
+/** The canvas with no window or skin open: what to do, on the dotted board. */
 const Welcome = ({ windows, changed }: { windows: number; changed: number }) => (
     <div className="grid max-w-sm place-items-center gap-2 rounded-2xl border border-line bg-surface p-6 text-center shadow-pop">
         <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent [&_svg]:size-5"><AppWindow /></span>
-        <p className="text-sm font-semibold">Pick a window to edit</p>
-        <p className="text-ui text-muted">{`${plural(windows, 'window')} players see, by area on the left${changed ? `; this theme changes ${changed}` : ''}. Open one, click anything in it, and change it on the right.`}</p>
+        <p className="text-sm font-semibold">Pick a window or a skin</p>
+        <p className="text-ui text-muted">{`${plural(windows, 'window')} players see, by area on the left${changed ? `; this theme changes ${changed}` : ''}, and the skins they are drawn with under them. Open one, click anything in it, and change it on the right.`}</p>
     </div>
 );
 
 /**
  * Theme studio: one place to restyle the game, laid out as nitro-studio's template editor. On the
- * left the windows by area (the theme's own first), each with the parts drawn inside it, and the
- * layers of what is drawn (or of the part holding what is picked); in the middle the window, or the
- * part picked under it, drawn by the game, with its content, on a canvas under the editor's bar; on the right the
- * inspector for what is picked (anything in the window, the parts other templates draw inside it
- * too), the theme's settings (its colours, fonts and art) and everything it changes by window. Every
- * change is a draft, drawn at once, undone with Undo and written into the theme by Save.
+ * left the windows by area (the theme's own first), each with the parts drawn inside it, the skins
+ * they are drawn with (by part, and every picture of the theme sheet), and the layers of what is
+ * drawn (or of the part holding what is picked); in the middle the window, or the part picked under
+ * it, drawn by the game, with its content, on a canvas under the editor's bar - or the skins picked,
+ * on the same board; on the right the inspector for what is picked (anything in the window, the
+ * parts other templates draw inside it too, or a skin with its sprites and the windows drawing it),
+ * the theme's settings (its colours, fonts and art) and everything it changes by window. Every change
+ * to a window is a draft, drawn at once, undone with Undo and written into the theme by Save; a
+ * sprite replaced is saved as it is. Sync reads the client's windows and skins again.
  */
 export const ThemeStudioPage = () => {
     const [ params, setParams ] = useSearchParams();
@@ -124,6 +133,8 @@ export const ThemeStudioPage = () => {
     const intoTheme = !working.hotel;
     const tab = TABS.some(each => each.value === params.get('tab')) ? params.get('tab')! : 'design';
     const asked = params.get('window');
+    // The skins on the canvas in place of a window (`?skin=`: every picture, a part's styles or one style), while no window is open.
+    const askedSkin = params.get('skin');
     const state = params.get('state') ?? undefined;
     const { data: gameIndex, error } = useTemplateIndex();
     const history = useDraftHistory();
@@ -199,8 +210,17 @@ export const ThemeStudioPage = () => {
     const fitted = Math.min(1, canvas.width > 0 ? (canvas.width - (CANVAS_PADDING * 2)) / DESKTOP_WIDTH : 1, canvas.height > 0 ? (canvas.height - (CANVAS_PADDING * 2) - BOARD_LABEL) / DESKTOP_HEIGHT : 1);
     const zoom = zoomChoice === 'fit' ? Math.max(0.2, fitted) : Number(zoomChoice);
     // The pane picked for the window open; a window opened shows itself on the canvas.
+    const skin = windowId ? null : askedSkin;
+    const { data: skins, error: skinsError } = useSkinMap();
+    const { replacing } = useReplacing();
+    // Windows and Skins on the left, each folded by its head.
+    const [ folded, setFolded ] = useState({ windows: false, skins: false });
+    const queryClient = useQueryClient();
+    const [ syncing, setSyncing ] = useState(false);
+    // What the canvas shows, a window or the skins: its pane picked; one opened shows itself on the canvas.
+    const shownKey = windowId ?? skin;
     const [ chosenPane, setChosenPane ] = useState<{ window: string | null; pane: Pane } | null>(null);
-    const pane: Pane = chosenPane?.window === windowId ? chosenPane.pane : windowId ? 'canvas' : 'windows';
+    const pane: Pane = chosenPane?.window === shownKey ? chosenPane.pane : shownKey ? 'canvas' : 'windows';
     const paneClass = (of: Pane) => (pane === of ? 'max-xl:flex-1' : 'max-xl:hidden');
 
     // The templates the theme's patches reach (saved or not), a window's or a part's.
@@ -253,17 +273,38 @@ export const ThemeStudioPage = () => {
     /** A window shown: itself, or one of the parts drawn inside it by itself; the window shown already keeps its state and what is picked. */
     const showWindow = (id: string, inside: string | null) => {
         if (id === windowId) {
-            setParam({ window: id, part: inside });
+            setParam({ window: id, part: inside, skin: null });
 
             return;
         }
 
         setSelection(null);
         setHovered(null);
-        setParam({ window: id, state: null, part: inside });
+        setParam({ window: id, state: null, part: inside, skin: null });
     };
 
     const pickWindow = (id: string) => showWindow(id, null);
+
+    /** The skins on the canvas (every picture, a part's styles or one style), in place of the window open. */
+    const pickSkin = (value: string) => {
+        setSelection(null);
+        setHovered(null);
+        setParam({ skin: value, window: null, part: null, state: null });
+    };
+
+    // Sync: the client's windows and skins read again, past the server's kept copy, after a new client is deployed.
+    const sync = async () => {
+        setSyncing(true);
+
+        try {
+            await readWindowsAgain(queryClient);
+            toast('Synced: the client\'s windows and skins, as it serves them now.');
+        } catch (failure) {
+            toastError(failure);
+        } finally {
+            setSyncing(false);
+        }
+    };
 
     // A change made answers the offer of a kept draft: the new draft is the one kept from then on.
     const change = (next: (was: StudioDraft) => StudioDraft, group?: string) => {
@@ -542,11 +583,12 @@ export const ThemeStudioPage = () => {
     const draftOps = drawn ? draft.patches[drawn] : undefined;
     const savedOn = drawn ? patchOn(patches, drawn) : undefined;
     const changedInside = part ? [] : (shownWindow?.parts ?? []).filter(each => patched.has(each)).map(each => ({ id: each, name: templateName(index, windows, each) })).sort((a, b) => a.name.localeCompare(b.name));
-    const panes: Pane[] = windowId ? [ 'windows', 'layers', 'canvas', 'inspector' ] : [ 'windows', 'inspector' ];
+    const panes: Pane[] = windowId ? [ 'windows', 'skins', 'layers', 'canvas', 'inspector' ] : skin ? [ 'windows', 'skins', 'canvas', 'inspector' ] : [ 'windows', 'skins', 'inspector' ];
 
     return (
         <StudioContext value={studio}>
             <PageHeader title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
+                <Button variant="secondary" icon={<RefreshCw className={cx(syncing && 'animate-spin')} />} disabled={syncing} title="Read the client's windows and skins again, after a new client is deployed" onClick={() => void sync()}>{syncing ? 'Syncing…' : 'Sync'}</Button>
                 <WorkingOnPicker header onPick={pickTheme} />
             </PageHeader>
             <PageBody wide still className="flex flex-col gap-3">
@@ -592,14 +634,17 @@ export const ThemeStudioPage = () => {
                                 </Button>
                             </div>
                         )}
-                        <PaneBar panes={panes} pane={pane} onPane={next => setChosenPane({ window: windowId, pane: next })} />
+                        <PaneBar panes={panes} pane={pane} onPane={next => setChosenPane({ window: shownKey, pane: next })} />
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_21rem] [&>*]:min-h-0">
-                            <aside aria-label="Windows and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
-                                <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_45%] xl:border-b xl:border-line', windowId ? paneClass('windows') : 'flex-1')}>
-                                    <WindowList index={index} windows={windows} value={windowId} part={part} changed={changed} patched={patched} canCreate={canManage} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
+                            <aside aria-label="Windows, skins and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'skins' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
+                                <div className={cx('flex min-h-0 flex-col xl:border-b xl:border-line', folded.windows ? 'xl:flex-none' : 'xl:flex-[1_1_40%]', paneClass('windows'))}>
+                                    <WindowList index={index} windows={windows} value={windowId} part={part} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={() => setFolded(was => ({ ...was, windows: !was.windows }))} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
+                                </div>
+                                <div className={cx('flex min-h-0 flex-col', windowId && 'xl:border-b xl:border-line', folded.skins ? 'xl:flex-none' : 'xl:flex-[1_1_30%]', paneClass('skins'))}>
+                                    <SkinList skins={skins} replaced={replacing?.replaced ?? {}} value={skin} folded={folded.skins} onFold={() => setFolded(was => ({ ...was, skins: !was.skins }))} onPick={pickSkin} />
                                 </div>
                                 {windowId && (
-                                    <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_55%]', paneClass('layers'))}>
+                                    <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_45%]', paneClass('layers'))}>
                                         <div className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b border-line pl-3', backToWindow ? 'pr-1.5' : 'pr-3')}>
                                             <span className="shrink-0 text-[12px] font-semibold">Layers</span>
                                             {layered && (layered.tree.template !== windowId) && <span className="min-w-0 truncate text-[11px] text-muted" title={layered.tree.template}>{`of ${templateName(index, windows, layered.tree.template)}`}</span>}
@@ -628,7 +673,7 @@ export const ThemeStudioPage = () => {
                                     </div>
                                 )}
                             </aside>
-                            <section aria-label="The window" className={cx('flex min-h-0 min-w-0 flex-col', windowId ? paneClass('canvas') : 'max-xl:hidden')}>
+                            <section aria-label="Canvas" className={cx('flex min-h-0 min-w-0 flex-col', shownKey ? paneClass('canvas') : 'max-xl:hidden')}>
                                 {windowId && (
                                     <>
                                         <EditorToolbar
@@ -718,7 +763,8 @@ export const ThemeStudioPage = () => {
                                         className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]"
                                         style={{ backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' }}
                                     >
-                                        <div className="grid min-h-full w-max min-w-full place-items-center" style={{ padding: CANVAS_PADDING }}>
+                                        {/* A window is drawn at its size, the board scrolling past the canvas; the skins wrap within it. */}
+                                        <div className={skin && !windowId ? 'flex min-h-full w-full flex-col items-center' : 'grid min-h-full w-max min-w-full place-items-center'} style={{ padding: CANVAS_PADDING }}>
                                             {windowId
                                                 ? (
                                                         <DesignPreview
@@ -769,7 +815,9 @@ export const ThemeStudioPage = () => {
                                                             )}
                                                         />
                                                     )
-                                                : <Welcome windows={windows.length} changed={changed.size} />}
+                                                : skin
+                                                    ? (skinsError ? <ErrorNotice error={skinsError} /> : <SkinCanvas value={skin} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} />)
+                                                    : <Welcome windows={windows.length} changed={changed.size} />}
                                         </div>
                                     </div>
                                     {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
@@ -792,7 +840,8 @@ export const ThemeStudioPage = () => {
                                     ))}
                                 </div>
                                 <div role="tabpanel" aria-label={TABS.find(each => each.value === tab)!.label} className="min-h-0 flex-1 overflow-y-auto">
-                                    {tab === 'design' && (
+                                    {tab === 'design' && skin && <SkinInspector value={skin} skins={skins} replacing={replacing} nameOf={each => templateName(index, windows, each)} onPick={pickSkin} onOpenWindow={pickWindow} />}
+                                    {tab === 'design' && !skin && (
                                         <>
                                             {ownFile && shownOwn && (
                                                 <Section title="This theme's window">
@@ -845,7 +894,7 @@ export const ThemeStudioPage = () => {
                                                     </p>
                                                 </>
                                             )
-                                        : <p className="p-6 text-center text-[12px] text-muted">Pick a window on the left: the patches on it are listed here.</p>)}
+                                        : <p className="p-6 text-center text-[12px] text-muted">{skin ? 'A skin takes no patch: its art is replaced under Sprites, on the Design tab.' : 'Pick a window on the left: the patches on it are listed here.'}</p>)}
                                 </div>
                             </aside>
                         </div>
