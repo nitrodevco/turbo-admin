@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 
 import { imagesKey } from '#/api/noCode';
-import { type TemplateIndex, windowOf } from '#/api/windows';
+import { type TemplateIndex, windowOf, type WindowTemplate } from '#/api/windows';
 import type { DesignBox, DesignBoxes } from '#/preview/DesignPreview';
 import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 
@@ -81,6 +81,32 @@ export interface WindowEditor {
 }
 
 /**
+ * How often a drag (a move, a resize) writes into the draft: the outline follows the pointer at
+ * every move, the window and the panes at this pace (the client is sent the draft every 100 ms at most).
+ */
+const DRAG_EDIT_EVERY_MS = 50;
+
+/**
+ * The tree last built for each window template (its object, the ops it was built with, its owner). A
+ * tree is never changed once built, so an edit builds again the tree of the template it changes, not
+ * those of every part drawn inside the window (a catalogue draws a hundred).
+ */
+const builtTrees = new WeakMap<WindowTemplate, { template: string; ops: string; owner: string; tree: EditTree }>();
+
+const builtTree = (template: string, layout: WindowTemplate, ops: readonly unknown[], owner: string): EditTree => {
+    const key = JSON.stringify(ops);
+    const was = builtTrees.get(layout);
+
+    if (was && (was.template === template) && (was.ops === key) && (was.owner === owner)) return was.tree;
+
+    const tree = editTree(template, layout, ops, owner);
+
+    builtTrees.set(layout, { template, ops: key, owner, tree });
+
+    return tree;
+};
+
+/**
  * The window editor's state and edits over the studio's draft: the picked elements, the boxes the
  * preview says they are drawn in, and every edit (move, resize, align, distribute, nudge, hide,
  * reorder, duplicate, copy, paste, delete, add from the palette) as patch ops into the theme's draft
@@ -94,6 +120,8 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
     const [ picturing, setPicturing ] = useState<Picked | null>(null);
     const [ , setClip ] = useState(0);
     const dragStart = useRef<{ group: string; starts: Map<string, { x: number; y: number; width: number; height: number }> } | null>(null);
+    // When a drag's edit was last written, and the one waiting to be.
+    const pace = useRef<{ timer: ReturnType<typeof setTimeout> | null; at: number }>({ timer: null, at: 0 });
     const window = studio.window;
     const owner = studio.theme;
     const scale = boxes?.scale ?? 1;
@@ -101,17 +129,22 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
     const templates = useMemo(() => (window ? [ window, ...parts.filter(part => part !== window) ] : []), [ window, parts ]);
     const opsKey = JSON.stringify(templates.map(template => studio.ops(template)));
     const trees = useMemo(() => (index
-        ? templates.filter(template => windowOf(index, template)).map(template => ({
-                tree: editTree(template, windowOf(index, template), studio.ops(template), owner),
-                label: template === window ? 'The window' : partName(template),
-            }))
+        ? templates.flatMap((template) => {
+                const layout = windowOf(index, template);
+
+                return layout ? [ { tree: builtTree(template, layout, studio.ops(template), owner), label: template === window ? 'The window' : partName(template) } ] : [];
+            })
         : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the ops by value
     [ index, templates, opsKey, owner ]);
 
     // The studio's own pick (a press in the preview, the inspector's element list) is always one of the picked.
-    const studioPick = studio.selection && (studio.selection.key !== null) ? { template: studio.selection.template, key: studio.selection.key } : null;
-    const shownSelected = studioPick && !selected.some(each => (each.template === studioPick.template) && (each.key === studioPick.key)) ? [ studioPick ] : selected;
+    // The same list from render to render while the picks are the same: Layers is drawn again for a new pick, not at each render.
+    const pickTemplate = studio.selection && (studio.selection.key !== null) ? studio.selection.template : null;
+    const pickKey = studio.selection?.key ?? null;
+    const shownSelected = useMemo(() => ((pickTemplate !== null) && (pickKey !== null) && !selected.some(each => (each.template === pickTemplate) && (each.key === pickKey))
+        ? [ { template: pickTemplate, key: pickKey } ]
+        : selected), [ selected, pickTemplate, pickKey ]);
 
     const treeOf = (template: string) => trees.find(entry => entry.tree.template === template)?.tree;
     const resolved = (picks: readonly Picked[]) => picks.map(each => ({ each, tree: treeOf(each.template) })).map(({ each, tree }) => ({ tree, node: tree ? nodeOf(tree, each.key) : undefined })).filter((entry): entry is { tree: EditTree; node: EditNode } => !!entry.tree && !!entry.node);
@@ -207,6 +240,30 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
 
     const snapToGrid = (value: number) => (grid > 0 ? Math.round(value / grid) * grid : value);
 
+    /**
+     * A drag's edit written into the draft at once, or, within DRAG_EDIT_EVERY_MS of the last one, once that has passed (a
+     * later move's in its place); the drop's always at once. The outline follows the pointer meanwhile, drawn by the overlay alone.
+     */
+    const paced = (write: () => void, done: boolean) => {
+        const now = performance.now();
+
+        if (pace.current.timer !== null) clearTimeout(pace.current.timer);
+
+        pace.current.timer = null;
+
+        if (done || (now - pace.current.at >= DRAG_EDIT_EVERY_MS)) {
+            pace.current.at = now;
+            write();
+
+            return;
+        }
+
+        pace.current.timer = setTimeout(() => {
+            pace.current = { timer: null, at: performance.now() };
+            write();
+        }, pace.current.at + DRAG_EDIT_EVERY_MS - now);
+    };
+
     const move = ({ dx, dy, snapped, done }: Move) => {
         const picks = movable();
 
@@ -223,11 +280,13 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
         if (lead && !snapped.x) mx = snapToGrid(lead.x + mx) - lead.x;
         if (lead && !snapped.y) my = snapToGrid(lead.y + my) - lead.y;
 
-        edit(eachNode(picks, (tree, ops, node) => {
+        const group = dragStart.current.group;
+
+        paced(() => edit(eachNode(picks, (tree, ops, node) => {
             const start = starts.get(`${tree.template}|${keyOf(tree.roots, node)}`);
 
             return start ? withNodeSets(tree, ops, node, { ...(mx ? { x: start.x + mx } : {}), ...(my ? { y: start.y + my } : {}) }) : ops;
-        }), dragStart.current.group);
+        }), group), done);
 
         if (done) dragStart.current = null;
     };
@@ -242,7 +301,9 @@ export const useWindowEditor = (studio: Studio, index: TemplateIndex | undefined
         const start = dragStart.current.starts.get('resize')!;
         const change = Object.fromEntries(Object.entries(dragged(kind, start, Math.round(dx * scale), Math.round(dy * scale))).map(([ name, value ]) => [ name, snapToGrid(value) ]));
 
-        edit(eachNode([ only ], (tree, ops, node) => withNodeSets(tree, ops, node, change)), dragStart.current.group);
+        const group = dragStart.current.group;
+
+        paced(() => edit(eachNode([ only ], (tree, ops, node) => withNodeSets(tree, ops, node, change)), group), done);
 
         if (done) dragStart.current = null;
     };

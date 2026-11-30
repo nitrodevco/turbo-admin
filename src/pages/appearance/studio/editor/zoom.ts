@@ -1,4 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+import { createStore, useStore } from '#/lib/store';
 
 /**
  * The only zooms the canvas rests on, as the client's room only rests on its own
@@ -32,6 +34,14 @@ export interface CanvasView {
     pan: { x: number; y: number };
 }
 
+/** Where the board was on the screen (the canvas's pixels) when a zoom step was taken, and the view then. */
+export interface ZoomedFrom {
+    left: number;
+    top: number;
+    width: number;
+    view: CanvasView;
+}
+
 /** How a size is fitted: at most this zoom, and centred or across the canvas from the top. */
 interface FitOptions {
     most?: number;
@@ -47,28 +57,36 @@ export type ZoomAction = 'in' | 'out' | 'fit' | number;
  * `data-canvas-origin` (a window's board, the skins' board) is what the zoom scales, so a zoom keeps
  * the point under the pointer - or the canvas's middle - where it is. `fit` puts a size (in its own
  * pixels) in the canvas at the largest step it fits at: centred, or across it from the top for a tall one.
+ *
+ * The view is kept out of the page's state: the canvas draws it (`useCanvasViewState`), and what
+ * reads the zoom (`useCanvasZoom`) is drawn again only when the zoom changes, so a pan - a pointer
+ * move at a time - redraws the canvas alone, never the panes around it.
  */
 export const useCanvasView = () => {
-    const [ view, setView ] = useState<CanvasView>({ zoom: 1, pan: { x: 0, y: 0 } });
+    const [ store ] = useState(() => createStore<CanvasView>({ zoom: 1, pan: { x: 0, y: 0 } }));
     const viewport = useRef<HTMLDivElement | null>(null);
     const content = useRef<HTMLDivElement | null>(null);
-    // The view last drawn: where the origin was measured, which queued zooms count from.
-    const drawn = useRef(view);
+    // The view last drawn (the canvas marks it as it draws): what a fit's view is compared with, to know it was not moved since.
+    const drawn = useRef(store.get());
     // The last fit, and the view it made: while the view is still that one, the canvas resized fits again.
     const fitted = useRef<{ size: { width: number; height: number }; options: FitOptions; view: CanvasView } | null>(null);
     // How far the wheel or a pinch has leant toward another zoom (powers of two, out below 0), and when it last did.
     const lean = useRef({ by: 0, at: 0 });
+    // Where the board was on the screen as a zoom step was taken (the canvas animates from there), until the canvas has drawn it.
+    const zoomedFrom = useRef<ZoomedFrom | null>(null);
+    const setView = store.set;
 
-    useLayoutEffect(() => {
-        drawn.current = view;
-    });
-
-    /** Where the scaled element's (0, 0) is drawn past the pan (a board's name over the window), in screen pixels. */
+    /**
+     * Where the scaled element's (0, 0) is drawn past the pan (a board's name over the window), in screen pixels: measured
+     * against what is drawn, its scale while a zoom step animates taken out.
+     */
     const offset = useCallback(() => {
-        const box = viewport.current?.getBoundingClientRect();
-        const origin = content.current?.querySelector<HTMLElement>('[data-canvas-origin]')?.getBoundingClientRect();
+        const element = content.current;
+        const outer = element?.getBoundingClientRect();
+        const origin = element?.querySelector<HTMLElement>('[data-canvas-origin]')?.getBoundingClientRect();
+        const scale = (outer && element?.offsetWidth) ? outer.width / element.offsetWidth : 1;
 
-        return box && origin ? { x: origin.left - box.left - drawn.current.pan.x, y: origin.top - box.top - drawn.current.pan.y } : { x: 0, y: 0 };
+        return outer && origin ? { x: (origin.left - outer.left) / scale, y: (origin.top - outer.top) / scale } : { x: 0, y: 0 };
     }, []);
 
     /**
@@ -82,18 +100,22 @@ export const useCanvasView = () => {
 
         const shift = offset();
         const point = at ? { x: at.x - box.left, y: at.y - box.top } : { x: box.width / 2, y: box.height / 2 };
+        // The board as it looks now, a zoom animating included.
+        const board = content.current?.querySelector<HTMLElement>('[data-canvas-origin]')?.getBoundingClientRect();
 
         setView((was) => {
             const next = nearestStep(typeof zoom === 'function' ? zoom(was.zoom) : zoom);
 
             if (next === was.zoom) return was;
 
+            zoomedFrom.current = board ? { left: board.left - box.left, top: board.top - box.top, width: board.width, view: was } : null;
+
             const origin = { x: was.pan.x + shift.x, y: was.pan.y + shift.y };
             const world = { x: (point.x - origin.x) / was.zoom, y: (point.y - origin.y) / was.zoom };
 
             return { zoom: next, pan: { x: Math.round(point.x - (world.x * next) - shift.x), y: Math.round(point.y - (world.y * next) - shift.y) } };
         });
-    }, [ offset ]);
+    }, [ offset, setView ]);
 
     /**
      * A wheel's or a pinch's zoom, by `factor` (a continuous one): leant toward the next step until it has gone far enough,
@@ -125,17 +147,38 @@ export const useCanvasView = () => {
         setView(next);
 
         return true;
-    }, [ offset ]);
+    }, [ offset, setView ]);
 
-    /** The canvas resized: fitted again, unless the view was moved or zoomed since it was fitted. */
-    const refit = useCallback(() => {
+    /** Whether the view is still the one the last fit made: not moved or zoomed since. */
+    const isFitted = useCallback(() => {
         const last = fitted.current;
         const now = drawn.current;
 
-        if (last && (now.zoom === last.view.zoom) && (now.pan.x === last.view.pan.x) && (now.pan.y === last.view.pan.y)) fit(last.size, last.options);
-    }, [ fit ]);
+        return !!last && (now.zoom === last.view.zoom) && (now.pan.x === last.view.pan.x) && (now.pan.y === last.view.pan.y);
+    }, []);
 
-    return { view, setView, viewport, content, zoomTo, zoomBy, fit, refit };
+    /** The canvas resized: fitted again, unless the view was moved or zoomed since it was fitted. */
+    const refit = useCallback(() => {
+        if (isFitted()) fit(fitted.current!.size, fitted.current!.options);
+    }, [ fit, isFitted ]);
+
+    // One object from render to render: what holds it in an effect's list runs that effect again for a change, not each render.
+    return useMemo(() => ({ store, getView: store.get, setView, drawnRef: drawn, zoomedFromRef: zoomedFrom, viewport, content, zoomTo, zoomBy, fit, isFitted, refit }), [ store, setView, zoomTo, zoomBy, fit, isFitted, refit ]);
 };
 
 export type CanvasViewState = ReturnType<typeof useCanvasView>;
+
+/** The whole view, for the canvas that draws it: marked drawn once it is on the page. */
+export const useCanvasViewState = (canvas: CanvasViewState) => {
+    const view = useStore(canvas.store);
+    const { drawnRef } = canvas;
+
+    useLayoutEffect(() => {
+        drawnRef.current = view;
+    }, [ drawnRef, view ]);
+
+    return view;
+};
+
+/** The zoom alone: what reads it is drawn again when it changes, not at each pan. */
+export const useCanvasZoom = (canvas: CanvasViewState) => useStore(canvas.store, view => view.zoom);

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AppWindow, ChevronDown, ChevronRight, Copy, Frame, History, Layers as LayersIcon, Paintbrush, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
@@ -19,6 +19,8 @@ import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
+import { useStableCallback } from '#/lib/stableCallback';
+import { createStore } from '#/lib/store';
 import { DESIGN_DESKTOP } from '#/preview/designDesktop';
 import { type DesignArea, type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
@@ -37,7 +39,7 @@ import type { Picked } from './editor/picked';
 import { MenuItem, MenuRule } from './editor/Popover';
 import { walk } from './editor/tree';
 import { useWindowEditor } from './editor/useWindowEditor';
-import { useCanvasView, type ZoomAction, zoomStep } from './editor/zoom';
+import { useCanvasView, useCanvasZoom, type ZoomAction, zoomStep } from './editor/zoom';
 import { Inspector } from './Inspector';
 import { Section } from './inspector/fields';
 import { NewWindowDialog } from './NewWindowDialog';
@@ -58,8 +60,11 @@ const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label:
 /** How long after a change the draft is written into the browser: a run of typing is written once. */
 const KEEP_DELAY_MS = 400;
 
-/** How long a window's box stays the same before the canvas fits it. */
-const FIT_SETTLE_MS = 300;
+/** No sprite replaced: one object, so a pane drawn from it is not drawn again for a new empty one. */
+const NO_REPLACED: Readonly<Record<string, string>> = {};
+
+/** For this long after a window opens, Fit follows its size while the view is the one fitted. */
+const REFIT_WITHIN_MS = 1500;
 
 /** How wide the skins are laid out on the canvas (their styles wrap within it), which "Fit" fits across it. */
 const SKIN_BOARD_WIDTH = 960;
@@ -184,14 +189,17 @@ export const ThemeStudioPage = () => {
     // The board's area for what is drawn now; the whole desktop until the client has drawn it.
     const drawnArea = (area && (area.template === drawn)) ? area : null;
     const [ base, setBase ] = useState(false);
-    // The element pointed at, on the canvas or in Layers; the canvas's right-click menu, where it opened.
-    const [ hovered, setHovered ] = useState<Picked | null>(null);
+    // The element pointed at, on the canvas or in Layers (a store: the overlay and Layers read it, so a pointer move does not
+    // draw this page again); the canvas's right-click menu, where it opened.
+    const [ hovered ] = useState(() => createStore<Picked | null>(null));
+    const setHovered = hovered.set;
     const [ menu, setMenu ] = useState<{ x: number; y: number } | null>(null);
     // The theme whose kept draft was answered (brought back, discarded, or replaced by a change made here): offered no more.
     const [ answered, setAnswered ] = useState<string | null>(null);
     // The canvas's zoom and pan, as nitro-studio's editor keeps them.
     const canvasView = useCanvasView();
-    const zoom = canvasView.view.zoom;
+    // The zoom alone: a pan draws the canvas again, not this page.
+    const zoom = useCanvasZoom(canvasView);
     // From a laptop up the editor reaches the window's bottom, its columns scrolling inside it.
     const fill = useFillHeight<HTMLDivElement>();
     const [ creating, setCreating ] = useState(false);
@@ -219,6 +227,7 @@ export const ThemeStudioPage = () => {
     const skin = windowId ? null : askedSkin;
     const { data: skins, error: skinsError } = useSkinMap();
     const { replacing } = useReplacing();
+    const replaced = replacing?.replaced ?? NO_REPLACED;
     // Windows and Skins on the left, and Layers on the right, each folded by its head.
     const [ folded, setFolded ] = useState({ windows: false, skins: false, layers: false });
     const queryClient = useQueryClient();
@@ -229,8 +238,9 @@ export const ThemeStudioPage = () => {
     const pane: Pane = chosenPane?.window === shownKey ? chosenPane.pane : shownKey ? 'canvas' : 'windows';
     const paneClass = (of: Pane) => (pane === of ? 'max-xl:flex-1' : 'max-xl:hidden');
 
-    // The templates the theme's patches reach (saved or not), a window's or a part's.
-    const patched = useMemo(() => {
+    // The templates the theme's patches reach (saved or not), a window's or a part's; the same set while they are the same
+    // ones (a drag changes the draft at each move, not what it reaches), so the window list is not drawn again for it.
+    const patchedKey = useMemo(() => {
         const templates = new Set(patches.filter(patch => !patch.disabled && opsOf(patch).length).map(patch => patch.template));
 
         for (const [ template, ops ] of Object.entries(draft.patches)) {
@@ -238,8 +248,9 @@ export const ThemeStudioPage = () => {
             else templates.delete(template);
         }
 
-        return templates;
+        return JSON.stringify([ ...templates ].sort());
     }, [ patches, draft.patches ]);
+    const patched = useMemo(() => new Set(JSON.parse(patchedKey) as string[]), [ patchedKey ]);
 
     // The windows the theme changes: those its patches reach (or a part drawn inside them), and its own.
     const changed = useMemo(() => new Set(windows.filter(window => window.area === OWN_WINDOWS_AREA || patched.has(window.id) || window.parts.some(each => patched.has(each))).map(window => window.id)), [ patched, windows ]);
@@ -276,8 +287,11 @@ export const ThemeStudioPage = () => {
         return () => window.removeEventListener('beforeunload', onLeave);
     }, [ unsaved ]);
 
+    // The panes' callbacks keep their identity (`useStableCallback`, `useCallback`): a memoised pane is drawn again for what
+    // it shows, not each time the page is (a pick, a pointer over the canvas, a drag's every move).
+
     /** A window shown: itself, or one of the parts drawn inside it by itself; the window shown already keeps its state and what is picked. */
-    const showWindow = (id: string, inside: string | null) => {
+    const showWindow = useStableCallback((id: string, inside: string | null) => {
         if (id === windowId) {
             setParam({ window: id, part: inside, skin: null });
 
@@ -287,16 +301,20 @@ export const ThemeStudioPage = () => {
         setSelection(null);
         setHovered(null);
         setParam({ window: id, state: null, part: inside, skin: null });
-    };
+    });
 
-    const pickWindow = (id: string) => showWindow(id, null);
+    const pickWindow = useStableCallback((id: string) => showWindow(id, null));
 
     /** The skins on the canvas (every picture, a part's styles or one style), in place of the window open. */
-    const pickSkin = (value: string) => {
+    const pickSkin = useStableCallback((value: string) => {
         setSelection(null);
         setHovered(null);
         setParam({ skin: value, window: null, part: null, state: null });
-    };
+    });
+
+    const foldWindows = useCallback(() => setFolded(was => ({ ...was, windows: !was.windows })), []);
+    const foldSkins = useCallback(() => setFolded(was => ({ ...was, skins: !was.skins })), []);
+    const startCreating = useStableCallback(() => setCreating(true));
 
     // Sync: the client's windows and skins read again, past the server's kept copy, after a new client is deployed.
     const sync = async () => {
@@ -344,6 +362,11 @@ export const ThemeStudioPage = () => {
     // `index` here is the merged one `studio.index` carries (the theme's own windows in it): read directly, as the compiler
     // refuses reading `studio` (it holds the preview's controls ref) during render.
     const editor = useWindowEditor(studio, index, shownWindow?.parts ?? [], template => templateName(index, windows, template));
+    // What Layers does with the editor, the same functions from render to render.
+    const pickLayer = useStableCallback(editor.pick);
+    const pickLayers = useStableCallback((picked: Picked[]) => editor.pickMany(picked, false));
+    const hideLayer = useStableCallback(editor.hide);
+    const moveLayer = useStableCallback(editor.reorder);
 
     // The theme as players would get it with the draft saved: its patches with the draft's in their place, its style values, the texts.
     const previewDraft = useMemo<DesignDraft>(() => {
@@ -471,8 +494,10 @@ export const ThemeStudioPage = () => {
     // What opens is fitted in once, as nitro-studio fits a template it opens (a skin's part, not each style of it), once the canvas has a size.
     const fitKey = drawn ?? (skinBoard ? (skinView(skin) as { part: string }).part : null);
     const fittedKey = useRef<string | null>(null);
-    // The window whose own box was fitted since it opened: the board shrinks from the desktop to the window once the client has drawn it.
+    // The window whose own box was fitted since it opened (the board shrinks from the desktop to the window once the client has
+    // drawn it), and when it opened.
     const windowFitted = useRef<string | null>(null);
+    const openedAt = useRef(0);
 
     useEffect(() => {
         if (!fitKey || fittedKey.current === fitKey) return;
@@ -482,6 +507,7 @@ export const ThemeStudioPage = () => {
 
             fittedKey.current = fitKey;
             windowFitted.current = null;
+            openedAt.current = performance.now();
         });
 
         return () => cancelAnimationFrame(frame);
@@ -494,19 +520,25 @@ export const ThemeStudioPage = () => {
         keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoomCanvas };
     });
 
-    // The window's own box fitted once it has stayed the same a moment: the client's first boxes can be passing ones (a frame
-    // before its content is laid out). Once per window opened: a change made to it later leaves the view where it is.
+    // The window's own box fitted as the board shows it (the preview says it once the box has settled, as it fades the board
+    // in), and again as its size changes for a moment after it opens while the view is the one fitted: a box can pass for
+    // longer than the preview waits (a frame before its content is laid out). After that, or once the view is moved or
+    // zoomed, a change made to the window leaves the view where it is.
     useEffect(() => {
-        if (!drawnArea?.window || (windowFitted.current === drawnArea.template)) return;
+        if (!drawnArea?.window) return;
+
+        const settling = (performance.now() - openedAt.current < REFIT_WITHIN_MS) && canvasView.isFitted();
+
+        if ((windowFitted.current === drawnArea.template) && !settling) return;
 
         const template = drawnArea.template;
-        const timer = window.setTimeout(() => {
+        const frame = requestAnimationFrame(() => {
             windowFitted.current = template;
             keys.current.zoomCanvas('fit');
-        }, FIT_SETTLE_MS);
+        });
 
-        return () => window.clearTimeout(timer);
-    }, [ drawnArea, drawn ]);
+        return () => cancelAnimationFrame(frame);
+    }, [ drawnArea, drawn, canvasView ]);
 
     const { undo, redo } = history;
 
@@ -670,10 +702,10 @@ export const ThemeStudioPage = () => {
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_21rem] [&>*]:min-h-0">
                             <aside aria-label="Windows and skins" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'skins' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
                                 <div className={cx('flex min-h-0 flex-col xl:border-b xl:border-line', folded.windows ? 'xl:flex-none' : 'xl:flex-[1_1_40%]', paneClass('windows'))}>
-                                    <WindowList index={index} windows={windows} value={windowId} part={part} picked={windowPick} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={() => setFolded(was => ({ ...was, windows: !was.windows }))} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
+                                    <WindowList index={index} windows={windows} value={windowId} part={part} picked={windowPick} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={foldWindows} onPick={pickWindow} onPickPart={showWindow} onCreate={startCreating} />
                                 </div>
                                 <div className={cx('flex min-h-0 flex-col', folded.skins ? 'xl:flex-none' : 'xl:flex-[1_1_30%]', paneClass('skins'))}>
-                                    <SkinList skins={skins} replaced={replacing?.replaced ?? {}} value={skin} folded={folded.skins} onFold={() => setFolded(was => ({ ...was, skins: !was.skins }))} onPick={pickSkin} />
+                                    <SkinList skins={skins} replaced={replaced} value={skin} folded={folded.skins} onFold={foldSkins} onPick={pickSkin} />
                                 </div>
                             </aside>
                             <section aria-label="Canvas" className={cx('flex min-h-0 min-w-0 flex-col', shownKey ? paneClass('canvas') : 'max-xl:hidden')}>
@@ -759,7 +791,7 @@ export const ThemeStudioPage = () => {
                                         )}
                                     </>
                                 )}
-                                {skin && <SkinToolbar value={skin} skins={skins} replaced={replacing?.replaced ?? {}} zoom={zoom} onZoom={zoomCanvas} />}
+                                {skin && <SkinToolbar value={skin} skins={skins} replaced={replaced} zoom={zoom} onZoom={zoomCanvas} />}
                                 <div className="relative min-h-0 flex-1">
                                     {(windowId || skinBoard)
                                         ? (
@@ -823,7 +855,7 @@ export const ThemeStudioPage = () => {
                                                                 ? <ErrorNotice error={skinsError} />
                                                                 : (
                                                                         <div data-canvas-origin className="origin-top-left" style={{ width: SKIN_BOARD_WIDTH, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-                                                                            <SkinCanvas value={skin!} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} />
+                                                                            <SkinCanvas value={skin!} skins={skins} replaced={replaced} onPick={pickSkin} />
                                                                         </div>
                                                                     ))}
                                                 </CanvasViewport>
@@ -831,7 +863,7 @@ export const ThemeStudioPage = () => {
                                         : (
                                                 <div className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]" style={STILL_DOTS}>
                                                     {skin
-                                                        ? <div className="flex min-h-full flex-col items-center p-8"><SkinCanvas value={skin} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} /></div>
+                                                        ? <div className="flex min-h-full flex-col items-center p-8"><SkinCanvas value={skin} skins={skins} replaced={replaced} onPick={pickSkin} /></div>
                                                         : <div className="grid min-h-full place-items-center p-8"><Welcome windows={windows.length} changed={changed.size} /></div>}
                                                 </div>
                                             )}
@@ -869,7 +901,7 @@ export const ThemeStudioPage = () => {
                                         {!folded.layers && (
                                             <div className="min-h-0 flex-1 overflow-y-auto">
                                                 {layered
-                                                    ? <Layers tree={layered.tree} label={layered.label} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
+                                                    ? <Layers tree={layered.tree} label={layered.label} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={pickLayer} onSelectMany={pickLayers} onHidden={hideLayer} onMove={moveLayer} />
                                                     : <p className="p-3 text-[12px] text-muted">{editor.trees.length ? 'Pick what is drawn inside it under its name in Windows, or click it on the canvas.' : 'The game draws this window itself: pick its parts on the canvas.'}</p>}
                                             </div>
                                         )}

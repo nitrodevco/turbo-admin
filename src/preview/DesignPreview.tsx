@@ -4,6 +4,7 @@ import { type ReactNode, type Ref, useEffect, useImperativeHandle, useMemo, useR
 import { useClientAssets } from '#/api/assets';
 import { useCatalogTree } from '#/api/catalog';
 import { Segmented } from '#/components/ui';
+import { cx } from '#/lib/cx';
 
 import { DESIGN_DESKTOP } from './designDesktop';
 import { designFrameId, designSamples } from './designSamples';
@@ -11,14 +12,23 @@ import { designFrameId, designSamples } from './designSamples';
 /** The `type` every message to and from the client's preview host carries. */
 const MESSAGE_TYPE = 'nitro-preview';
 
-/** A draft is sent once typing pauses: the client patches the window again for each. */
-const SEND_DELAY_MS = 150;
+/**
+ * How often a changing draft is sent at most (the latest of it, and the last one always): the client
+ * patches the window again for each, so a drag or typing is drawn as it goes, not once it stops.
+ */
+const SEND_EVERY_MS = 100;
 
 /** The most a board's desktop grows to, either way. */
 const MOST_DESKTOP_PX = 4096;
 
 /** How far past a board's window what an editor draws over it still shows (screen pixels): the handles and outlines on its edges. */
 const OVERLAY_ROOM_PX = 8;
+
+/** How long a window's box stays the same before the board shows it: the client's first boxes can be passing ones (a frame before its content is laid out). */
+const SETTLE_MS = 200;
+
+/** The longest a board stays hidden after the window changes: then it shows what is drawn, settled or not (a window that keeps moving, a client that says no box). */
+const REVEAL_AT_MOST_MS = 2000;
 
 /** The least room a board's name and size get over a small window drawn small. */
 const BOARD_LABEL_MIN_PX = 160;
@@ -296,6 +306,15 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
     const windowBox = (measured?.template === template) ? measured.box : undefined;
     const cut = cutOf(windowBox, desktop);
     const shown = cut ?? { x: 0, y: 0, width: desktop.width, height: desktop.height };
+    // The template whose window the board shows: hidden from when the window changes until the client has drawn it and its box
+    // has settled, so neither what was drawn before nor the passing boxes of a window being laid out show; then it fades in,
+    // its area said (and fitted). The room screen and Nitro's own frames (no library in their id) have no box to wait for.
+    const [ revealed, setRevealed ] = useState<string | null>(null);
+    const shownNow = !onBoard || (revealed === template);
+    const boxless = !template.includes('/');
+    const boxKey = (windowBox === undefined) ? undefined : JSON.stringify(windowBox);
+    // When the window and its draft were last sent to the client.
+    const sentAt = useRef(0);
     // The `source` asks waiting for the host's answer, by template.
     const sources = useRef(new Map<string, ((source: unknown) => void)[]>());
     const origin = url ? new URL(url).origin : null;
@@ -370,20 +389,24 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         return () => window.removeEventListener('message', onMessage);
     }, [ origin ]);
 
+    // A change waits out the rest of SEND_EVERY_MS since the last one sent (none after a pause), and the latest is sent then.
     useEffect(() => {
         if (!ready || !origin || !template) return;
 
-        const timer = window.setTimeout(() => frame.current?.contentWindow?.postMessage({
-            type: MESSAGE_TYPE,
-            window: 'design',
-            template,
-            part,
-            state,
-            frame: designFrameId(template),
-            base,
-            draft: JSON.parse(draftKey) as DesignDraft,
-            items,
-        }, origin), SEND_DELAY_MS);
+        const timer = window.setTimeout(() => {
+            sentAt.current = performance.now();
+            frame.current?.contentWindow?.postMessage({
+                type: MESSAGE_TYPE,
+                window: 'design',
+                template,
+                part,
+                state,
+                frame: designFrameId(template),
+                base,
+                draft: JSON.parse(draftKey) as DesignDraft,
+                items,
+            }, origin);
+        }, Math.max(0, sentAt.current + SEND_EVERY_MS - performance.now()));
 
         return () => window.clearTimeout(timer);
     }, [ ready, origin, template, part, state, base, draftKey, items ]);
@@ -405,8 +428,26 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         frame.current?.contentWindow?.postMessage({ type: MESSAGE_TYPE, window: 'design', boxes: wantsBoxes }, origin);
     }, [ ready, origin, wantsBoxes ]);
 
-    // What the board shows, said once the client has drawn the window and each time it changes.
-    const areaKey = (onBoard && (windowBox !== undefined)) ? JSON.stringify({ template, box: shown, window: !!cut } satisfies DesignArea) : null;
+    // Shown once the window's box (or the absence of one, for what has none) has stayed the same SETTLE_MS.
+    useEffect(() => {
+        if (shownNow || (boxKey === undefined) || ((boxKey === 'null') && !boxless)) return;
+
+        const timer = window.setTimeout(() => setRevealed(template), SETTLE_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [ shownNow, boxKey, boxless, template ]);
+
+    // At most REVEAL_AT_MOST_MS after the window changes, whatever the client said.
+    useEffect(() => {
+        if (shownNow) return;
+
+        const timer = window.setTimeout(() => setRevealed(template), REVEAL_AT_MOST_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [ shownNow, template ]);
+
+    // What the board shows, said once it is shown and each time it changes.
+    const areaKey = (onBoard && shownNow) ? JSON.stringify({ template, box: shown, window: !!cut } satisfies DesignArea) : null;
 
     useEffect(() => {
         if (areaKey) area.current?.(JSON.parse(areaKey) as DesignArea);
@@ -433,15 +474,21 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
             <div className="flex w-max flex-col gap-1.5">
                 <div className="flex items-center gap-2 text-[11px] whitespace-nowrap text-muted" style={{ maxWidth: Math.max(shown.width * zoom, BOARD_LABEL_MIN_PX) }}>
                     <span className="truncate font-medium text-ink/80">{board}</span>
-                    <span className="tabular-nums opacity-80">{`${shown.width} × ${shown.height}`}</span>
+                    {shownNow && <span className="tabular-nums opacity-80">{`${shown.width} × ${shown.height}`}</span>}
                     {(!ready || error) && <span className={error ? 'truncate text-bad' : 'truncate'}>{!ready ? 'Waiting for the client' : `The client could not draw it: ${error}`}</span>}
+                    {ready && !error && !shownNow && <span className="truncate">Drawing the window</span>}
                     {base && ready && !error && <span className="rounded-full bg-subtle px-1.5 py-px text-[10px] font-semibold">Habbo&apos;s own</span>}
                 </div>
                 {/* The canvas zooms about this corner: the part shown's, not the desktop's. */}
-                <div data-canvas-origin className="relative" style={{ width: shown.width * zoom, height: shown.height * zoom }}>
+                {/*
+                  * Hidden at once when the window changes, faded in once it is drawn (a moment late: a box that passed for longer than
+                  * SETTLE_MS is fitted again by then); hidden by its opacity alone, and not pressed meanwhile: a frame the browser sees
+                  * as hidden (visibility, display) stops drawing, and the client says no boxes.
+                  */}
+                <div data-canvas-origin className={cx('relative', shownNow ? 'opacity-100 transition-opacity delay-75 duration-150' : 'pointer-events-none opacity-0')} style={{ width: shown.width * zoom, height: shown.height * zoom }}>
                     <div className="absolute inset-0 overflow-hidden rounded-[3px] bg-black shadow-[0_1px_3px_rgba(0,0,0,0.18),0_12px_40px_-12px_rgba(0,0,0,0.35)]">{desktopLayer(iframe)}</div>
                     {/* Past the window's edge only as far as its handles reach: the rest of the desktop is not there to press. */}
-                    {overlay && !base && <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(-${OVERLAY_ROOM_PX}px)` }}>{desktopLayer(overlay)}</div>}
+                    {overlay && !base && shownNow && <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(-${OVERLAY_ROOM_PX}px)` }}>{desktopLayer(overlay)}</div>}
                     {/* Habbo's own on an editor's canvas: nothing to pick, and the wheel and a pinch stay the canvas's, not the frame's. */}
                     {overlay && base && <div className="absolute inset-0" />}
                 </div>

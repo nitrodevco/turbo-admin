@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Images, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 
 import type { SkinEntry, SkinMap } from '#/api/windows';
 import { cx } from '#/lib/cx';
@@ -16,8 +16,9 @@ const skinMatches = (id: string, skin: SkinEntry, words: string) => !words || id
  * parts by group (windows, buttons, boxes...), each group opening to its parts and each part to its
  * styles - a part picked shows its styles on the canvas, a style its every state. An amber dot marks
  * what the theme replaced art of. Found by a style's id, a sprite's name or a window drawing it.
+ * Drawn again only when what it shows changes (`memo`).
  */
-export const SkinList = ({ skins, replaced, value, folded, onFold, onPick }: {
+export const SkinList = memo(({ skins, replaced, value, folded, onFold, onPick }: {
     skins: SkinMap | undefined;
     replaced: Readonly<Record<string, string>>;
     /** The `?skin=` shown: `pictures`, a part, or a style. */
@@ -170,4 +171,4 @@ export const SkinList = ({ skins, replaced, value, folded, onFold, onPick }: {
             )}
         </div>
     );
-};
+});

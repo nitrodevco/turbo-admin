@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
-import { type DragEvent, type HTMLAttributes, useEffect, useMemo, useRef, useState } from 'react';
+import { type DragEvent, type HTMLAttributes, memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { cx } from '#/lib/cx';
+import { type Store, useStore } from '#/lib/store';
 
 import { kindColour } from './kinds';
 import { type Picked, samePick } from './picked';
@@ -20,8 +21,8 @@ interface LayersProps {
     tree: EditTree;
     label: string;
     selected: readonly Picked[];
-    /** The element pointed at, here or on the canvas: its row lit, as the canvas outlines it. */
-    hovered: Picked | null;
+    /** The element pointed at, here or on the canvas, its row lit as the canvas outlines it: a store each row reads. */
+    hovered: Store<Picked | null>;
     onHover: (picked: Picked | null) => void;
     canEdit: boolean;
     onSelect: (picked: Picked, additive: boolean) => void;
@@ -40,7 +41,7 @@ const labelOf = (node: EditNode, key: string | undefined, owner: string) => {
 };
 
 /** A row's own id: its template and key (the node's handle for one no key reaches). */
-const rowOf = (tree: EditTree, node: EditNode) => `${tree.template}|${keyOf(tree.roots, node) ?? node.uid}`;
+const rowOf = (tree: EditTree, node: EditNode, key: string | undefined) => `${tree.template}|${key ?? node.uid}`;
 
 /** The node and every node it is inside. */
 const lineage = (node: EditNode) => {
@@ -58,8 +59,12 @@ const lineage = (node: EditNode) => {
  * (shift / ctrl adds it), and dragged onto another to go before it, after it (its top or bottom
  * edge) or inside it (its middle, a holder's). The groups around a picked one open by themselves;
  * a row pointed at is outlined on the canvas, and the element pointed at there lights its row.
+ * Drawn again only when what it shows changes (`memo`): the tree or the picked; a row lights itself.
  */
-export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
+export const Layers = memo(({ tree, label, selected, hovered, onHover, canEdit, onSelect, onSelectMany, onHidden, onMove }: LayersProps) => {
+    // Each layer's key, worked out once per tree (`keyOf` searches the tree, and a tree never changes once built): a pointer
+    // moving over the rows draws them again, it does not search again.
+    const keys = useMemo(() => new Map(walk(tree.roots).map(node => [ node, keyOf(tree.roots, node) ])), [ tree ]);
     const [ closed, setClosed ] = useState<ReadonlySet<string>>(() => new Set());
     const [ over, setOver ] = useState<{ row: string; where: DropWhere } | null>(null);
     const [ dragging, setDragging ] = useState<string | null>(null);
@@ -70,23 +75,23 @@ export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSel
     const found = useMemo(() => {
         if (!query) return null;
 
-        const matches = walk(tree.roots).filter(node => [ labelOf(node, keyOf(tree.roots, node), tree.owner), node.tag, node.caption ].some(text => text?.toLowerCase().includes(query)));
+        const matches = walk(tree.roots).filter(node => [ labelOf(node, keys.get(node), tree.owner), node.tag, node.caption ].some(text => text?.toLowerCase().includes(query)));
 
-        return { matches, shown: new Set(matches.flatMap(lineage)) };
-    }, [ tree, query ]);
+        return { matches, matched: new Set(matches), shown: new Set(matches.flatMap(lineage)) };
+    }, [ tree, keys, query ]);
 
     // The rows a picked element is inside stay open.
     const holding = useMemo(() => {
         const rows = new Set<string>();
 
         for (const node of walk(tree.roots)) {
-            const key = keyOf(tree.roots, node);
+            const key = keys.get(node);
 
-            if (key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key))) lineage(node).slice(1).forEach(parent => rows.add(rowOf(tree, parent)));
+            if (key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key))) lineage(node).slice(1).forEach(parent => rows.add(rowOf(tree, parent, keys.get(parent))));
         }
 
         return rows;
-    }, [ tree, selected ]);
+    }, [ tree, keys, selected ]);
 
     const whereOf = (event: DragEvent<HTMLElement>, node: EditNode): DropWhere => {
         const box = event.currentTarget.getBoundingClientRect();
@@ -107,22 +112,24 @@ export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSel
     });
 
     const rows = (nodes: readonly EditNode[], depth: number) => nodes.filter(node => !found || found.shown.has(node)).map((node) => {
-        const key = keyOf(tree.roots, node);
-        const row = rowOf(tree, node);
+        const key = keys.get(node);
+        const row = rowOf(tree, node, key);
         const isSelected = key !== undefined && selected.some(each => (each.template === tree.template) && (each.key === key));
-        const isHovered = key !== undefined && samePick(hovered, { template: tree.template, key });
         const open = !!found || holding.has(row) || !closed.has(row);
         const dropping = over?.row === row && dragging !== row ? over.where : null;
         const name = labelOf(node, key, tree.owner);
-        const matched = !!found?.matches.includes(node);
+        const matched = !!found?.matched.has(node);
 
         return (
             <li key={node.uid} role="treeitem" aria-selected={isSelected} aria-expanded={node.children.length ? open : undefined}>
                 <LayerRow
                     selected={isSelected}
+                    pick={(key !== undefined) ? { template: tree.template, key } : undefined}
+                    hovered={hovered}
+                    onHover={onHover}
                     className={cx(
                         'group relative flex h-7 cursor-default items-center gap-1 pr-1.5 text-[12px] transition-colors',
-                        isSelected ? 'bg-accent-soft text-accent' : isHovered ? 'bg-subtle' : 'hover:bg-subtle',
+                        isSelected && 'bg-accent-soft text-accent',
                         node.hidden && !isSelected && 'text-muted',
                         matched && !isSelected && 'text-accent',
                         dragging === row && 'opacity-40',
@@ -165,8 +172,6 @@ export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSel
                         if (moved && (moved !== node)) onMove(tree, moved, (key === '') ? 'last' : whereOf(event, node), node);
                     }}
                     onClick={event => (key !== undefined) && onSelect({ template: tree.template, key }, event.shiftKey || event.ctrlKey || event.metaKey)}
-                    onMouseEnter={() => (key !== undefined) && onHover({ template: tree.template, key })}
-                    onMouseLeave={() => isHovered && onHover(null)}
                 >
                     {dropping === 'before' && <span className="absolute inset-x-1 top-0 h-0.5 rounded bg-accent" />}
                     {dropping === 'after' && <span className="absolute inset-x-1 bottom-0 h-0.5 rounded bg-accent" />}
@@ -218,7 +223,7 @@ export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSel
 
                         if (event.key === 'Enter' && found?.matches.length) {
                             onSelectMany(found.matches.flatMap((node) => {
-                                const key = keyOf(tree.roots, node);
+                                const key = keys.get(node);
 
                                 return key === undefined ? [] : [ { template: tree.template, key } ];
                             }));
@@ -233,17 +238,38 @@ export const Layers = ({ tree, label, selected, hovered, onHover, canEdit, onSel
             </section>
         </div>
     );
-};
+});
 
-/** A layer's row, brought into sight when it is picked (on the canvas, or by a search). */
-const LayerRow = ({ selected, ...row }: HTMLAttributes<HTMLDivElement> & { selected: boolean; draggable: boolean; 'data-row'?: string; 'data-template': string }) => {
+interface LayerRowProps extends HTMLAttributes<HTMLDivElement> {
+    selected: boolean;
+    /** The element the row is, as a pick (none for one no key reaches). */
+    pick: Picked | undefined;
+    /** The element pointed at: the row reads it itself, so a pointer move draws the row it leaves and the one it reaches, not the tree. */
+    hovered: Store<Picked | null>;
+    onHover: (picked: Picked | null) => void;
+    draggable: boolean;
+    'data-row'?: string;
+    'data-template': string;
+}
+
+/** A layer's row, lit while its element is pointed at (here or on the canvas), brought into sight when it is picked (on the canvas, or by a search). */
+const LayerRow = ({ selected, pick, hovered, onHover, className, ...row }: LayerRowProps) => {
     const element = useRef<HTMLDivElement>(null);
+    const lit = useStore(hovered, pointedAt => !!pick && samePick(pointedAt, pick));
 
     useEffect(() => {
         if (selected) element.current?.scrollIntoView({ block: 'nearest' });
     }, [ selected ]);
 
-    return <div ref={element} {...row} />;
+    return (
+        <div
+            ref={element}
+            {...row}
+            className={cx(className, !selected && (lit ? 'bg-subtle' : 'hover:bg-subtle'))}
+            onMouseEnter={() => pick && onHover(pick)}
+            onMouseLeave={() => lit && onHover(null)}
+        />
+    );
 };
 
 const findKeyed = (tree: EditTree, key: string): EditNode | undefined => walk(tree.roots).find(node => keyOf(tree.roots, node) === key);

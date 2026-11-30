@@ -1,8 +1,14 @@
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { cx } from '#/lib/cx';
 
-import type { CanvasViewState } from './zoom';
+import { type CanvasViewState, useCanvasViewState } from './zoom';
+
+/** How long a zoom step is animated, as the client's room crosses one doubling (`RoomDesktop.getZoomAnimationStep`). */
+const ZOOM_ANIMATION_MS = 120;
+
+/** The dots' spacing at a zoom. */
+const dotsAt = (zoom: number) => Math.max(8, 20 * zoom);
 
 /** Whether a key went to a field rather than the canvas. */
 const typing = (target: EventTarget | null) => (target instanceof Element) && !!target.closest('input, textarea, select, [contenteditable]');
@@ -17,7 +23,42 @@ const typing = (target: EventTarget | null) => (target instanceof Element) && !!
  * `data-canvas-solid`, takes its own presses.
  */
 export const CanvasViewport = ({ canvas, children, className }: { canvas: CanvasViewState; children: ReactNode; className?: string }) => {
-    const { view, setView, viewport, content, zoomBy, refit } = canvas;
+    const { setView, getView, viewport, content, zoomBy, refit, zoomedFromRef } = canvas;
+    // Drawn again at each pan, with the same children: what is on the canvas is not drawn again for it.
+    const view = useCanvasViewState(canvas);
+
+    // A zoom step animated as the client's room zooms: what is drawn is laid out at the new zoom (where it rests, sharp), then
+    // moved and scaled on the screen from where the board was - mid-way through the last step's, for a quick run of them - to
+    // there. The browser runs it: nothing is drawn again for it. None where the system asks for less motion.
+    useLayoutEffect(() => {
+        const from = zoomedFromRef.current;
+
+        zoomedFromRef.current = null;
+
+        const element = content.current;
+        const port = viewport.current;
+        const board = element?.querySelector<HTMLElement>('[data-canvas-origin]');
+
+        if (!from || !element || !port || !board || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        element.getAnimations().forEach(animation => animation.cancel());
+
+        const box = port.getBoundingClientRect();
+        const now = board.getBoundingClientRect();
+        const scale = from.width / now.width;
+
+        if (!Number.isFinite(scale) || (scale <= 0)) return;
+
+        // The board's corner inside what is drawn, put where it was on the screen and scaled to the size it was.
+        const corner = { x: now.left - box.left - view.pan.x, y: now.top - box.top - view.pan.y };
+        const timing = { duration: ZOOM_ANIMATION_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+
+        element.animate([ { transform: `translate(${from.left - (corner.x * scale)}px, ${from.top - (corner.y * scale)}px) scale(${scale})` }, { transform: `translate(${view.pan.x}px, ${view.pan.y}px)` } ], timing);
+        port.animate([
+            { backgroundSize: `${dotsAt(from.view.zoom)}px ${dotsAt(from.view.zoom)}px`, backgroundPosition: `${from.view.pan.x}px ${from.view.pan.y}px` },
+            { backgroundSize: `${dotsAt(view.zoom)}px ${dotsAt(view.zoom)}px`, backgroundPosition: `${view.pan.x}px ${view.pan.y}px` },
+        ], timing);
+    }, [ view, zoomedFromRef, content, viewport ]);
     const [ spaceHeld, setSpaceHeld ] = useState(false);
     const [ panning, setPanning ] = useState(false);
     // The fingers on the canvas, by pointer: two of them pinch.
@@ -110,7 +151,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
     /** The canvas moved as the pointer drags, until it is let go. */
     const drag = (event: ReactPointerEvent<HTMLDivElement>) => {
         const start = { x: event.clientX, y: event.clientY };
-        const from = view.pan;
+        const from = getView().pan;
         const id = event.pointerId;
 
         event.preventDefault();
@@ -192,7 +233,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
         drag(event);
     };
 
-    const dots = Math.max(8, 20 * view.zoom);
+    const dots = dotsAt(view.zoom);
 
     return (
         <div
@@ -207,7 +248,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
             onPointerDown={onPointerDown}
             onAuxClick={event => event.preventDefault()}
         >
-            <div ref={content} className="absolute top-0 left-0 w-max" style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px)` }}>
+            <div ref={content} className="absolute top-0 left-0 w-max origin-top-left" style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px)` }}>
                 {children}
             </div>
         </div>

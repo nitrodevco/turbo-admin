@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTextSearch } from '#/api/gamedata';
 import type { TemplateIndex, WindowElement, WindowTemplate } from '#/api/windows';
@@ -159,9 +159,10 @@ const WindowRow = ({ index, windows, window, children, current, part, picked, fo
  * words, an element of a part drawn inside it); one the theme changes is marked, and so is a part.
  * Each pick on the canvas brings its template's row into sight: the area and the drawn-inside list
  * holding it open again where they were folded by hand, and the list scrolls to it. Its head folds
- * it, as the Skins beside it fold.
+ * it, as the Skins beside it fold. Drawn again only when what it shows changes (`memo`), not at each
+ * pick or pointer move on the canvas.
  */
-export const WindowList = ({ index, windows, value, part, picked, changed, patched, canCreate, folded, onFold, onPick, onPickPart, onCreate }: {
+export const WindowList = memo(({ index, windows, value, part, picked, changed, patched, canCreate, folded, onFold, onPick, onPickPart, onCreate }: {
     index: TemplateIndex;
     windows: readonly StudioWindow[];
     value: string | null;
@@ -335,4 +336,4 @@ export const WindowList = ({ index, windows, value, part, picked, changed, patch
             )}
         </div>
     );
-};
+});

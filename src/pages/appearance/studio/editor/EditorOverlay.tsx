@@ -1,6 +1,7 @@
 import { type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 
 import { cx } from '#/lib/cx';
+import { type Store, useStore } from '#/lib/store';
 import type { DesignBox } from '#/preview/DesignPreview';
 import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 
@@ -115,8 +116,8 @@ export interface Move {
 interface EditorOverlayProps {
     elements: readonly BoxedElement[];
     selected: readonly Picked[];
-    /** The element pointed at, on the canvas or in Layers: outlined and named. */
-    hovered: Picked | null;
+    /** The element pointed at, on the canvas or in Layers, outlined and named: a store, so a pointer move draws this overlay and Layers again, not the page. */
+    hovered: Store<Picked | null>;
     /** The template the pick is in when it is another drawn inside the one shown (a part, a piece of the room screen): set apart, named, the rest shaded. */
     apart: { template: string; name: string } | null;
     /** The part of the desktop the board shows (overlay pixels): the window, or the whole desktop. */
@@ -172,6 +173,7 @@ const ElementChip = ({ element, scale, picked, inside }: { element: BoxedElement
  * big at 25% as at 200%.
  */
 export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
+    const pointedAt = useStore(hovered);
     const root = useRef<HTMLDivElement>(null);
     const drag = useRef<Drag | null>(null);
     const [ live, setLive ] = useState<{ dx: number; dy: number; guides: { x?: number; y?: number } } | null>(null);
@@ -183,7 +185,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale,
     const others = elements.filter(element => !selected.some(each => samePick(each, element)) && (element.key !== ''));
     const group = unionOf(picked.flatMap(element => element.rects));
     // Pointed at and not picked, and nothing being dragged: outlined and named.
-    const pointed = !live && !marquee && !resizing && hovered ? elements.find(element => samePick(element, hovered) && !selected.some(each => samePick(each, element))) : undefined;
+    const pointed = !live && !marquee && !resizing && pointedAt ? elements.find(element => samePick(element, pointedAt) && !selected.some(each => samePick(each, element))) : undefined;
     // One screen pixel, in the overlay's pixels.
     const px = 1 / scale;
 
@@ -209,7 +211,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale,
         const under = elementAt(elements, x, y);
         const next = under ? { template: under.template, key: under.key } : null;
 
-        if (!samePick(next, hovered) && (next || hovered)) onHover(next);
+        if (!samePick(next, pointedAt) && (next || pointedAt)) onHover(next);
     };
 
     const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -355,7 +357,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale,
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
-            onPointerLeave={() => hovered && !drag.current && onHover(null)}
+            onPointerLeave={() => pointedAt && !drag.current && onHover(null)}
             onContextMenu={onContextMenu}
             onDragOver={onDragOver}
             onDrop={onDropped}
