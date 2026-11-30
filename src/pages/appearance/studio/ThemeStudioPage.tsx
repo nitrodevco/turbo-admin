@@ -19,7 +19,8 @@ import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
-import { type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
+import { DESIGN_DESKTOP } from '#/preview/designDesktop';
+import { type DesignArea, type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
 import { ChangesTab } from './ChangesTab';
 import { DataWindowCard } from './DataWindowCard';
@@ -57,9 +58,8 @@ const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label:
 /** How long after a change the draft is written into the browser: a run of typing is written once. */
 const KEEP_DELAY_MS = 400;
 
-/** The game's desktop the preview draws on, which "Fit" scales into the canvas. */
-const DESKTOP_WIDTH = 1008;
-const DESKTOP_HEIGHT = 640;
+/** How long a window's box stays the same before the canvas fits it. */
+const FIT_SETTLE_MS = 300;
 
 /** How wide the skins are laid out on the canvas (their styles wrap within it), which "Fit" fits across it. */
 const SKIN_BOARD_WIDTH = 960;
@@ -179,6 +179,10 @@ export const ThemeStudioPage = () => {
     const unsaved = draftCount(draft);
     const [ selection, setSelection ] = useState<StudioSelection | null>(null);
     const [ rects, setRects ] = useState<DesignRects | null>(null);
+    // What of the game's desktop the board shows: the window, once the client has drawn it.
+    const [ area, setArea ] = useState<DesignArea | null>(null);
+    // The board's area for what is drawn now; the whole desktop until the client has drawn it.
+    const drawnArea = (area && (area.template === drawn)) ? area : null;
     const [ base, setBase ] = useState(false);
     // The element pointed at, on the canvas or in Layers; the canvas's right-click menu, where it opened.
     const [ hovered, setHovered ] = useState<Picked | null>(null);
@@ -454,8 +458,8 @@ export const ThemeStudioPage = () => {
     // The skins shown move and zoom on the canvas but every picture, a list to scroll.
     const skinBoard = !!skin && skin !== ALL_PICTURES;
 
-    /** What the canvas shows, fitted in it: the desktop a window is drawn on, or the skins' board across it from the top. */
-    const fitShown = () => (windowId ? canvasView.fit({ width: DESKTOP_WIDTH, height: DESKTOP_HEIGHT }) : skinBoard ? canvasView.fit({ width: SKIN_BOARD_WIDTH, height: 1 }, { top: true }) : false);
+    /** What the canvas shows, fitted in it: the window's board (the desktop until the client has drawn it), or the skins' board across it from the top. */
+    const fitShown = () => (windowId ? canvasView.fit(drawnArea?.box ?? DESIGN_DESKTOP) : skinBoard ? canvasView.fit({ width: SKIN_BOARD_WIDTH, height: 1 }, { top: true }) : false);
 
     /** A zoom picked in a bar's menu or by a key: in or out a step, Fit, or a zoom by name. */
     const zoomCanvas = (action: ZoomAction) => {
@@ -467,12 +471,17 @@ export const ThemeStudioPage = () => {
     // What opens is fitted in once, as nitro-studio fits a template it opens (a skin's part, not each style of it), once the canvas has a size.
     const fitKey = drawn ?? (skinBoard ? (skinView(skin) as { part: string }).part : null);
     const fittedKey = useRef<string | null>(null);
+    // The window whose own box was fitted since it opened: the board shrinks from the desktop to the window once the client has drawn it.
+    const windowFitted = useRef<string | null>(null);
 
     useEffect(() => {
         if (!fitKey || fittedKey.current === fitKey) return;
 
         const frame = requestAnimationFrame(() => {
-            if (fitShown()) fittedKey.current = fitKey;
+            if (!fitShown()) return;
+
+            fittedKey.current = fitKey;
+            windowFitted.current = null;
         });
 
         return () => cancelAnimationFrame(frame);
@@ -484,6 +493,20 @@ export const ThemeStudioPage = () => {
     useEffect(() => {
         keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoomCanvas };
     });
+
+    // The window's own box fitted once it has stayed the same a moment: the client's first boxes can be passing ones (a frame
+    // before its content is laid out). Once per window opened: a change made to it later leaves the view where it is.
+    useEffect(() => {
+        if (!drawnArea?.window || (windowFitted.current === drawnArea.template)) return;
+
+        const template = drawnArea.template;
+        const timer = window.setTimeout(() => {
+            windowFitted.current = template;
+            keys.current.zoomCanvas('fit');
+        }, FIT_SETTLE_MS);
+
+        return () => window.clearTimeout(timer);
+    }, [ drawnArea, drawn ]);
 
     const { undo, redo } = history;
 
@@ -758,6 +781,7 @@ export const ThemeStudioPage = () => {
                                                                         onRects={setRects}
                                                                         onStates={setHostStates}
                                                                         onBoxes={editor.onBoxes}
+                                                                        onArea={setArea}
                                                                         onSelect={(picked) => {
                                                                             const additive = additivePick.current;
                                                                             const template = picked.part ?? drawn ?? windowId;
@@ -775,6 +799,7 @@ export const ThemeStudioPage = () => {
                                                                                 selected={editor.selected}
                                                                                 hovered={hovered}
                                                                                 apart={pickedIn ? { template: pickedIn, name: templateName(index, windows, pickedIn) } : null}
+                                                                                area={drawnArea?.box ?? { x: 0, y: 0, ...DESIGN_DESKTOP }}
                                                                                 scale={zoom}
                                                                                 onHover={setHovered}
                                                                                 onMenu={(x, y) => setMenu({ x, y })}

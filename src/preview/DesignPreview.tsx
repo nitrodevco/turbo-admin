@@ -5,6 +5,7 @@ import { useClientAssets } from '#/api/assets';
 import { useCatalogTree } from '#/api/catalog';
 import { Segmented } from '#/components/ui';
 
+import { DESIGN_DESKTOP } from './designDesktop';
 import { designFrameId, designSamples } from './designSamples';
 
 /** The `type` every message to and from the client's preview host carries. */
@@ -13,9 +14,14 @@ const MESSAGE_TYPE = 'nitro-preview';
 /** A draft is sent once typing pauses: the client patches the window again for each. */
 const SEND_DELAY_MS = 150;
 
-/** The game's desktop the window is drawn on: the size the client is played at, the window centred in it. */
-const FRAME_WIDTH = 1008;
-const FRAME_HEIGHT = 640;
+/** The most a board's desktop grows to, either way. */
+const MOST_DESKTOP_PX = 4096;
+
+/** How far past a board's window what an editor draws over it still shows (screen pixels): the handles and outlines on its edges. */
+const OVERLAY_ROOM_PX = 8;
+
+/** The least room a board's name and size get over a small window drawn small. */
+const BOARD_LABEL_MIN_PX = 160;
 
 /** A patch file as the client reads it: what an editor's draft stands in for, per owner. */
 export interface DesignPatchFile {
@@ -105,6 +111,51 @@ export interface DesignBoxes {
     elements: { template: string; key: string; tag: string; name: string | null; tags: string[]; rects: DesignBox[] }[];
     scale: number;
 }
+
+/** What a board shows of the desktop: the window, cut out of the desktop it is drawn on. */
+export interface DesignArea {
+    /** The template drawn. */
+    template: string;
+    /** The part of the desktop shown, in its pixels. */
+    box: DesignBox;
+    /** Whether `box` is the window's own; else it is the whole desktop (nothing of the window drawn yet, or no box of its own: the room screen, a frame Nitro draws). */
+    window: boolean;
+}
+
+type GrownDesktop = { template: string; width: number; height: number };
+
+/** Where the template's window is drawn (the boxes of its root, which a grid of copies has several of), or null when nothing of it is drawn there. */
+const windowBoxOf = (elements: DesignBoxes['elements'], template: string): DesignBox | null => {
+    const boxes = elements.filter(element => (element.template === template) && (element.key === '')).flatMap(element => element.rects);
+
+    if (!boxes.length) return null;
+
+    const left = Math.min(...boxes.map(box => box.x));
+    const top = Math.min(...boxes.map(box => box.y));
+
+    return { x: left, y: top, width: Math.max(...boxes.map(box => box.x + box.width)) - left, height: Math.max(...boxes.map(box => box.y + box.height)) - top };
+};
+
+/** The desktop grown to hold `box` where the client drew it (never shrunk while the template is drawn), or `was` when it holds it already. */
+const grownFor = (was: GrownDesktop | null, template: string, box: DesignBox): GrownDesktop | null => {
+    const from = (was?.template === template) ? was : { template, ...DESIGN_DESKTOP };
+    const width = Math.min(MOST_DESKTOP_PX, Math.max(from.width, Math.ceil(box.x + box.width)));
+    const height = Math.min(MOST_DESKTOP_PX, Math.max(from.height, Math.ceil(box.y + box.height)));
+
+    return ((width === from.width) && (height === from.height)) ? was : { template, width, height };
+};
+
+/** The window's box cut out of the desktop, in whole pixels and as far as the desktop reaches; null when none of it is on the desktop. */
+const cutOf = (box: DesignBox | null | undefined, desktop: { width: number; height: number }): DesignBox | null => {
+    if (!box) return null;
+
+    const left = Math.max(0, Math.floor(box.x));
+    const top = Math.max(0, Math.floor(box.y));
+    const right = Math.min(desktop.width, Math.ceil(box.x + box.width));
+    const bottom = Math.min(desktop.height, Math.ceil(box.y + box.height));
+
+    return ((right > left) && (bottom > top)) ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+};
 
 /** What an editor drawing over the preview can ask of it. */
 export interface DesignPreviewControls {
@@ -202,10 +253,13 @@ interface DesignPreviewProps {
     /** Habbo's own drawn (no patch, no frame override), as an editor's own switch says: given, the preview draws no switch of its own. */
     base?: boolean;
     /**
-     * Drawn as a board on an editor's canvas: this name over the window, with the desktop's size and
-     * the client's state, and the window on a shadow; no switch, and no line of what a press picked.
+     * Drawn as a board on an editor's canvas: the window alone, cut out of the desktop it is drawn
+     * on (which grows to hold it), with this name over it, its size and the client's state, on a
+     * shadow; no switch, and no line of what a press picked.
      */
     board?: ReactNode;
+    /** On a board: what of the desktop it shows, each time that changes, once the client has drawn the window. */
+    onArea?: (area: DesignArea) => void;
 }
 
 /**
@@ -216,7 +270,7 @@ interface DesignPreviewProps {
  * as the client itself worked it out. The client listens only to the origins its
  * `preview.allowed_origins` names: until the hotel names the panel's there, it stays on its loading screen.
  */
-export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, highlight, selected, selectedIn, onSelect, onRects, onStates, onBoxes, overlay, controls, base: told, board }: DesignPreviewProps) => {
+export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, highlight, selected, selectedIn, onSelect, onRects, onStates, onBoxes, overlay, controls, base: told, board, onArea }: DesignPreviewProps) => {
     const assets = useClientAssets();
     const url = assets?.preview || null;
     const frame = useRef<HTMLIFrameElement>(null);
@@ -230,7 +284,18 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
     const rects = useRef(onRects);
     const states = useRef(onStates);
     const boxes = useRef(onBoxes);
-    const wantsBoxes = !!onBoxes;
+    const area = useRef(onArea);
+    const onBoard = board !== undefined;
+    // A board cuts the window out of the desktop: where it is drawn comes with every element's boxes.
+    const wantsBoxes = !!onBoxes || onBoard;
+    // Where the client last drew a template's window (null: no box of its own), and the desktop grown to hold it.
+    const [ measured, setMeasured ] = useState<{ template: string; box: DesignBox | null } | null>(null);
+    const [ grown, setGrown ] = useState<GrownDesktop | null>(null);
+    const desktop = (onBoard && (grown?.template === template)) ? grown : DESIGN_DESKTOP;
+    // Unknown until the client has drawn this template: the whole desktop is shown until then, and for what has no box of its own.
+    const windowBox = (measured?.template === template) ? measured.box : undefined;
+    const cut = cutOf(windowBox, desktop);
+    const shown = cut ?? { x: 0, y: 0, width: desktop.width, height: desktop.height };
     // The `source` asks waiting for the host's answer, by template.
     const sources = useRef(new Map<string, ((source: unknown) => void)[]>());
     const origin = url ? new URL(url).origin : null;
@@ -244,7 +309,8 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         rects.current = onRects;
         states.current = onStates;
         boxes.current = onBoxes;
-    }, [ onSelect, onRects, onStates, onBoxes ]);
+        area.current = onArea;
+    }, [ onSelect, onRects, onStates, onBoxes, onArea ]);
 
     useImperativeHandle(controls, () => ({
         pick: (x: number, y: number) => {
@@ -279,8 +345,17 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
                 sources.current.delete(data.template ?? '');
                 waiting.forEach(resolve => resolve(data.source ?? null));
             } else if (data.event === 'report') setReport({ owners: data.owners ?? [], unmatched: data.unmatched ?? [], ineffective: data.ineffective ?? [], conflicts: data.conflicts ?? [], errors: data.errors ?? [], missingStyles: data.missingStyles ?? [] });
-            else if (data.event === 'boxes') boxes.current?.({ template: data.template ?? '', elements: data.elements ?? [], scale: data.scale ?? 1 });
-            else if (data.event === 'rect') {
+            else if (data.event === 'boxes') {
+                const drawn = data.template ?? '';
+                // A container that draws nothing (the window's empty wrapper, at the desktop's corner) is not where its element is.
+                const elements = (data.elements ?? []).map(element => ({ ...element, rects: element.rects.filter(rect => (rect.width > 0) || (rect.height > 0)) }));
+                const box = windowBoxOf(elements, drawn);
+
+                boxes.current?.({ template: drawn, elements, scale: data.scale ?? 1 });
+                setMeasured(was => (((was?.template === drawn) && (JSON.stringify(was.box) === JSON.stringify(box))) ? was : { template: drawn, box }));
+
+                if (box) setGrown(was => grownFor(was, drawn, box));
+            } else if (data.event === 'rect') {
                 if (typeof data.key === 'string') rects.current?.({ key: data.key, rects: data.rects ?? [], scale: data.scale ?? 1 });
             } else if (data.event === 'select') {
                 const selection = { template: data.template ?? '', ...(data.part ? { part: data.part } : {}), key: data.key ?? null, tag: data.tag ?? '', name: data.name ?? null, ...(data.element ? { element: data.element } : {}), ...(data.path ? { path: data.path } : {}), style: data.style ?? null, caption: data.caption ?? null, ...(data.texts ? { texts: data.texts } : {}) };
@@ -330,40 +405,60 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         frame.current?.contentWindow?.postMessage({ type: MESSAGE_TYPE, window: 'design', boxes: wantsBoxes }, origin);
     }, [ ready, origin, wantsBoxes ]);
 
+    // What the board shows, said once the client has drawn the window and each time it changes.
+    const areaKey = (onBoard && (windowBox !== undefined)) ? JSON.stringify({ template, box: shown, window: !!cut } satisfies DesignArea) : null;
+
+    useEffect(() => {
+        if (areaKey) area.current?.(JSON.parse(areaKey) as DesignArea);
+    }, [ areaKey ]);
+
     if (!url) return <p className="text-xs text-muted">No preview: the server knows no client to draw it with (Turbo:Admin:ClientPreviewUrl, else Turbo:Admin:ClientConfigUrl).</p>;
 
     const lines = (report && !base) ? feedbackLines(report, owner) : [];
-    const stage = (
-        <div style={{ width: FRAME_WIDTH * zoom, height: FRAME_HEIGHT * zoom }}>
-            <div className="relative origin-top-left" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-                <iframe ref={frame} src={url} title="The window in the game" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }} className="block border-0" />
-                {overlay && !base && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
-                {/* Habbo's own on an editor's canvas: nothing to pick, and the wheel and a pinch stay the canvas's, not the frame's. */}
-                {overlay && base && <div className="absolute inset-0" />}
-            </div>
-        </div>
-    );
-    const onBoard = board !== undefined;
+    const scaled = zoom === 1 ? undefined : `scale(${zoom})`;
+    const iframe = <iframe ref={frame} src={url} title="The window in the game" style={{ width: desktop.width, height: desktop.height }} className="block border-0" />;
     const feedback = lines.length > 0 && (
-        <ul className="flex flex-col gap-0.5" style={onBoard ? { maxWidth: FRAME_WIDTH * zoom } : undefined}>
+        <ul className="flex flex-col gap-0.5" style={onBoard ? { maxWidth: shown.width * zoom } : undefined}>
             {lines.map(line => <li key={line.text} className={`${onBoard ? 'text-[11px]' : 'text-xs'} ${TONE_CLASS[line.tone]}`}>{line.text}</li>)}
         </ul>
     );
 
     if (onBoard) {
+        // The whole desktop, moved so the part shown is at the board's top left: the frame, and the editor's layer over it in the same pixels.
+        const desktopLayer = (children: ReactNode) => (
+            <div className="absolute origin-top-left" style={{ left: -shown.x * zoom, top: -shown.y * zoom, width: desktop.width, height: desktop.height, transform: scaled }}>{children}</div>
+        );
+
         return (
             <div className="flex w-max flex-col gap-1.5">
-                <div className="flex items-center gap-2 text-[11px] whitespace-nowrap text-muted" style={{ maxWidth: FRAME_WIDTH * zoom }}>
+                <div className="flex items-center gap-2 text-[11px] whitespace-nowrap text-muted" style={{ maxWidth: Math.max(shown.width * zoom, BOARD_LABEL_MIN_PX) }}>
                     <span className="truncate font-medium text-ink/80">{board}</span>
-                    <span className="tabular-nums opacity-80">{`${FRAME_WIDTH} × ${FRAME_HEIGHT}`}</span>
+                    <span className="tabular-nums opacity-80">{`${shown.width} × ${shown.height}`}</span>
                     {(!ready || error) && <span className={error ? 'truncate text-bad' : 'truncate'}>{!ready ? 'Waiting for the client' : `The client could not draw it: ${error}`}</span>}
                     {base && ready && !error && <span className="rounded-full bg-subtle px-1.5 py-px text-[10px] font-semibold">Habbo&apos;s own</span>}
                 </div>
-                <div className="overflow-hidden rounded-[3px] bg-black shadow-[0_1px_3px_rgba(0,0,0,0.18),0_12px_40px_-12px_rgba(0,0,0,0.35)]">{stage}</div>
+                {/* The canvas zooms about this corner: the part shown's, not the desktop's. */}
+                <div data-canvas-origin className="relative" style={{ width: shown.width * zoom, height: shown.height * zoom }}>
+                    <div className="absolute inset-0 overflow-hidden rounded-[3px] bg-black shadow-[0_1px_3px_rgba(0,0,0,0.18),0_12px_40px_-12px_rgba(0,0,0,0.35)]">{desktopLayer(iframe)}</div>
+                    {/* Past the window's edge only as far as its handles reach: the rest of the desktop is not there to press. */}
+                    {overlay && !base && <div className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(-${OVERLAY_ROOM_PX}px)` }}>{desktopLayer(overlay)}</div>}
+                    {/* Habbo's own on an editor's canvas: nothing to pick, and the wheel and a pinch stay the canvas's, not the frame's. */}
+                    {overlay && base && <div className="absolute inset-0" />}
+                </div>
                 {feedback}
             </div>
         );
     }
+
+    const stage = (
+        <div style={{ width: desktop.width * zoom, height: desktop.height * zoom }}>
+            <div className="relative origin-top-left" style={{ width: desktop.width, height: desktop.height, transform: scaled }}>
+                {iframe}
+                {overlay && !base && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
+                {overlay && base && <div className="absolute inset-0" />}
+            </div>
+        </div>
+    );
 
     return (
         <div className="flex flex-col gap-2">

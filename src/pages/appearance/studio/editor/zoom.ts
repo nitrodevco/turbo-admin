@@ -35,10 +35,10 @@ const clamp = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 /**
  * The studio canvas's view, as nitro-studio's editor keeps it: a zoom and the pan of what is drawn.
- * `content` is the layer drawn at the pan; inside it, the element marked `data-canvas-origin` (else
- * the window's frame) is what the zoom scales, so a zoom keeps the point under the pointer - or the
- * canvas's middle - where it is. `fit` puts a size (in its own pixels) in the canvas: centred, or
- * across it from the top for a tall one.
+ * `content` is the layer drawn at the pan; inside it, the element marked `data-canvas-origin` (a
+ * window's board, the skins' board) is what the zoom scales, so a zoom keeps the point under the
+ * pointer - or the canvas's middle - where it is. `fit` puts a size (in its own pixels) in the
+ * canvas: centred, or across it from the top for a tall one.
  */
 export const useCanvasView = () => {
     const [ view, setView ] = useState<CanvasView>({ zoom: 1, pan: { x: 0, y: 0 } });
@@ -56,7 +56,7 @@ export const useCanvasView = () => {
     /** Where the scaled element's (0, 0) is drawn past the pan (a board's name over the window), in screen pixels. */
     const offset = useCallback(() => {
         const box = viewport.current?.getBoundingClientRect();
-        const origin = content.current?.querySelector<HTMLElement>('[data-canvas-origin], iframe')?.getBoundingClientRect();
+        const origin = content.current?.querySelector<HTMLElement>('[data-canvas-origin]')?.getBoundingClientRect();
 
         return box && origin ? { x: origin.left - box.left - drawn.current.pan.x, y: origin.top - box.top - drawn.current.pan.y } : { x: 0, y: 0 };
     }, []);

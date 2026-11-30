@@ -7,10 +7,6 @@ import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 import { kindColour } from './kinds';
 import { type Picked, samePick } from './picked';
 
-/** The game's desktop the preview draws on: the overlay's own pixels. */
-const FRAME_WIDTH = 1008;
-const FRAME_HEIGHT = 640;
-
 /** A press that moves less than this (screen pixels) is a click. */
 const CLICK_SLOP_PX = 3;
 
@@ -23,11 +19,11 @@ const SNAP_PX = 6;
 /** How long after a drop the moved boxes are drawn where they were dropped, until the preview has drawn them there. */
 const DROP_SETTLE_MS = 500;
 
-/** How far the shade around a template set apart reaches (overlay pixels): past every edge of the desktop, which clips it. */
+/** How far the shade around a template set apart reaches (overlay pixels): past every edge of the area shown, which clips it. */
 const SHADE_SPREAD = 2048;
 
-/** The height of the name under a template set apart, in screen pixels. */
-const APART_LABEL_PX = 18;
+/** The height of a name on the overlay (an element's chip, a template set apart's), in screen pixels. */
+const LABEL_PX = 18;
 
 /** What the drag of a palette entry carries. */
 export const PALETTE_MIME = 'application/x-turbo-window-part';
@@ -123,6 +119,8 @@ interface EditorOverlayProps {
     hovered: Picked | null;
     /** The template the pick is in when it is another drawn inside the one shown (a part, a piece of the room screen): set apart, named, the rest shaded. */
     apart: { template: string; name: string } | null;
+    /** The part of the desktop the board shows (overlay pixels): the window, or the whole desktop. */
+    area: DesignBox;
     /** Screen pixels per overlay pixel (the preview's zoom): what is drawn over the window is drawn at the screen's scale. */
     scale: number;
     /** What debug drawing is on: every element's box, its name, its tags. */
@@ -149,10 +147,13 @@ type Drag
         | { mode: 'resize'; kind: DragKind; x: number; y: number; from: DesignBox }
         | { mode: 'marquee'; x: number; y: number; moved: boolean; additive: boolean };
 
-/** What an element is, on a tag over its outline, in its kind's colour (the accent's when picked), as nitro-studio names one. */
-const ElementChip = ({ element, scale, picked }: { element: BoxedElement; scale: number; picked: boolean }) => (
+/**
+ * What an element is, on a tag over its outline, in its kind's colour (the accent's when picked), as nitro-studio names one;
+ * inside its top where the area shown ends above it (the window itself), not over the board's own name.
+ */
+const ElementChip = ({ element, scale, picked, inside }: { element: BoxedElement; scale: number; picked: boolean; inside: boolean }) => (
     <span
-        className="absolute bottom-full left-0 flex max-w-60 origin-bottom-left items-center gap-1 truncate rounded-t-[4px] px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white"
+        className={cx('absolute left-0 flex max-w-60 items-center gap-1 truncate px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white', inside ? 'top-0 origin-top-left rounded-b-[4px]' : 'bottom-full origin-bottom-left rounded-t-[4px]')}
         style={{ background: picked ? 'var(--color-accent-solid)' : kindColour(element.tag), color: picked ? 'var(--color-on-accent)' : undefined, transform: `scale(${1 / scale})` }}
     >
         {element.key === '' ? 'the window' : element.tag}
@@ -170,7 +171,7 @@ const ElementChip = ({ element, scale, picked }: { element: BoxedElement; scale:
  * of the window shaded. Outlines, handles and labels are drawn at the screen's scale, as crisp and as
  * big at 25% as at 200%.
  */
-export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
+export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
     const root = useRef<HTMLDivElement>(null);
     const drag = useRef<Drag | null>(null);
     const [ live, setLive ] = useState<{ dx: number; dy: number; guides: { x?: number; y?: number } } | null>(null);
@@ -189,9 +190,8 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show,
     /** A pointer's place in the overlay's pixels, whatever the preview's zoom. */
     const pointOf = (clientX: number, clientY: number) => {
         const frame = root.current!.getBoundingClientRect();
-        const ratio = FRAME_WIDTH / frame.width;
 
-        return { x: (clientX - frame.left) * ratio, y: (clientY - frame.top) * ratio };
+        return { x: (clientX - frame.left) * px, y: (clientY - frame.top) * px };
     };
 
     const inGroup = (x: number, y: number) => picked.some(element => element.rects.some(box => holds(box, x, y)));
@@ -342,8 +342,10 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show,
     } else if (handlesBox) handlesBox = shifted(handlesBox);
 
     const apartBox = apart ? copyHolding(elements, apart.template, [ ...(clicked ? [ clicked ] : []), ...picked.filter(element => element.template === apart.template).flatMap(element => element.rects.slice(0, 1).map(centreOf)) ]) : undefined;
-    // Its name under it, or inside its foot where the desktop ends below it (the room screen's toolbar).
-    const apartLabelBelow = !!apartBox && (apartBox.y + apartBox.height + (APART_LABEL_PX * px) <= FRAME_HEIGHT);
+    // Its name under it, or inside its foot where the area shown ends below it (the room screen's toolbar, a window's foot).
+    const apartLabelBelow = !!apartBox && (apartBox.y + apartBox.height + (LABEL_PX * px) <= area.y + area.height);
+    // A chip over a box: inside its top where there is no room for it above, in the area shown.
+    const chipInside = (box: DesignBox) => box.y - (LABEL_PX * px) < area.y;
 
     return (
         <div
@@ -359,14 +361,16 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show,
             onDrop={onDropped}
         >
             {apart && apartBox && (
-                <div
-                    data-apart={apart.template}
-                    className="pointer-events-none absolute"
-                    style={{ left: apartBox.x, top: apartBox.y, width: apartBox.width, height: apartBox.height, boxShadow: `0 0 0 ${SHADE_SPREAD}px rgb(0 0 0 / 0.55)`, outline: `${px}px solid rgb(255 255 255 / 0.75)` }}
-                >
-                    <span className={cx('absolute left-0 h-[18px] max-w-60 truncate bg-black/80 px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white', apartLabelBelow ? 'top-full origin-top-left rounded-b-[4px]' : 'bottom-0 origin-bottom-left rounded-t-[4px]')} style={{ transform: `scale(${px})` }}>
-                        {apart.name}
-                    </span>
+                <div className="pointer-events-none absolute overflow-hidden" style={{ left: area.x, top: area.y, width: area.width, height: area.height }}>
+                    <div
+                        data-apart={apart.template}
+                        className="absolute"
+                        style={{ left: apartBox.x - area.x, top: apartBox.y - area.y, width: apartBox.width, height: apartBox.height, boxShadow: `0 0 0 ${SHADE_SPREAD}px rgb(0 0 0 / 0.55)`, outline: `${px}px solid rgb(255 255 255 / 0.75)` }}
+                    >
+                        <span className={cx('absolute left-0 h-[18px] max-w-60 truncate bg-black/80 px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white', apartLabelBelow ? 'top-full origin-top-left rounded-b-[4px]' : 'bottom-0 origin-bottom-left rounded-t-[4px]')} style={{ transform: `scale(${px})` }}>
+                            {apart.name}
+                        </span>
+                    </div>
                 </div>
             )}
             {(show.rects || show.names || show.tags) && elements.map(element => element.rects.slice(0, 1).map(box => (
@@ -380,7 +384,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show,
             )))}
             {pointed?.rects.map((box, at) => (
                 <div key={`hover|${at}`} data-hovered={pointed.key} className="absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height, outline: `${px}px dashed var(--color-accent)`, outlineOffset: 0 }}>
-                    {at === 0 && <ElementChip element={pointed} scale={scale} picked={false} />}
+                    {at === 0 && <ElementChip element={pointed} scale={scale} picked={false} inside={chipInside(box)} />}
                 </div>
             ))}
             {picked.flatMap(element => element.rects.map((box, at) => {
@@ -388,7 +392,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show,
 
                 return (
                     <div key={`${element.template}|${element.key}|${at}`} data-picked={element.key} className="absolute" style={{ left: shown.x, top: shown.y, width: shown.width, height: shown.height, outline: `${1.5 * px}px solid var(--color-accent)` }}>
-                        {at === 0 && picked.length === 1 && !live && !resizing && <ElementChip element={element} scale={scale} picked />}
+                        {at === 0 && picked.length === 1 && !live && !resizing && <ElementChip element={element} scale={scale} picked inside={chipInside(shown)} />}
                     </div>
                 );
             }))}
