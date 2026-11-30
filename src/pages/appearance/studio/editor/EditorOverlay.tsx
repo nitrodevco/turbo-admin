@@ -1,5 +1,6 @@
 import { type DragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from 'react';
 
+import { cx } from '#/lib/cx';
 import type { DesignBox } from '#/preview/DesignPreview';
 import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 
@@ -8,6 +9,7 @@ import { type Picked, samePick } from './picked';
 
 /** The game's desktop the preview draws on: the overlay's own pixels. */
 const FRAME_WIDTH = 1008;
+const FRAME_HEIGHT = 640;
 
 /** A press that moves less than this (screen pixels) is a click. */
 const CLICK_SLOP_PX = 3;
@@ -20,6 +22,12 @@ const SNAP_PX = 6;
 
 /** How long after a drop the moved boxes are drawn where they were dropped, until the preview has drawn them there. */
 const DROP_SETTLE_MS = 500;
+
+/** How far the shade around a template set apart reaches (overlay pixels): past every edge of the desktop, which clips it. */
+const SHADE_SPREAD = 2048;
+
+/** The height of the name under a template set apart, in screen pixels. */
+const APART_LABEL_PX = 18;
 
 /** What the drag of a palette entry carries. */
 export const PALETTE_MIME = 'application/x-turbo-window-part';
@@ -82,6 +90,24 @@ const elementAt = (elements: readonly BoxedElement[], x: number, y: number) => {
     return best?.element;
 };
 
+const centreOf = (box: DesignBox) => ({ x: box.x + (box.width / 2), y: box.y + (box.height / 2) });
+
+/**
+ * Where a template drawn inside the one shown is drawn: of the boxes of its root (one per copy, a grid's items each),
+ * the first holding one of `at` (the point clicked, then the picked elements), else its first.
+ */
+const copyHolding = (elements: readonly BoxedElement[], template: string, at: readonly { x: number; y: number }[]) => {
+    const roots = elements.find(element => (element.template === template) && (element.key === ''))?.rects ?? [];
+
+    for (const point of at) {
+        const box = roots.find(root => holds(root, point.x, point.y));
+
+        if (box) return box;
+    }
+
+    return roots[0];
+};
+
 export interface Move {
     /** In the overlay's pixels, snapped to the other elements where `snapped` says so. */
     dx: number;
@@ -95,6 +121,8 @@ interface EditorOverlayProps {
     selected: readonly Picked[];
     /** The element pointed at, on the canvas or in Layers: outlined and named. */
     hovered: Picked | null;
+    /** The template the pick is in when it is another drawn inside the one shown (a part, a piece of the room screen): set apart, named, the rest shaded. */
+    apart: { template: string; name: string } | null;
     /** Screen pixels per overlay pixel (the preview's zoom): what is drawn over the window is drawn at the screen's scale. */
     scale: number;
     /** What debug drawing is on: every element's box, its name, its tags. */
@@ -137,15 +165,19 @@ const ElementChip = ({ element, scale, picked }: { element: BoxedElement; scale:
  * outlined (handles on one picked alone), dragged together to move them - snapped to the edges and
  * centres of the others, a guide drawn - a marquee drawn over empty space to pick what it holds, a
  * click to pick (shift or ctrl to add), a right-click for the menu, a palette entry dropped to add
- * it there, and the debug drawing (every box, names, tags). Outlines, handles and labels are drawn at
- * the screen's scale, as crisp and as big at 25% as at 200%.
+ * it there, and the debug drawing (every box, names, tags). A pick in another template drawn inside
+ * the one shown sets that template apart: the copy of it holding the pick outlined and named, the rest
+ * of the window shaded. Outlines, handles and labels are drawn at the screen's scale, as crisp and as
+ * big at 25% as at 200%.
  */
-export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
+export const EditorOverlay = ({ elements, selected, hovered, apart, scale, show, snapToOthers, canEdit, onPick, onHover, onMenu, onMarquee, onMove, onResize, onDrop }: EditorOverlayProps) => {
     const root = useRef<HTMLDivElement>(null);
     const drag = useRef<Drag | null>(null);
     const [ live, setLive ] = useState<{ dx: number; dy: number; guides: { x?: number; y?: number } } | null>(null);
     const [ resizing, setResizing ] = useState<{ kind: DragKind; dx: number; dy: number } | null>(null);
     const [ marquee, setMarquee ] = useState<DesignBox | null>(null);
+    // The last point clicked to pick: which copy of a template drawn many times (a grid's items) holds the pick.
+    const [ clicked, setClicked ] = useState<{ x: number; y: number } | null>(null);
     const picked = elements.filter(element => selected.some(each => samePick(each, element)));
     const others = elements.filter(element => !selected.some(each => samePick(each, element)) && (element.key !== ''));
     const group = unionOf(picked.flatMap(element => element.rects));
@@ -248,6 +280,7 @@ export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapTo
         }
 
         if (!at.moved) {
+            setClicked({ x, y });
             onPick(x, y, at.additive);
 
             return;
@@ -275,7 +308,10 @@ export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapTo
         const { x, y } = pointOf(event.clientX, event.clientY);
 
         // A right-click on what is picked keeps the pick (several of them, to act on together); anywhere else picks what is there.
-        if (!inGroup(x, y)) onPick(x, y, false);
+        if (!inGroup(x, y)) {
+            setClicked({ x, y });
+            onPick(x, y, false);
+        }
 
         onMenu(event.clientX, event.clientY);
     };
@@ -305,6 +341,10 @@ export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapTo
         handlesBox = { x: change.x ?? handlesBox.x, y: change.y ?? handlesBox.y, width: change.width ?? handlesBox.width, height: change.height ?? handlesBox.height };
     } else if (handlesBox) handlesBox = shifted(handlesBox);
 
+    const apartBox = apart ? copyHolding(elements, apart.template, [ ...(clicked ? [ clicked ] : []), ...picked.filter(element => element.template === apart.template).flatMap(element => element.rects.slice(0, 1).map(centreOf)) ]) : undefined;
+    // Its name under it, or inside its foot where the desktop ends below it (the room screen's toolbar).
+    const apartLabelBelow = !!apartBox && (apartBox.y + apartBox.height + (APART_LABEL_PX * px) <= FRAME_HEIGHT);
+
     return (
         <div
             ref={root}
@@ -318,6 +358,17 @@ export const EditorOverlay = ({ elements, selected, hovered, scale, show, snapTo
             onDragOver={onDragOver}
             onDrop={onDropped}
         >
+            {apart && apartBox && (
+                <div
+                    data-apart={apart.template}
+                    className="pointer-events-none absolute"
+                    style={{ left: apartBox.x, top: apartBox.y, width: apartBox.width, height: apartBox.height, boxShadow: `0 0 0 ${SHADE_SPREAD}px rgb(0 0 0 / 0.55)`, outline: `${px}px solid rgb(255 255 255 / 0.75)` }}
+                >
+                    <span className={cx('absolute left-0 h-[18px] max-w-60 truncate bg-black/80 px-1.5 py-px text-[10px] leading-4 font-semibold whitespace-nowrap text-white', apartLabelBelow ? 'top-full origin-top-left rounded-b-[4px]' : 'bottom-0 origin-bottom-left rounded-t-[4px]')} style={{ transform: `scale(${px})` }}>
+                        {apart.name}
+                    </span>
+                </div>
+            )}
             {(show.rects || show.names || show.tags) && elements.map(element => element.rects.slice(0, 1).map(box => (
                 <div key={`${element.template}|${element.key}`} data-debug-rect={element.key} className="absolute" style={{ left: box.x, top: box.y, width: box.width, height: box.height, ...(show.rects ? { outline: `${px}px solid rgb(217 70 239 / 0.7)` } : {}) }}>
                     {(show.names || show.tags) && (

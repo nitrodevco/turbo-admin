@@ -577,6 +577,10 @@ export const ThemeStudioPage = () => {
         working.setKey(key);
     };
 
+    // The pick on the window shown: the Windows list marks its template; when that is not the one drawn (a part drawn inside
+    // it, a piece of the room screen), the canvas sets it apart and the client outlines the pick there.
+    const windowPick = selection?.window === windowId ? selection : null;
+    const pickedIn = windowPick && (windowPick.template !== drawn) ? windowPick.template : null;
     // Layers shows one tree: the part drawn; else, on the window, the part holding what is picked, or the window's own.
     const treeOf = (template: string | null | undefined) => editor.trees.find(({ tree }) => tree.template === template);
     const layered = treeOf(part) ?? treeOf(selection?.window === windowId ? selection.template : null) ?? treeOf(windowId);
@@ -643,7 +647,7 @@ export const ThemeStudioPage = () => {
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_21rem] [&>*]:min-h-0">
                             <aside aria-label="Windows and skins" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'skins' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
                                 <div className={cx('flex min-h-0 flex-col xl:border-b xl:border-line', folded.windows ? 'xl:flex-none' : 'xl:flex-[1_1_40%]', paneClass('windows'))}>
-                                    <WindowList index={index} windows={windows} value={windowId} part={part} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={() => setFolded(was => ({ ...was, windows: !was.windows }))} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
+                                    <WindowList index={index} windows={windows} value={windowId} part={part} picked={windowPick} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={() => setFolded(was => ({ ...was, windows: !was.windows }))} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
                                 </div>
                                 <div className={cx('flex min-h-0 flex-col', folded.skins ? 'xl:flex-none' : 'xl:flex-[1_1_30%]', paneClass('skins'))}>
                                     <SkinList skins={skins} replaced={replacing?.replaced ?? {}} value={skin} folded={folded.skins} onFold={() => setFolded(was => ({ ...was, skins: !was.skins }))} onPick={pickSkin} />
@@ -749,7 +753,7 @@ export const ThemeStudioPage = () => {
                                                                         draft={previewDraft}
                                                                         owner={theme}
                                                                         selected={selection?.key ?? null}
-                                                                        selectedIn={selection && selection.template !== drawn ? selection.template : undefined}
+                                                                        selectedIn={pickedIn ?? undefined}
                                                                         controls={controls}
                                                                         onRects={setRects}
                                                                         onStates={setHostStates}
@@ -770,6 +774,7 @@ export const ThemeStudioPage = () => {
                                                                                 elements={editor.elements}
                                                                                 selected={editor.selected}
                                                                                 hovered={hovered}
+                                                                                apart={pickedIn ? { template: pickedIn, name: templateName(index, windows, pickedIn) } : null}
                                                                                 scale={zoom}
                                                                                 onHover={setHovered}
                                                                                 onMenu={(x, y) => setMenu({ x, y })}
