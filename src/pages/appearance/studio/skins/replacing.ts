@@ -11,7 +11,7 @@ export const IMAGE_TYPES = 'image/png,image/gif,image/jpeg,image/webp';
 
 /** Where a sprite's replacement goes, and what is replaced already. */
 export interface Replacing {
-    /** The plugin the image is uploaded into (`wwwroot/styles/`): the theme worked on, the hotel's own by default. */
+    /** The plugin the image is uploaded into (`wwwroot/src/styles/`): the theme worked on, the hotel's own by default. */
     target: string;
     /** The hotel's `asset.overlays` entries: a url per overlay key. */
     overlays: Record<string, string>;

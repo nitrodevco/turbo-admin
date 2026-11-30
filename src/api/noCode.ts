@@ -31,7 +31,7 @@ export interface PluginStyle {
     origin: string | null;
 }
 
-/** An image in a plugin's `wwwroot/styles/`: `path` as a patch's `asset` or an image style names it, `url` as a variable does. */
+/** An image in a plugin's `wwwroot/src/styles/`: `path` as a patch's `asset` or an image style names it, `url` as a variable does. */
 export interface PluginImage {
     path: string;
     url: string | null;
@@ -116,7 +116,7 @@ export const usePluginImages = (key: string) => useQuery({
     queryFn: () => api<PluginImagesResponse>(`/plugins/${encodeURIComponent(key)}/images`),
 });
 
-/** Uploads an image into a plugin's `wwwroot/styles/`, under `name` or its own file name. */
+/** Uploads an image into a plugin's `wwwroot/src/styles/`, under `name` or its own file name. */
 export const uploadPluginImage = (key: string, file: File, name?: string) => {
     const form = new FormData();
 
@@ -127,7 +127,7 @@ export const uploadPluginImage = (key: string, file: File, name?: string) => {
     return postForm<PluginImage>(`/plugins/${encodeURIComponent(key)}/images`, form);
 };
 
-/** Uploads an image into the plugin's `wwwroot/styles/` (one by that name is replaced), or takes one away. */
+/** Uploads an image into the plugin's `wwwroot/src/styles/` (one by that name is replaced), or takes one away. */
 export const useImageChange = (key: string) => {
     const queryClient = useQueryClient();
     const base = `/plugins/${encodeURIComponent(key)}/images`;
@@ -253,7 +253,7 @@ export const useOverlaysChange = (key: string) => {
     });
 };
 
-/** A font file in a plugin's `wwwroot/styles/`: `family` is what a font style or a text style names it by. */
+/** A font file in a plugin's `wwwroot/src/styles/`: `family` is what a font style or a text style names it by. */
 export interface PluginFont {
     path: string;
     url: string | null;
@@ -297,7 +297,7 @@ export const usePluginFonts = (key: string) => useQuery({
     queryFn: () => api<PluginFontsResponse>(`/plugins/${encodeURIComponent(key)}/fonts`),
 });
 
-/** Uploads a font into the plugin's `wwwroot/styles/` (clients load it as its file's name), or takes one away with its family. */
+/** Uploads a font into the plugin's `wwwroot/src/styles/` (clients load it as its file's name), or takes one away with its family. */
 export const useFontChange = (key: string) => {
     const queryClient = useQueryClient();
     const base = `/plugins/${encodeURIComponent(key)}/fonts`;

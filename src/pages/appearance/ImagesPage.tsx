@@ -40,7 +40,7 @@ const ImageTile = ({ image, canManage, removing, onRemove }: { image: PluginImag
 );
 
 /**
- * The theme's images (its `wwwroot/styles/`) as a grid: upload one, copy the path a patch or an
+ * The theme's images (its `wwwroot/src/styles/`) as a grid: upload one, copy the path a patch or an
  * image style names it by and the address a variable names it by, and take one away.
  */
 const ImagesPanel = ({ pluginKey }: { pluginKey: string }) => {
@@ -67,7 +67,7 @@ const ImagesPanel = ({ pluginKey }: { pluginKey: string }) => {
             {!data && !error && <Loading />}
             {data && data.images.length === 0 && (
                 <EmptyState>
-                    {`No images in ${folderOf(pluginKey)}wwwroot/styles/ yet.${data.canManage ? ' Upload a PNG, GIF, JPEG or WebP, at most 2 MB.' : ''}`}
+                    {`No images in ${folderOf(pluginKey)}wwwroot/src/styles/ yet.${data.canManage ? ' Upload a PNG, GIF, JPEG or WebP, at most 2 MB.' : ''}`}
                 </EmptyState>
             )}
             {data && data.images.length > 0 && (
@@ -146,7 +146,7 @@ const FontRow = ({ font, canManage, removing, onRemove }: { font: PluginFont; ca
 };
 
 /**
- * The theme's fonts (its `wwwroot/styles/`): upload a WOFF2, WOFF, TrueType or OpenType file and
+ * The theme's fonts (its `wwwroot/src/styles/`): upload a WOFF2, WOFF, TrueType or OpenType file and
  * clients load it as the family its name says, which a font style property then picks; take one away
  * with its family.
  */
@@ -192,7 +192,7 @@ const FontsPanel = ({ pluginKey }: { pluginKey: string }) => {
 };
 
 /**
- * A theme's images and fonts (its `wwwroot/styles/`): the theme picked at the top, else the one
+ * A theme's images and fonts (its `wwwroot/src/styles/`): the theme picked at the top, else the one
  * staff work on; uploads land in the theme shown. Upload, copy the path a patch or style names,
  * remove.
  */

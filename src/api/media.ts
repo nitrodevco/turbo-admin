@@ -7,7 +7,7 @@ import { type PluginImage, uploadPluginImage } from './noCode';
 /**
  * What a field stores to show an image, by the shape it takes: a path under the client's image
  * library, a catalog picture's name, a catalog icon's number, one of the client's own images, a
- * path in a plugin's `wwwroot/`, or the full address (empty when it has none).
+ * path in a plugin's `wwwroot/src/`, or the full address (empty when it has none).
  */
 export interface MediaValues {
     relative: string | null;

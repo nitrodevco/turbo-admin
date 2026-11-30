@@ -33,7 +33,7 @@ export interface DataWindowTemplate {
     elements: DataWindowElement[];
 }
 
-/** A plugin's `wwwroot/windows/<name>.json`: a window defined as data, no code. */
+/** A plugin's `wwwroot/src/windows/<name>.json`: a window defined as data, no code. */
 export interface DataWindowFile {
     title: string;
     template: DataWindowTemplate;
