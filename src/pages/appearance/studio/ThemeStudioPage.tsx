@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { AppWindow, Copy, Frame, History, Layers as LayersIcon, Paintbrush, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { AppWindow, ChevronDown, ChevronRight, Copy, Frame, History, Layers as LayersIcon, Paintbrush, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -121,13 +121,14 @@ const Welcome = ({ windows, changed }: { windows: number; changed: number }) => 
 
 /**
  * Theme studio: one place to restyle the game, laid out as nitro-studio's template editor. On the
- * left the windows by area (the theme's own first), each with the parts drawn inside it, the skins
- * they are drawn with (by part, and every picture of the theme sheet), and the layers of what is
- * drawn (or of the part holding what is picked); in the middle the window, or the part picked under
- * it, drawn by the game, with its content, on a canvas under the editor's bar - or the skins picked,
- * on the same board; on the right the inspector for what is picked (anything in the window, the
- * parts other templates draw inside it too, or a skin with its sprites and the windows drawing it),
- * the theme's settings (its colours, fonts and art) and everything it changes by window. Every change
+ * left the windows by area (the theme's own first), each with the parts drawn inside it, and the
+ * skins they are drawn with (by part, and every picture of the theme sheet); in the middle the
+ * window, or the part picked under it, drawn by the game, with its content, on a canvas under the
+ * editor's bar - or the skins picked, on the same board; on the right the layers of what is drawn
+ * (or of the part holding what is picked), folded by their head, over the inspector for what is
+ * picked (anything in the window, the parts other templates draw inside it too, or a skin with its
+ * sprites and the windows drawing it), the theme's settings (its colours, fonts and art) and
+ * everything it changes by window. Every change
  * to a window is a draft, drawn at once, undone with Undo and written into the theme by Save; a
  * sprite replaced is saved as it is. Sync reads the client's windows and skins again.
  */
@@ -214,8 +215,8 @@ export const ThemeStudioPage = () => {
     const skin = windowId ? null : askedSkin;
     const { data: skins, error: skinsError } = useSkinMap();
     const { replacing } = useReplacing();
-    // Windows and Skins on the left, each folded by its head.
-    const [ folded, setFolded ] = useState({ windows: false, skins: false });
+    // Windows and Skins on the left, and Layers on the right, each folded by its head.
+    const [ folded, setFolded ] = useState({ windows: false, skins: false, layers: false });
     const queryClient = useQueryClient();
     const [ syncing, setSyncing ] = useState(false);
     // What the canvas shows, a window or the skins: its pane picked; one opened shows itself on the canvas.
@@ -587,7 +588,7 @@ export const ThemeStudioPage = () => {
     const ownPatches = drawn ? patches.filter(patch => patch.template === drawn) : [];
     const draftOps = drawn ? draft.patches[drawn] : undefined;
     const savedOn = drawn ? patchOn(patches, drawn) : undefined;
-    const panes: Pane[] = windowId ? [ 'windows', 'skins', 'layers', 'canvas', 'inspector' ] : skin ? [ 'windows', 'skins', 'canvas', 'inspector' ] : [ 'windows', 'skins', 'inspector' ];
+    const panes: Pane[] = windowId ? [ 'windows', 'skins', 'canvas', 'layers', 'inspector' ] : skin ? [ 'windows', 'skins', 'canvas', 'inspector' ] : [ 'windows', 'skins', 'inspector' ];
 
     return (
         <StudioContext value={studio}>
@@ -640,42 +641,13 @@ export const ThemeStudioPage = () => {
                         )}
                         <PaneBar panes={panes} pane={pane} onPane={next => setChosenPane({ window: shownKey, pane: next })} />
                         <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[16.5rem_minmax(0,1fr)_21rem] [&>*]:min-h-0">
-                            <aside aria-label="Windows, skins and layers" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'skins' && pane !== 'layers' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
+                            <aside aria-label="Windows and skins" className={cx('flex min-h-0 flex-col xl:border-r xl:border-line', pane !== 'windows' && pane !== 'skins' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
                                 <div className={cx('flex min-h-0 flex-col xl:border-b xl:border-line', folded.windows ? 'xl:flex-none' : 'xl:flex-[1_1_40%]', paneClass('windows'))}>
                                     <WindowList index={index} windows={windows} value={windowId} part={part} changed={changed} patched={patched} canCreate={canManage} folded={folded.windows} onFold={() => setFolded(was => ({ ...was, windows: !was.windows }))} onPick={pickWindow} onPickPart={showWindow} onCreate={() => setCreating(true)} />
                                 </div>
-                                <div className={cx('flex min-h-0 flex-col', windowId && 'xl:border-b xl:border-line', folded.skins ? 'xl:flex-none' : 'xl:flex-[1_1_30%]', paneClass('skins'))}>
+                                <div className={cx('flex min-h-0 flex-col', folded.skins ? 'xl:flex-none' : 'xl:flex-[1_1_30%]', paneClass('skins'))}>
                                     <SkinList skins={skins} replaced={replacing?.replaced ?? {}} value={skin} folded={folded.skins} onFold={() => setFolded(was => ({ ...was, skins: !was.skins }))} onPick={pickSkin} />
                                 </div>
-                                {windowId && (
-                                    <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_45%]', paneClass('layers'))}>
-                                        <div className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b border-line pl-3', backToWindow ? 'pr-1.5' : 'pr-3')}>
-                                            <span className="shrink-0 text-[12px] font-semibold">Layers</span>
-                                            {layered && (layered.tree.template !== windowId) && <span className="min-w-0 truncate text-[11px] text-muted" title={layered.tree.template}>{`of ${templateName(index, windows, layered.tree.template)}`}</span>}
-                                            <span className="ml-auto shrink-0 text-[10.5px] text-muted tabular-nums">{layerCount || ''}</span>
-                                            {backToWindow && (
-                                                <button
-                                                    type="button"
-                                                    title={part ? 'Back to the window: drawn, with its own layers' : 'The window\'s own layers: nothing picked'}
-                                                    aria-label="The window's own layers"
-                                                    onClick={() => {
-                                                        editor.clear();
-
-                                                        if (part) pickWindow(windowId);
-                                                    }}
-                                                    className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink [&_svg]:size-3.5"
-                                                >
-                                                    <X />
-                                                </button>
-                                            )}
-                                        </div>
-                                        <div className="min-h-0 flex-1 overflow-y-auto">
-                                            {layered
-                                                ? <Layers tree={layered.tree} label={layered.label} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
-                                                : <p className="p-3 text-[12px] text-muted">{editor.trees.length ? 'Pick what is drawn inside it under its name in Windows, or click it on the canvas.' : 'The game draws this window itself: pick its parts on the canvas.'}</p>}
-                                        </div>
-                                    </div>
-                                )}
                             </aside>
                             <section aria-label="Canvas" className={cx('flex min-h-0 min-w-0 flex-col', shownKey ? paneClass('canvas') : 'max-xl:hidden')}>
                                 {windowId && (
@@ -838,52 +810,88 @@ export const ThemeStudioPage = () => {
                                     {menu && windowId && !base && <CanvasMenu at={menu} editor={editor} canEdit={canManage} onClose={() => setMenu(null)} />}
                                 </div>
                             </section>
-                            <aside aria-label="Inspector" className={cx('flex min-h-0 flex-col xl:border-l xl:border-line', paneClass('inspector'))}>
-                                <div role="tablist" aria-label="Inspector" className="flex h-10 shrink-0 items-center gap-0.5 border-b border-line px-1.5">
-                                    {TABS.map(each => (
-                                        <button
-                                            key={each.value}
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={tab === each.value}
-                                            onClick={() => setParam({ tab: each.value === 'design' ? null : each.value })}
-                                            className={cx('h-7 rounded-md px-2 text-[12px] font-medium whitespace-nowrap transition-colors', tab === each.value ? 'bg-subtle text-ink' : 'text-muted hover:text-ink')}
-                                        >
-                                            {each.label}
-                                        </button>
-                                    ))}
-                                </div>
-                                <div role="tabpanel" aria-label={TABS.find(each => each.value === tab)!.label} className="min-h-0 flex-1 overflow-y-auto">
-                                    {tab === 'design' && skin && <SkinInspector value={skin} skins={skins} replacing={replacing} nameOf={each => templateName(index, windows, each)} onPick={pickSkin} onOpenWindow={pickWindow} />}
-                                    {tab === 'design' && !skin && (
-                                        <>
-                                            {ownFile && shownOwn && (
-                                                <Section title="This theme's window">
-                                                    <DataWindowCard
-                                                        theme={theme}
-                                                        name={shownOwn}
-                                                        file={ownFile}
-                                                        others={Object.entries(ownFiles).map(([ id, file ]) => ({ name: id.slice(theme.length + 1), title: file.title })).filter(other => other.name !== shownOwn)}
-                                                        canManage={canManage}
-                                                        onChange={(file, group) => changeWindow(shownOwn, file, group)}
-                                                    />
-                                                </Section>
+                            <aside aria-label="Layers and inspector" className={cx('flex min-h-0 flex-col xl:border-l xl:border-line', pane !== 'layers' && pane !== 'inspector' ? 'max-xl:hidden' : 'max-xl:flex-1')}>
+                                {windowId && (
+                                    <div className={cx('flex min-h-0 flex-col', folded.layers ? 'xl:flex-none' : 'xl:flex-[1_1_40%] xl:border-b xl:border-line', paneClass('layers'))}>
+                                        <div className={cx('flex h-10 shrink-0 items-center gap-1.5 border-b border-line pl-2', backToWindow ? 'pr-1.5' : 'pr-3')}>
+                                            <button type="button" aria-expanded={!folded.layers} onClick={() => setFolded(was => ({ ...was, layers: !was.layers }))} className="flex min-w-0 flex-1 items-center gap-1 text-left text-[12px] font-semibold">
+                                                {folded.layers ? <ChevronRight className="size-3.5 shrink-0 text-muted" /> : <ChevronDown className="size-3.5 shrink-0 text-muted" />}
+                                                <span className="shrink-0">Layers</span>
+                                                {layered && (layered.tree.template !== windowId) && <span className="ml-0.5 min-w-0 truncate text-[11px] font-normal text-muted" title={layered.tree.template}>{`of ${templateName(index, windows, layered.tree.template)}`}</span>}
+                                            </button>
+                                            <span className="shrink-0 text-[10.5px] text-muted tabular-nums">{layerCount || ''}</span>
+                                            {backToWindow && (
+                                                <button
+                                                    type="button"
+                                                    title={part ? 'Back to the window: drawn, with its own layers' : 'The window\'s own layers: nothing picked'}
+                                                    aria-label="The window's own layers"
+                                                    onClick={() => {
+                                                        editor.clear();
+
+                                                        if (part) pickWindow(windowId);
+                                                    }}
+                                                    className="grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink [&_svg]:size-3.5"
+                                                >
+                                                    <X />
+                                                </button>
                                             )}
-                                            <Inspector editor={editor} />
-                                            <MoreProperties editor={editor} />
-                                        </>
-                                    )}
-                                    {tab === 'settings' && <ThemeSettings fonts={fonts} onWindow={showWindowOf} />}
-                                    {tab === 'changes' && (
-                                        <ChangesTab
-                                            index={index}
-                                            windows={windows}
-                                            patches={patches}
-                                            draft={draft}
-                                            focus={windowId && drawn ? { window: windowId, template: drawn, own: ownPatches, savedOn, draftOps, parts: shownWindow?.parts ?? [], onDraw: inside => showWindow(windowId, inside) } : undefined}
-                                            onJump={pickWindow}
-                                        />
-                                    )}
+                                        </div>
+                                        {!folded.layers && (
+                                            <div className="min-h-0 flex-1 overflow-y-auto">
+                                                {layered
+                                                    ? <Layers tree={layered.tree} label={layered.label} selected={editor.selected} hovered={hovered} onHover={setHovered} canEdit={canManage} onSelect={editor.pick} onSelectMany={picked => editor.pickMany(picked, false)} onHidden={editor.hide} onMove={editor.reorder} />
+                                                    : <p className="p-3 text-[12px] text-muted">{editor.trees.length ? 'Pick what is drawn inside it under its name in Windows, or click it on the canvas.' : 'The game draws this window itself: pick its parts on the canvas.'}</p>}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                                <div className={cx('flex min-h-0 flex-col xl:flex-[1_1_60%]', paneClass('inspector'))}>
+                                    <div role="tablist" aria-label="Inspector" className="flex h-10 shrink-0 items-center gap-0.5 border-b border-line px-1.5">
+                                        {TABS.map(each => (
+                                            <button
+                                                key={each.value}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={tab === each.value}
+                                                onClick={() => setParam({ tab: each.value === 'design' ? null : each.value })}
+                                                className={cx('h-7 rounded-md px-2 text-[12px] font-medium whitespace-nowrap transition-colors', tab === each.value ? 'bg-subtle text-ink' : 'text-muted hover:text-ink')}
+                                            >
+                                                {each.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div role="tabpanel" aria-label={TABS.find(each => each.value === tab)!.label} className="min-h-0 flex-1 overflow-y-auto">
+                                        {tab === 'design' && skin && <SkinInspector value={skin} skins={skins} replacing={replacing} nameOf={each => templateName(index, windows, each)} onPick={pickSkin} onOpenWindow={pickWindow} />}
+                                        {tab === 'design' && !skin && (
+                                            <>
+                                                {ownFile && shownOwn && (
+                                                    <Section title="This theme's window">
+                                                        <DataWindowCard
+                                                            theme={theme}
+                                                            name={shownOwn}
+                                                            file={ownFile}
+                                                            others={Object.entries(ownFiles).map(([ id, file ]) => ({ name: id.slice(theme.length + 1), title: file.title })).filter(other => other.name !== shownOwn)}
+                                                            canManage={canManage}
+                                                            onChange={(file, group) => changeWindow(shownOwn, file, group)}
+                                                        />
+                                                    </Section>
+                                                )}
+                                                <Inspector editor={editor} />
+                                                <MoreProperties editor={editor} />
+                                            </>
+                                        )}
+                                        {tab === 'settings' && <ThemeSettings fonts={fonts} onWindow={showWindowOf} />}
+                                        {tab === 'changes' && (
+                                            <ChangesTab
+                                                index={index}
+                                                windows={windows}
+                                                patches={patches}
+                                                draft={draft}
+                                                focus={windowId && drawn ? { window: windowId, template: drawn, own: ownPatches, savedOn, draftOps, parts: shownWindow?.parts ?? [], onDraw: inside => showWindow(windowId, inside) } : undefined}
+                                                onJump={pickWindow}
+                                            />
+                                        )}
+                                    </div>
                                 </div>
                             </aside>
                         </div>
