@@ -404,24 +404,12 @@ export interface HabboClientRelease {
     size: number;
 }
 
-/** Habbo's AIR client: the newest an environment named, and the one kept for the window templates. */
-export interface HabboAirClient {
-    version: string | null;
-    kept: string | null;
-    /** When Habbo built the one kept. */
-    builtAt: string | null;
-    downloadedAt: string | null;
-    size: number;
-}
-
-/** Habbo's HTML client: each environment, the releases kept (newest first), and the one built from; and its AIR client. */
+/** Habbo's HTML client: each environment, the releases kept (newest first), and the one built from. */
 export interface HabboClientStatus {
     environments: HabboClientEnvironment[];
     releases: HabboClientRelease[];
     follow: string | null;
     followed: string | null;
-    /** Absent from a server older than the panel. */
-    air?: HabboAirClient;
 }
 
 /** Asked again every few seconds while a release downloads. */

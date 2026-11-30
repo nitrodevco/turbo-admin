@@ -366,10 +366,6 @@ export interface HabboClientBuild {
     problems: string[];
     /** What the last build left unbuilt, and why. */
     notes: string[];
-    /** The AIR client the templates took from, and how many images and layouts; absent from a server older than the panel. */
-    airVersion?: string | null;
-    airImages?: number;
-    airLayouts?: number;
 }
 
 /** Read again whenever an asset job ends, as every asset query is. */

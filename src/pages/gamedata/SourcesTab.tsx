@@ -1,9 +1,9 @@
-import { ChevronDown, Database, Hammer, Library, MonitorDown, RefreshCw, Wind } from 'lucide-react';
+import { ChevronDown, Database, Hammer, Library, MonitorDown, RefreshCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
 import { type AssetsStatus, type AssetSyncPreview, type HabboClientBuild, useAssetJob, useHabboClientBuild, useRelist, useStartClientBuild, useSyncPreview } from '#/api/bundles';
-import { type GamedataStatus, type HabboAirClient, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
+import { type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
 import { toastError } from '#/components/toast';
 import { Badge, type BadgeTone, Button, ErrorNotice, Loading, Panel, Td, Th } from '#/components/ui';
 import { cx } from '#/lib/cx';
@@ -121,21 +121,6 @@ const htmlClientStatus = (client: HabboClientStatus): Status => {
     const status = environmentStatus(followed);
 
     return status.tone === 'green' ? { label: 'up to date', tone: 'green' } : status;
-};
-
-const airClientStatus = (air: HabboAirClient | undefined): Status => {
-    if (!air)
-        return { label: 'unknown', tone: 'neutral', title: 'The server is older than the panel.' };
-
-    if (!air.version)
-        return { label: 'not named', tone: 'neutral', title: 'No environment named an AIR client when last checked.' };
-
-    if (!air.kept)
-        return { label: 'not downloaded', tone: 'neutral', title: 'It is downloaded when a build first needs it.' };
-
-    return air.kept === air.version
-        ? { label: 'up to date', tone: 'green' }
-        : { label: 'new release', tone: 'amber', title: `Habbo serves ${air.version}: the next build downloads it.` };
 };
 
 /** A moment as how long ago it was, the date itself on hover. */
@@ -441,7 +426,7 @@ const LibraryActions = ({ pending, canManage }: { pending: number; canManage: bo
 };
 
 /**
- * Where updates come from - Habbo's gamedata, its libraries, and its HTML and AIR clients - as a
+ * Where updates come from - Habbo's gamedata, its libraries, and its HTML client - as a
  * table: each with how it stands, what Habbo serves, and when it was checked, changed and taken in;
  * opened, what it has, kind by kind, as nitro-studio lays its sources out.
  */
@@ -452,7 +437,6 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
     const [ open, setOpen ] = useState<string[]>([]);
     const files = gamedataFiles(status);
     const versions = files.map(x => x.version);
-    const air = client?.air;
     const followed = client?.releases.find(x => x.version === client.followed);
     const pending = preview?.kinds.reduce((sum, x) => sum + x.new + x.updated, 0) ?? 0;
     const waiting = (id: string) => categories.find(x => x.id === id)?.count ?? null;
@@ -520,26 +504,6 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     {clientError && <ErrorNotice error={clientError} />}
                     {client && <HtmlClientContent client={client} build={build} canManage={canManage} />}
                     {!client && !clientError && <Loading />}
-                </SourceRow>
-                <SourceRow
-                    icon={<Wind />}
-                    name="Habbo's AIR client"
-                    status={client ? airClientStatus(air) : loading}
-                    serves={air?.version ?? '-'}
-                    checked={clientChecked}
-                    changed={air?.builtAt}
-                    taken={air?.downloadedAt}
-                    takenAs="downloaded"
-                    about="The older Flash client. Some bitmaps and layouts only it has; the window templates take those from it, and it is downloaded when a build needs it."
-                    open={open.includes('air')}
-                    onToggle={toggle('air')}
-                >
-                    <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-                        <Tile label="Images taken" value={build?.airVersion ? build.airImages ?? 0 : null} unit="bitmaps" detail={<span className="text-muted">the HTML client lacks</span>} />
-                        <Tile label="Layouts taken" value={build?.airVersion ? build.airLayouts ?? 0 : null} unit="layouts" detail={<span className="text-muted">in place of the HTML client's</span>} />
-                        <Tile label="HabboAir.swf" value={air?.kept ? megabytes(air.size) : null} detail={<span className="text-muted">{air?.kept ? `release ${air.kept}` : 'none kept'}</span>} />
-                    </div>
-                    {!build?.airVersion && build?.builtAt && <p className="text-xs text-muted">The last build took nothing from it.</p>}
                 </SourceRow>
             </div>
         </Panel>
