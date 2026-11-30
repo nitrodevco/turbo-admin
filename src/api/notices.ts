@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { openZip } from '#/lib/zip';
+import { WINDOW_MANAGER } from '#/lib/bundleNames';
 import { dataUrlOf } from '#/preview/images';
 
-import { useClientAssets } from './assets';
 import { api, post, put, remove } from './client';
 import type { ChangeSet, TextSearchResult, VariableSearchResult } from './gamedata';
 import type { HotelViewHabboEntry } from './hotelView';
+import { useTemplateBundleReader } from './windows';
 
 /** What every key of the client's new feature notices starts with, variables and texts alike. */
 export const NOTICE_PREFIX = 'notifications.new_feature.';
@@ -113,10 +113,6 @@ export const useSaveNotices = () => {
     });
 };
 
-/** The client library a notice's image name is looked up in, and what its files are called. */
-const WINDOW_LIBRARY = 'habbo-window-manager-com';
-const WINDOW_IMAGE = new RegExp(`^${WINDOW_LIBRARY}-(.+)\\.png$`);
-
 /**
  * The client's own images a notice can name (`static_bitmap.assetUri` without a `/`): the PNGs of
  * the `habbo-window-manager-com` template bundle, read from where the client loads it
@@ -124,22 +120,14 @@ const WINDOW_IMAGE = new RegExp(`^${WINDOW_LIBRARY}-(.+)\\.png$`);
  * couldn't be read.
  */
 export const useClientImages = () => {
-    const template = useClientAssets()?.templates ?? '';
+    const bundles = useTemplateBundleReader();
 
     return useQuery({
-        queryKey: [ 'notices', 'client-images', template ],
+        queryKey: [ 'notices', 'client-images', bundles.template ],
         queryFn: async () => {
-            const response = await fetch(template.replaceAll('%libname%', WINDOW_LIBRARY));
-
-            if (!response.ok)
-                throw new Error(`The client's ${WINDOW_LIBRARY} bundle answered ${response.status}.`);
-
-            const zip = openZip(await response.arrayBuffer());
-            const files = new Map(zip.names.flatMap((file) => {
-                const name = WINDOW_IMAGE.exec(file)?.[1];
-
-                return name ? [ [ name, file ] as const ] : [];
-            }));
+            const { zip, pictures } = await bundles.read(WINDOW_MANAGER);
+            // A notice names one without its library's name before it.
+            const files = new Map(pictures.map(picture => [ picture.name.slice(WINDOW_MANAGER.length + 1), `${picture.name}.png` ] as const));
 
             return {
                 names: [ ...files.keys() ].sort(),
@@ -152,7 +140,7 @@ export const useClientImages = () => {
                 },
             };
         },
-        enabled: !!template,
+        enabled: !!bundles.template,
         staleTime: Infinity,
         gcTime: Infinity,
         refetchOnWindowFocus: false,

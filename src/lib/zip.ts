@@ -6,6 +6,8 @@
 export interface ZipArchive {
     names: string[];
     read: (name: string) => Promise<Uint8Array | null>;
+    /** A file's size once read (inflated), in bytes; null for a name the archive lacks. */
+    size: (name: string) => number | null;
 }
 
 const END_OF_DIRECTORY = 0x06054b50;
@@ -16,6 +18,8 @@ const DEFLATED = 8;
 interface Entry {
     method: number;
     size: number;
+    /** Its size inflated. */
+    full: number;
     offset: number;
 }
 
@@ -58,6 +62,7 @@ export const openZip = (buffer: ArrayBuffer): ZipArchive => {
         entries.set(decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength)), {
             method: view.getUint16(at + 10, true),
             size: view.getUint32(at + 20, true),
+            full: view.getUint32(at + 24, true),
             offset: view.getUint32(at + 42, true),
         });
         at += 46 + nameLength + extraLength + commentLength;
@@ -65,6 +70,7 @@ export const openZip = (buffer: ArrayBuffer): ZipArchive => {
 
     return {
         names: [ ...entries.keys() ],
+        size: name => entries.get(name)?.full ?? null,
         read: async (name) => {
             const entry = entries.get(name);
 

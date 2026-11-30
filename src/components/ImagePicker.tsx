@@ -3,9 +3,11 @@ import { Check, ImageOff, Search, Upload } from 'lucide-react';
 import { type DragEvent, type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import {
+    BUNDLE_SOURCE,
+    bundleImageOf,
     type FieldShape,
     type ImageAccept,
-    mediaFilePath,
+    imagePicturePath,
     type MediaImage,
     shapeParam,
     uploadTargetsOf,
@@ -15,6 +17,7 @@ import {
     valueKeyOf,
     valueOf,
 } from '#/api/media';
+import { useBundlePicture, useTemplateBundle } from '#/api/windows';
 import { cx } from '#/lib/cx';
 import { apiImageQuery } from '#/preview/images';
 
@@ -61,13 +64,18 @@ const remember = (area: string, item: MediaImage) => {
     }
 };
 
-/** An image's thumbnail: from the admin API with the session's token, or straight from its host. */
+/** What a `bundle:<library>/<name>` address names: a bitmap of a client template bundle. */
+const BUNDLED = new RegExp(`^${BUNDLE_SOURCE}:([^/]+)/(.+)$`);
+
+/** An image's thumbnail: from the admin API with the session's token, out of a client template bundle (`bundle:`), or straight from its host. */
 export const MediaThumb = ({ url, className, large }: { url: string | null; className?: string; large?: boolean }) => {
     const fromApi = url?.startsWith('/') ? url : null;
+    const bundled = url ? BUNDLED.exec(url) : null;
     const picture = useQuery(apiImageQuery(fromApi));
+    const fromBundle = useBundlePicture(bundled?.[1] ?? null, bundled?.[2] ?? null);
     const [ failed, setFailed ] = useState<string | null>(null);
-    const src = fromApi ? picture.data?.src : url;
-    const broken = (fromApi && picture.isError) || (!!url && failed === url);
+    const src = fromApi ? picture.data?.src : bundled ? fromBundle.url : url;
+    const broken = (fromApi && picture.isError) || (bundled && fromBundle.failed) || (!!url && failed === url);
 
     return (
         <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(var(--color-subtle)_0_25%,transparent_0_50%)] bg-[length:12px_12px]', className)}>
@@ -85,12 +93,14 @@ const sizeOf = (item: MediaImage) => [
 
 /** The image picked in the grid, large, with what it is, where it is used and the value it writes. */
 const Detail = ({ item, accept, onUse }: { item: MediaImage; accept: ImageAccept; onUse: (item: MediaImage) => void }) => {
-    const full = useMediaImage(item.id).data ?? item;
+    // A bundle's bitmap is the client's, not the media library's: nothing more to ask of it, and where it is used is not kept.
+    const bundled = item.source === BUNDLE_SOURCE;
+    const full = useMediaImage(bundled ? null : item.id).data ?? item;
     const value = valueOf(full, accept);
 
     return (
         <div className="flex flex-col gap-3" data-testid="media-detail">
-            <MediaThumb url={mediaFilePath(full)} large className="h-40 w-full border border-line" />
+            <MediaThumb url={imagePicturePath(full)} large className="h-40 w-full border border-line" />
             <div className="flex min-w-0 flex-col gap-1">
                 <span className="truncate font-mono text-ui font-medium" title={full.name}>{full.name}</span>
                 <span className="truncate text-xs text-muted" title={folderOf(full)}>{folderOf(full)}</span>
@@ -106,20 +116,25 @@ const Detail = ({ item, accept, onUse }: { item: MediaImage; accept: ImageAccept
                     ? <span className="font-mono break-all" data-testid="media-detail-value">{value}</span>
                     : <span className="text-warn">This field takes {accept.shapes.map(x => SHAPE_LABELS[x]).join(' or ')}, which this picture has no name as.</span>}
             </div>
-            <div className="flex flex-col gap-1 text-xs">
-                <span className="text-muted">{full.usedCount === 0 ? 'Used nowhere yet' : `Used ${full.usedCount === 1 ? 'once' : `${full.usedCount} times`}`}</span>
-                {full.usedOn?.slice(0, 8).map(use => (
-                    <span key={`${use.area}:${use.id}:${use.field}`} className="truncate" title={use.field}>
-                        {use.link ? <TextLink to={use.link}>{use.title}</TextLink> : use.title}
-                    </span>
-                ))}
-            </div>
+            {!bundled && (
+                <div className="flex flex-col gap-1 text-xs">
+                    <span className="text-muted">{full.usedCount === 0 ? 'Used nowhere yet' : `Used ${full.usedCount === 1 ? 'once' : `${full.usedCount} times`}`}</span>
+                    {full.usedOn?.slice(0, 8).map(use => (
+                        <span key={`${use.area}:${use.id}:${use.field}`} className="truncate" title={use.field}>
+                            {use.link ? <TextLink to={use.link}>{use.title}</TextLink> : use.title}
+                        </span>
+                    ))}
+                </div>
+            )}
             <Button icon={<Check />} disabled={!value} onClick={() => onUse(full)}>Use this</Button>
         </div>
     );
 };
 
-type Tab = 'all' | 'used' | 'recent';
+/** The media library's images (all, in use, picked lately), or one template bundle's bitmaps (`bundle:<library>`). */
+type Tab = 'all' | 'used' | 'recent' | `bundle:${string}`;
+
+const bundleTab = (library: string): Tab => `bundle:${library}`;
 
 interface PickerProps {
     accept: ImageAccept;
@@ -133,7 +148,13 @@ interface PickerProps {
 /** What the picker holds while it is open: drawn only then, so each opening starts over. */
 const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
     const area = accept.usedIn ?? accept.shapes.join(',');
-    const [ tab, setTab ] = useState<Tab>('all');
+    const bundles = useMemo(() => accept.bundles ?? [], [ accept.bundles ]);
+    // A field taking a bundle's bitmaps opens on the bundle holding the one it shows, else on its first.
+    const [ tab, setTab ] = useState<Tab>(() => {
+        const holding = bundles.find(library => value.trim().startsWith(`${library}-`));
+
+        return (holding ?? bundles[0]) ? bundleTab(holding ?? bundles[0]!) : 'all';
+    });
     const [ text, setText ] = useState('');
     const [ kinds, setKinds ] = useState<string[]>(accept.kinds ?? []);
     const [ source, setSource ] = useState('');
@@ -149,7 +170,10 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
     const gridId = useId();
     const keys = useMemo(() => [ ...new Set(accept.shapes.map(valueKeyOf)) ], [ accept.shapes ]);
     const words = text.trim();
-    const shownTab: Tab = words ? 'all' : tab;
+    // Words look through the bundle shown, else through every image.
+    const library = tab.startsWith('bundle:') ? tab.slice('bundle:'.length) : null;
+    const shownTab: Tab = (words && !library) ? 'all' : tab;
+    const bundle = useTemplateBundle(library);
 
     const search = useMediaSearch({
         // A theme's own images are found under its plugin's key too.
@@ -162,7 +186,7 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
         desc: !words,
         page: page - 1,
         size: PAGE,
-    }, shownTab !== 'recent');
+    }, shownTab === 'all' || shownTab === 'used');
     const facets = useMemo(() => ({
         kinds: Object.entries(search.data?.facets.kinds ?? {}).map(([ key, count ]) => ({ key, count })),
         sources: Object.entries(search.data?.facets.sources ?? {}).map(([ key, count ]) => ({ key, count })),
@@ -171,12 +195,23 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
     const upload = useUploadForField();
     const target = targets.find(x => x.key === targetKey) ?? targets[0];
 
+    // A bundle's bitmaps matching the words, the one the field shows first: a page of them at a time, as the library's are.
+    const bundled = useMemo(() => {
+        if (!library) return [];
+
+        const found = (bundle.data?.pictures ?? []).filter(picture => picture.name.toLowerCase().includes(words.toLowerCase()));
+        const shown = found.findIndex(picture => picture.name === value.trim());
+
+        return (shown > 0 ? [ found[shown]!, ...found.slice(0, shown), ...found.slice(shown + 1) ] : found).map(picture => bundleImageOf(library, picture));
+    }, [ library, bundle.data, words, value ]);
     const items = useMemo(() => {
+        if (library) return bundled.slice((page - 1) * PAGE, page * PAGE).filter(x => valueOf(x, accept) !== null);
+
         const listed = shownTab === 'recent' ? recentOf(area) : search.data?.items ?? [];
 
         return [ ...uploaded, ...listed.filter(x => !uploaded.some(y => y.id === x.id)) ].filter(x => valueOf(x, accept) !== null);
-    }, [ shownTab, area, search.data, uploaded, accept ]);
-    const total = shownTab === 'recent' ? items.length : search.data?.total ?? 0;
+    }, [ library, bundled, page, shownTab, area, search.data, uploaded, accept ]);
+    const total = library ? bundled.length : shownTab === 'recent' ? items.length : search.data?.total ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE));
     const at = picked ? items.findIndex(x => x.id === picked.id) : 0;
     const current = picked ?? items[0];
@@ -254,8 +289,10 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
         take([ ...event.dataTransfer.files ].filter(x => x.type.startsWith('image/')));
     };
 
-    const tabs: { key: Tab; label: string }[] = [
-        { key: 'all', label: 'All' },
+    const tabs: { key: Tab; label: string; title?: string }[] = [
+        ...bundles.map(each => ({ key: bundleTab(each), label: each, title: `Every picture in the client's ${each} bundle` })),
+        // Beside a bundle, the library's images are the ones the field can also name: the theme's own, uploaded.
+        { key: 'all', label: bundles.length ? 'Uploaded' : 'All' },
         { key: 'used', label: 'In use' },
         { key: 'recent', label: 'Recent' },
     ];
@@ -290,7 +327,7 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
                             setPicked(null);
                         }}
                         onKeyDown={event => move(event, true)}
-                        placeholder="Find by name, folder or tag"
+                        placeholder={library ? `Find in ${library} by name` : 'Find by name, folder or tag'}
                         spellCheck={false}
                         className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
                     />
@@ -315,6 +352,7 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
                     <Chip
                         key={x.key}
                         role="tab"
+                        title={x.title}
                         aria-selected={shownTab === x.key}
                         active={shownTab === x.key}
                         onClick={() => {
@@ -345,7 +383,8 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
             {accept.hint && <p className="text-xs text-muted">{accept.hint}</p>}
             <div className="grid gap-4 sm:grid-cols-[1fr_16rem]">
                 <div className="flex min-w-0 flex-col gap-2">
-                    {search.error && shownTab !== 'recent' && <p className="text-sm text-bad">The pictures couldn&apos;t be listed: {(search.error as Error).message}</p>}
+                    {search.error && (shownTab === 'all' || shownTab === 'used') && <p className="text-sm text-bad">The pictures couldn&apos;t be listed: {(search.error as Error).message}</p>}
+                    {bundle.error && library && <p className="text-sm text-bad">{`The ${library} bundle couldn't be read: ${bundle.error.message}`}</p>}
                     <ul
                         ref={grid}
                         id={gridId}
@@ -371,8 +410,9 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
                                     index === at ? 'border-accent bg-accent-soft' : valueOf(item, accept) === value.trim() ? 'border-accent/40' : 'border-line hover:border-line-strong',
                                 )}
                             >
-                                <MediaThumb url={mediaFilePath(item)} className="h-16 w-full" />
-                                <span className="w-full truncate text-center font-mono text-2xs text-muted">{item.name}</span>
+                                <MediaThumb url={imagePicturePath(item)} className="h-16 w-full" />
+                                {/* A bundle's bitmaps all start with its library's name: each is told apart by the rest. */}
+                                <span className="w-full truncate text-center font-mono text-2xs text-muted">{(item.source === BUNDLE_SOURCE) && item.sourceDetail ? item.name.slice(item.sourceDetail.length + 1) : item.name}</span>
                             </li>
                         ))}
                     </ul>
@@ -380,11 +420,13 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
                         <p className="py-6 text-center text-sm text-muted">
                             {shownTab === 'recent'
                                 ? 'Nothing picked here yet.'
-                                : search.isLoading
-                                    ? 'Loading the pictures…'
-                                    : shownTab === 'used'
-                                        ? 'No picture like this is shown anywhere yet: look under All.'
-                                        : 'No picture by that name.'}
+                                : (library ? bundle.isLoading : search.isLoading)
+                                        ? 'Loading the pictures…'
+                                        : shownTab === 'used'
+                                            ? `No picture like this is shown anywhere yet: look under ${bundles.length ? 'Uploaded' : 'All'}.`
+                                            : library && !words
+                                                ? `The ${library} bundle has no pictures.`
+                                                : 'No picture by that name.'}
                         </p>
                     )}
                     {shownTab !== 'recent' && pages > 1 && (

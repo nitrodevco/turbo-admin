@@ -156,7 +156,9 @@ export const LIBRARY_PLACEHOLDER = '${image.library.url}';
  * written, and what to offer first - the kinds of image, the plugin whose images a theme's image
  * style names, and the kind of field it is (`usedIn`), whose picks are remembered as recent.
  * `hint` says what suits it, such as a size; `folder` is the image library folder an upload goes
- * into (Habbo's own for that kind of picture, as `web_promo`).
+ * into (Habbo's own for that kind of picture, as `web_promo`). `bundles` are the client's template
+ * libraries whose bitmaps it also takes, by the name a window's `asset_uri` gives one
+ * (`habbo-toolbar-com-purse_icon`): the picker lists each, the first opened on.
  */
 export interface ImageAccept {
     shapes: FieldShape[];
@@ -165,7 +167,37 @@ export interface ImageAccept {
     usedIn?: string;
     hint?: string;
     folder?: string;
+    bundles?: string[];
 }
+
+/** The `source` of a template bundle's bitmap as the picker lists it; its `sourceDetail` is the library. */
+export const BUNDLE_SOURCE = 'bundle';
+
+/** What `MediaThumb` draws a template bundle's bitmap from: `bundle:<library>/<name>`, read out of the bundle. */
+export const bundleImageUrl = (library: string, name: string) => `${BUNDLE_SOURCE}:${library}/${name}`;
+
+/** A template bundle's bitmap, listed as the media library lists an image: written by its name. */
+export const bundleImageOf = (library: string, picture: { name: string; bytes: number }): MediaImage => ({
+    id: bundleImageUrl(library, picture.name),
+    name: picture.name,
+    path: `${library}/${picture.name}`,
+    kind: 'bitmap',
+    source: BUNDLE_SOURCE,
+    sourceDetail: library,
+    url: bundleImageUrl(library, picture.name),
+    thumbUrl: bundleImageUrl(library, picture.name),
+    width: null,
+    height: null,
+    bytes: picture.bytes,
+    modifiedUtc: null,
+    tags: [],
+    usedCount: 0,
+    values: { relative: null, catalogPicture: null, catalogIcon: null, clientImage: null, plugin: null, url: '' },
+    usedOn: null,
+});
+
+/** Where an image's picture is drawn from: the admin API's file, or a template bundle. */
+export const imagePicturePath = (image: MediaImage) => (image.source === BUNDLE_SOURCE ? image.url : mediaFilePath(image));
 
 /** The library's own value a shape is found by. */
 export const valueKeyOf = (shape: FieldShape): keyof MediaValues => (shape === 'libraryUrl' ? 'relative' : shape);
@@ -183,8 +215,11 @@ const valueIn = (image: MediaImage, key: keyof MediaValues, plugin?: string) => 
     return value === null || value === '' ? null : String(value);
 };
 
-/** The value a field of these shapes writes for an image: its first shape the image has, or null for none. */
+/** The value a field of these shapes writes for an image: its first shape the image has, or null for none; a bundle's bitmap its name, for a field taking that bundle. */
 export const valueOf = (image: MediaImage, accept: ImageAccept): string | null => {
+    if (image.source === BUNDLE_SOURCE)
+        return accept.bundles?.includes(image.sourceDetail ?? '') ? image.name : null;
+
     for (const shape of accept.shapes) {
         const value = valueIn(image, valueKeyOf(shape), accept.plugin);
 

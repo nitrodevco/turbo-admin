@@ -1,10 +1,13 @@
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ChevronRight, Type, X } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 
+import { promoImageUrl, useClientAssets } from '#/api/assets';
+import { LIBRARY_PLACEHOLDER } from '#/api/media';
 import { type PluginStyle, usePluginFonts } from '#/api/noCode';
 import { useSkinMap, useTemplateIndex, windowOf } from '#/api/windows';
 import { ImageInput } from '#/components/ImageInput';
 import { IconButton, Labeled, Select } from '#/components/ui';
+import { bundleOfPicture, bundleOfTemplate, librariesOf } from '#/lib/bundleNames';
 import { cx } from '#/lib/cx';
 import { ALIGN_H, ALIGN_V, colourValue, SCALES, setOf, skinComponentOf, withEntry, withSet } from '#/preview/patchOps';
 import { ColourField, PairParam, StylePicker, VarField } from '#/preview/VisualEditor';
@@ -59,6 +62,12 @@ const FontField = ({ theme, style, textStyle, value, disabled, onChange }: { the
         </Labeled>
     );
 };
+
+/** The variables a bitmap names its picture by, the first over the second: what Look's Picture edits, so not listed under Variables. */
+const PICTURE_VARS = [ 'asset_uri', 'bitmap_asset_name' ];
+
+/** A picture's name as a string, or undefined for none. */
+const nameIn = (value: unknown) => ((typeof value === 'string') && value.trim() ? value.trim() : undefined);
 
 /** The window types that place their children themselves (a list's rows, a grid's items): a child's own x and y do nothing. */
 const PLACES_CHILDREN = /itemlist|itemgrid|selector_list|boxsizer/;
@@ -117,7 +126,10 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
     const studio = useStudio();
     const { data: index } = useTemplateIndex();
     const skins = useSkinMap().data;
+    const assets = useClientAssets();
     const windows = useMemo(() => (index ? studioWindows(index) : []), [ index ]);
+    // Every library with a bundle of bitmaps: what a picture's name says it is in.
+    const libraries = useMemo(() => librariesOf(Object.keys(index?.templates ?? {})), [ index ]);
     const selection = studio.selection;
     const path = useMemo(() => (selection ? pathOf(selection, index) : []), [ selection, index ]);
     // A step of the way pressed edits that element, until something else is picked.
@@ -156,9 +168,16 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
     const setVars = (values.vars ?? {}) as Record<string, unknown>;
     const setParams = (values.params ?? {}) as Record<string, unknown>;
     const drawnVars = drawn?.vars ?? {};
-    const shownVars = Object.keys({ ...drawnVars, ...setVars }).filter(entry => entry !== 'font_face').sort();
+    const pictureTag = isPicture(tag);
+    const shownVars = Object.keys({ ...drawnVars, ...setVars }).filter(entry => (entry !== 'font_face') && !(pictureTag && PICTURE_VARS.includes(entry))).sort();
     const textKeys = textKeysOf(caption, indexed);
-    const picture = key === null ? undefined : bindOf(ops, key).asset;
+    // Its picture: a theme's own file the theme binds over the window's code, else a bundle's bitmap it names, else the one the client draws.
+    const bound = key === null ? undefined : nameIn(bindOf(ops, key).asset);
+    const named = PICTURE_VARS.map(entry => nameIn(setVars[entry])).find(Boolean);
+    const picture = bound ?? named ?? '';
+    const ownPicture = PICTURE_VARS.map(entry => nameIn(drawnVars[entry])).find(Boolean);
+    // The bundle of the template it is in first (the picker opens on it), then those its pictures are in.
+    const pictureBundles = [ ...new Set([ bundleOfTemplate(template), ...[ picture, ownPicture ].map(each => (each ? bundleOfPicture(each, libraries) : null)) ]) ].filter(each => each !== null);
     // A text style a theme property names (a frame's title, the regular text): its font is the theme's, for every text in it.
     const textStyle = String(setVars.text_style ?? drawnVars.text_style ?? ((tag === 'frame') && (key === '') ? 'u_frame_title' : ''));
     const styleFont = studio.styles.find(entry => (entry.type === 'font') && (entry.variable[0] === 'text.styles.overrides') && (entry.variable[1] === textStyle));
@@ -238,7 +257,7 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
                             <Toggle label="Hidden" checked={hidden} disabled={disabled} onChange={on => set('hidden', on === ownHidden ? undefined : on)} />
                         </Section>
                     )}
-                    {(showColour || showSkin || isPicture(tag)) && (
+                    {(showColour || showSkin || pictureTag) && (
                         <Section title="Look">
                             {showColour && <ColourField label={key === '' && tag === 'frame' ? 'Window colour' : 'Colour'} value={colourValue(values.color ?? null)} own={drawnColour} onChange={argb => set('color', argb)} onReset={() => set('color', undefined, 'color-reset')} />}
                             {showSkin && (
@@ -246,13 +265,28 @@ export const Inspector = ({ editor }: { editor: WindowEditor }) => {
                                     <StylePicker tag={tag} value={style} onChange={next => set('style', next === ownStyle ? undefined : next)} />
                                 </Labeled>
                             )}
-                            {isPicture(tag) && (
+                            {pictureTag && (
                                 <Labeled label="Picture">
                                     <ImageInput
-                                        value={typeof picture === 'string' ? picture : ''}
+                                        value={picture}
+                                        own={ownPicture}
                                         disabled={disabled}
-                                        onChange={next => setOps(withBind(ops, key, 'asset', next || undefined), 'asset')}
-                                        accept={{ shapes: [ 'plugin' ], plugin: studio.theme, usedIn: 'theme.patch' }}
+                                        onChange={(next) => {
+                                            const value = next.trim();
+
+                                            // Picking the one it draws of its own, while the theme sets none, changes nothing.
+                                            if (!picture && (value === ownPicture)) return;
+
+                                            // A bundle's bitmap is named as the template names one (the client keeps it as it stands);
+                                            // a theme's file is bound over the window's code, read beside the theme's files.
+                                            const bundled = !!value && (bundleOfPicture(value, libraries) !== null);
+                                            const unbound = withBind(ops, key, 'asset', (value && !bundled) ? value : undefined);
+                                            const unnamed = withEntry(unbound, key, 'vars', 'bitmap_asset_name', undefined);
+
+                                            setOps(withEntry(unnamed, key, 'vars', 'asset_uri', bundled ? value : undefined), 'asset');
+                                        }}
+                                        accept={{ shapes: [ 'plugin' ], plugin: studio.theme, usedIn: 'theme.patch', bundles: pictureBundles }}
+                                        resolve={value => (value.startsWith(LIBRARY_PLACEHOLDER) ? promoImageUrl(assets, value.slice(LIBRARY_PLACEHOLDER.length)) : /^(https?:)?\/\//i.test(value) ? value : null)}
                                         title={`The picture of ${key || 'the window'}`}
                                     />
                                 </Labeled>

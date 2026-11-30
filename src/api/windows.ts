@@ -1,6 +1,8 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { openZip } from '#/lib/zip';
+import { WINDOW_MANAGER } from '#/lib/bundleNames';
+import { openZip, type ZipArchive } from '#/lib/zip';
+import { dataUrlOf } from '#/preview/images';
 
 import { useClientAssets } from './assets';
 import { api } from './client';
@@ -98,8 +100,84 @@ export const readWindowsAgain = async (queryClient: QueryClient) => {
     queryClient.setQueryData([ 'client', 'windows', 'skins' ], skins);
 };
 
-/** The library holding the theme sheet the skins' sprites are cut from. */
-const THEME_LIBRARY = 'habbo-window-manager-com';
+/** One bitmap of a template bundle: its asset name, as a window's `asset_uri` names it, and its size in bytes. */
+export interface BundlePicture {
+    name: string;
+    bytes: number;
+}
+
+/**
+ * A library's template bundle as the client loads it (turbo-cloud `ClientTemplates`): its files, and
+ * the bitmaps among them, each `<name>.png` named `<library>-<asset>` after the library it is in.
+ */
+export interface TemplateBundle {
+    library: string;
+    zip: ZipArchive;
+    /** Its bitmaps by name. */
+    pictures: BundlePicture[];
+    has: (name: string) => boolean;
+}
+
+/** A library's bundle, read once from where the client loads it (`asset.bundles.templates`, `template` its address). */
+const templateBundleQuery = (template: string, library: string | null) => ({
+    queryKey: [ 'client', 'windows', 'bundle', template, library ],
+    queryFn: async (): Promise<TemplateBundle> => {
+        const response = await fetch(template.replaceAll('%libname%', library!));
+
+        if (!response.ok) throw new Error(`The client's ${library} bundle answered ${response.status}.`);
+
+        const zip = openZip(await response.arrayBuffer());
+        const pictures = zip.names
+            .filter(file => file.startsWith(`${library}-`) && file.endsWith('.png'))
+            .map(file => ({ name: file.slice(0, -'.png'.length), bytes: zip.size(file) ?? 0 }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        const names = new Set(pictures.map(picture => picture.name));
+
+        return { library: library!, zip, pictures, has: name => names.has(name) };
+    },
+    enabled: !!template && !!library,
+    ...FOREVER,
+    refetchOnWindowFocus: false,
+});
+
+/**
+ * Reads a library's bundle with the one query every reader of it shares: a bundle is fetched once,
+ * however many pictures, sheets and lists are read from it. Null while the bundle's address isn't known.
+ */
+export const useTemplateBundleReader = () => {
+    const queryClient = useQueryClient();
+    const template = useClientAssets()?.templates ?? '';
+
+    return { template, read: (library: string) => queryClient.fetchQuery(templateBundleQuery(template, library)) };
+};
+
+/** A library's template bundle: its bitmaps, to list and draw. Disabled for no library. */
+export const useTemplateBundle = (library: string | null) => useQuery(templateBundleQuery(useClientAssets()?.templates ?? '', library));
+
+/**
+ * One bitmap of a library's bundle as a data url, and whether the bundle has none by that name (or
+ * cannot be read): `url` is null while it loads.
+ */
+export const useBundlePicture = (library: string | null, name: string | null) => {
+    const bundle = useTemplateBundle(library);
+    const has = !!name && !!bundle.data?.has(name);
+    const picture = useQuery({
+        queryKey: [ 'client', 'windows', 'bundle-picture', library, name ],
+        queryFn: async () => {
+            const data = await bundle.data!.zip.read(`${name}.png`);
+
+            if (!data) throw new Error(`The ${library} bundle has no ${name}.png.`);
+
+            return dataUrlOf(new Blob([ data as BlobPart ], { type: 'image/png' }));
+        },
+        enabled: has,
+        staleTime: Infinity,
+        gcTime: 10 * 60_000,
+        retry: false,
+    });
+
+    return { url: picture.data ?? null, failed: bundle.isError || (!!bundle.data && !has) || picture.isError };
+};
 
 /** The theme sheet (`theme.png`) as an image url, and each sprite's place on it (`theme_spritesheet.json`). */
 export interface ThemeSheet {
@@ -113,19 +191,15 @@ export interface ThemeSheet {
  * bundle's address isn't known; an error when it can't be read.
  */
 export const useThemeSheet = () => {
-    const template = useClientAssets()?.templates ?? '';
+    const bundles = useTemplateBundleReader();
 
     return useQuery({
-        queryKey: [ 'client', 'windows', 'sheet', template ],
+        queryKey: [ 'client', 'windows', 'sheet', bundles.template ],
         queryFn: async (): Promise<ThemeSheet> => {
-            const response = await fetch(template.replaceAll('%libname%', THEME_LIBRARY));
-
-            if (!response.ok) throw new Error(`The client's ${THEME_LIBRARY} bundle answered ${response.status}.`);
-
-            const zip = openZip(await response.arrayBuffer());
+            const { zip } = await bundles.read(WINDOW_MANAGER);
             const [ png, sheet ] = await Promise.all([ zip.read('theme.png'), zip.read('theme_spritesheet.json') ]);
 
-            if (!png || !sheet) throw new Error(`The client's ${THEME_LIBRARY} bundle has no theme sheet.`);
+            if (!png || !sheet) throw new Error(`The client's ${WINDOW_MANAGER} bundle has no theme sheet.`);
 
             const frames = (JSON.parse(new TextDecoder().decode(sheet)) as { frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }> }).frames;
 
@@ -135,7 +209,7 @@ export const useThemeSheet = () => {
                 frames: Object.fromEntries(Object.entries(frames).map(([ name, { frame } ]) => [ name, frame ])),
             };
         },
-        enabled: !!template,
+        enabled: !!bundles.template,
         ...FOREVER,
         refetchOnWindowFocus: false,
     });
