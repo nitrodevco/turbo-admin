@@ -10,13 +10,14 @@ const typing = (target: EventTarget | null) => (target instanceof Element) && !!
 /**
  * The studio's canvas, as nitro-studio's template editor's: an endless dotted space what is drawn
  * sits in, moved and zoomed as a design tool's is. The wheel moves it (Shift sideways), Ctrl+wheel
- * or a pinch zooms at the pointer; a drag on its empty space, the middle button or Space held moves
+ * or a pinch zooms at the pointer, a fixed zoom at a time (`ZOOM_STEPS`, so the client's pixels stay
+ * sharp); a drag on its empty space, the middle button or Space held moves
  * it, as one finger on empty space does and two fingers pinch. The dots move and scale with it. What
  * is drawn (`children`) sits at the pan and draws itself at the zoom; a window's board, marked
  * `data-canvas-solid`, takes its own presses.
  */
 export const CanvasViewport = ({ canvas, children, className }: { canvas: CanvasViewState; children: ReactNode; className?: string }) => {
-    const { view, setView, viewport, content, zoomTo, refit } = canvas;
+    const { view, setView, viewport, content, zoomBy, refit } = canvas;
     const [ spaceHeld, setSpaceHeld ] = useState(false);
     const [ panning, setPanning ] = useState(false);
     // The fingers on the canvas, by pointer: two of them pinch.
@@ -59,7 +60,8 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
         return () => observer.disconnect();
     }, [ viewport, refit ]);
 
-    // The wheel: moves the canvas, or with Ctrl (a trackpad's pinch is one) zooms at the pointer. Not passive, so the page does not scroll.
+    // The wheel: moves the canvas, or with Ctrl (a trackpad's pinch is one) zooms at the pointer, a step per notch of a
+    // mouse wheel (a pixel notch is 100, a line notch 3). Not passive, so the page does not scroll.
     useEffect(() => {
         const element = viewport.current;
 
@@ -71,7 +73,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
             const scale = event.deltaMode === 1 ? 16 : 1;
 
             if (event.ctrlKey || event.metaKey) {
-                zoomTo(was => was * Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0025)), { x: event.clientX, y: event.clientY });
+                zoomBy(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.1 : 0.0025)), { x: event.clientX, y: event.clientY });
 
                 return;
             }
@@ -85,7 +87,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
         element.addEventListener('wheel', wheel, { passive: false });
 
         return () => element.removeEventListener('wheel', wheel);
-    }, [ viewport, setView, zoomTo ]);
+    }, [ viewport, setView, zoomBy ]);
 
     // The fingers are followed wherever they go, for a pinch begun on the canvas.
     useEffect(() => {
@@ -148,7 +150,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
 
             const now = measure();
 
-            zoomTo(was => was * (now.distance / last.distance), now.middle);
+            zoomBy(now.distance / last.distance, now.middle);
             setView(was => ({ ...was, pan: { x: was.pan.x + now.middle.x - last.middle.x, y: was.pan.y + now.middle.y - last.middle.y } }));
             last = now;
         };

@@ -3,9 +3,9 @@ import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { cx } from '#/lib/cx';
 
 import { MenuItem, MenuRule, Popover } from './Popover';
-import { MENU_ZOOMS, type ZoomAction } from './zoom';
+import { ZOOM_STEPS, type ZoomAction } from './zoom';
 
-/** The canvas bars' zoom: the zoom drawn, and in its menu zoom in and out, Fit, and the named zooms. */
+/** The canvas bars' zoom: the zoom drawn, and in its menu zoom in and out, Fit, and every zoom the canvas rests on. */
 export const ZoomMenu = ({ zoom, onZoom }: { zoom: number; onZoom: (action: ZoomAction) => void }) => (
     <Popover
         align="right"
@@ -38,7 +38,7 @@ export const ZoomMenu = ({ zoom, onZoom }: { zoom: number; onZoom: (action: Zoom
                     }}
                 />
                 <MenuRule />
-                {MENU_ZOOMS.map(step => (
+                {ZOOM_STEPS.map(step => (
                     <MenuItem
                         key={step}
                         icon={Math.abs(zoom - step) < 0.001 ? <span className="size-1.5 rounded-full bg-accent" /> : null}
