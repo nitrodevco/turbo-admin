@@ -68,6 +68,8 @@ export interface HotelPatchesResponse {
     key: string;
     patches: HotelPatch[];
     canManage: boolean;
+    /** Where clients load the plugin's files: what a relative picture its patches bind is read against, in a preview's draft too. */
+    base: string | null;
 }
 
 const stylesKey = (key: string) => [ 'plugins', key, 'styles' ];

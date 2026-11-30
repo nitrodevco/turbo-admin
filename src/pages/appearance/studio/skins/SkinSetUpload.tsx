@@ -226,7 +226,7 @@ export const SkinSetUpload = ({ skins, target, canManage }: { skins: SkinMap; ta
                     const extension = /\.[a-z0-9]+$/i.exec(file.file.name)?.[0].toLowerCase() ?? '.png';
                     const image = await uploadPluginImage(target, file.file, `${file.target!.overlay.split('/').pop()}${extension}`);
 
-                    set[file.target!.overlay] = image.url ?? `/gamedata/plugins/${target}/${image.path}`;
+                    set[file.target!.overlay] = image.url ?? `/gamedata/plugins/${target}/assets/${image.path}`;
                     setApplying(`Uploading ${++done} of ${matched.length}...`);
                 }
             }));

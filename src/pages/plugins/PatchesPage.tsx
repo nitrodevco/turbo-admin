@@ -68,7 +68,7 @@ const PatchEditor = ({ patch, onDone }: { patch: HotelPatch | null; onDone: () =
     // The working-on theme's patch file as players would get it with this draft saved: its other patches that are on, and this one.
     const others = hotel?.patches.filter(other => !other.disabled && other.id !== patch?.id).map(other => ({ template: other.template, ops: other.ops, order: other.order })) ?? [];
     const draft = (!problem && pasted && hotel)
-        ? { patches: { [hotel.key]: { patches: [ ...others, { template: patched, ops: pasted.ops, order: order === '' ? null : Number(order) } ] } } }
+        ? { patches: { [hotel.key]: { patches: [ ...others, { template: patched, ops: pasted.ops, order: order === '' ? null : Number(order) } ], ...(hotel.base ? { base: hotel.base } : {}) } } }
         : undefined;
     const list = (!problem && pasted) ? (pasted.ops as unknown[]) : null;
     const history = useOpsHistory(list ?? [], useCallback((next: unknown[]) => setOps(JSON.stringify(next, null, 2)), []));

@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
 import { useSaveText } from '#/api/gamedata';
-import { type HotelPatch, type PluginStyle, usePatches, usePluginFonts, usePluginImages, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
+import { type HotelPatch, type PluginStyle, usePatches, usePluginFonts, usePluginStyles, useRemovePatch, useSavePatch, useStyleChange, useThemeTexts, useThemeTextsChange } from '#/api/noCode';
 import { readWindowsAgain, useSkinMap, useTemplateIndex } from '#/api/windows';
 import { styleDraft, windowOfStyle } from '#/appearance/styleValues';
 import { folderOf, useWorkingOn } from '#/appearance/workingOn';
@@ -167,9 +167,8 @@ export const ThemeStudioPage = () => {
     const { data: patchData, error: patchError } = usePatches(theme);
     const { data: read } = usePluginStyles(theme);
     const ownFonts = usePluginFonts(theme).data?.fonts;
-    // Where the theme's files are as clients load them, from one of its pictures: what a relative picture in a draft is read beside.
-    const ownImage = usePluginImages(theme).data?.images.find(image => image.url?.includes(image.path));
-    const filesBase = ownImage?.url ? ownImage.url.slice(0, ownImage.url.indexOf(ownImage.path)) : undefined;
+    // Where the theme's files are as clients load them: what a relative picture in a draft is read against.
+    const filesBase = patchData?.base ?? undefined;
     const hotelFonts = usePluginFonts('hotel').data?.fonts;
     const fonts = useMemo(() => [ ...(ownFonts ?? []), ...(theme === 'hotel' ? [] : hotelFonts ?? []) ], [ ownFonts, hotelFonts, theme ]);
     // A theme's own file: each value is its default, its own where it names one (as Style properties had it).
