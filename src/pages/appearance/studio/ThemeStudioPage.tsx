@@ -47,11 +47,10 @@ import { SkinList } from './skins/SkinList';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
-import { WindowPatches } from './WindowPatches';
 import { HUD_WINDOW, studioWindows, templateName } from './windows';
 
-/** The inspector's tabs: the picked element, the theme's own settings, everything it changes, and the patches on what is drawn. */
-const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' }, { value: 'patches', label: 'Patches' } ];
+/** The inspector's tabs: the picked element, the theme's own settings, and everything it changes (the patches on what is drawn first). */
+const TABS = [ { value: 'design', label: 'Design' }, { value: 'settings', label: 'Theme settings' }, { value: 'changes', label: 'Changes' } ];
 
 /** How long after a change the draft is written into the browser: a run of typing is written once. */
 const KEEP_DELAY_MS = 400;
@@ -131,7 +130,9 @@ export const ThemeStudioPage = () => {
     const working = useWorkingOn();
     const theme = working.key;
     const intoTheme = !working.hotel;
-    const tab = TABS.some(each => each.value === params.get('tab')) ? params.get('tab')! : 'design';
+    // Patches was a tab of its own: what it showed heads Changes now.
+    const askedTab = params.get('tab') === 'patches' ? 'changes' : params.get('tab');
+    const tab = TABS.some(each => each.value === askedTab) ? askedTab! : 'design';
     const asked = params.get('window');
     // The skins on the canvas in place of a window (`?skin=`: every picture, a part's styles or one style), while no window is open.
     const askedSkin = params.get('skin');
@@ -578,11 +579,10 @@ export const ThemeStudioPage = () => {
     // A part's layers shown: the way back to the window (drawn again, nothing picked in the part), unless it has no layers of its own (the room screen's pieces while it is drawn).
     const backToWindow = !!part || (!!layered && (layered.tree.template !== windowId) && ownLayers);
     const layerCount = layered ? walk(layered.tree.roots).length : 0;
-    // The Patches tab: the theme's saved patches on what is drawn, its unsaved ops there, and the parts drawn inside the window it changes too.
+    // Changes' head: the theme's saved patches on what is drawn, and its unsaved ops there.
     const ownPatches = drawn ? patches.filter(patch => patch.template === drawn) : [];
     const draftOps = drawn ? draft.patches[drawn] : undefined;
     const savedOn = drawn ? patchOn(patches, drawn) : undefined;
-    const changedInside = part ? [] : (shownWindow?.parts ?? []).filter(each => patched.has(each)).map(each => ({ id: each, name: templateName(index, windows, each) })).sort((a, b) => a.name.localeCompare(b.name));
     const panes: Pane[] = windowId ? [ 'windows', 'skins', 'layers', 'canvas', 'inspector' ] : skin ? [ 'windows', 'skins', 'canvas', 'inspector' ] : [ 'windows', 'skins', 'inspector' ];
 
     return (
@@ -835,7 +835,7 @@ export const ThemeStudioPage = () => {
                                             onClick={() => setParam({ tab: each.value === 'design' ? null : each.value })}
                                             className={cx('h-7 rounded-md px-2 text-[12px] font-medium whitespace-nowrap transition-colors', tab === each.value ? 'bg-subtle text-ink' : 'text-muted hover:text-ink')}
                                         >
-                                            {(each.value === 'patches') && ownPatches.length ? `${each.label} · ${ownPatches.length}` : each.label}
+                                            {each.label}
                                         </button>
                                     ))}
                                 </div>
@@ -860,41 +860,16 @@ export const ThemeStudioPage = () => {
                                         </>
                                     )}
                                     {tab === 'settings' && <ThemeSettings fonts={fonts} onWindow={showWindowOf} />}
-                                    {tab === 'changes' && <ChangesTab index={index} windows={windows} patches={patches} draft={draft} onJump={pickWindow} />}
-                                    {tab === 'patches' && (drawn
-                                        ? (
-                                                <>
-                                                    {draftOps && (
-                                                        <p className="mx-3 mt-3 rounded-md bg-accent-soft px-2 py-1.5 text-[11.5px] text-accent" data-testid="patches-unsaved">
-                                                            {draftOps.length
-                                                                ? `Unsaved: Save writes ${plural(draftOps.length, 'op')} into ${savedOn ? `"${savedOn.name || 'Unnamed patch'}"` : 'a new patch'}.`
-                                                                : 'Unsaved: Save takes the theme\'s patches on it away.'}
-                                                        </p>
-                                                    )}
-                                                    <WindowPatches id={drawn} theme={theme} own={ownPatches} />
-                                                    {changedInside.length > 0 && (
-                                                        <div className="px-3 pt-3">
-                                                            <p className="text-xs font-medium">Drawn inside it, changed too</p>
-                                                            <ul className="mt-1 flex flex-col">
-                                                                {changedInside.map(each => (
-                                                                    <li key={each.id}>
-                                                                        <button type="button" title={`${each.id}: draw it, with its patches`} onClick={() => showWindow(drawn, each.id)} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[12px] hover:bg-subtle">
-                                                                            <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                                                                            <span className="min-w-0 flex-1 truncate">{each.name}</span>
-                                                                        </button>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        </div>
-                                                    )}
-                                                    <p className="p-3 text-xs text-muted">
-                                                        {'Turn a patch off, remove it or edit its ops on '}
-                                                        <TextLink inline to="/appearance/patches">Template patches</TextLink>
-                                                        .
-                                                    </p>
-                                                </>
-                                            )
-                                        : <p className="p-6 text-center text-[12px] text-muted">{skin ? 'A skin takes no patch: its art is replaced under Sprites, on the Design tab.' : 'Pick a window on the left: the patches on it are listed here.'}</p>)}
+                                    {tab === 'changes' && (
+                                        <ChangesTab
+                                            index={index}
+                                            windows={windows}
+                                            patches={patches}
+                                            draft={draft}
+                                            focus={windowId && drawn ? { window: windowId, template: drawn, own: ownPatches, savedOn, draftOps, parts: shownWindow?.parts ?? [], onDraw: inside => showWindow(windowId, inside) } : undefined}
+                                            onJump={pickWindow}
+                                        />
+                                    )}
                                 </div>
                             </aside>
                         </div>

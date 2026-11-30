@@ -54,7 +54,7 @@ const OwnPatch = ({ patch, issues }: { patch: HotelPatch; issues: readonly Plugi
 /**
  * The patches on a window (or a part drawn inside one): the theme worked on's own as they stand,
  * then each other loaded plugin's, with what players' clients report of them. The Theme studio's
- * Patches tab.
+ * Changes tab, for what the canvas draws.
  */
 export const WindowPatches = ({ id, theme, own }: {
     /** The template the patches are on. */
@@ -73,7 +73,7 @@ export const WindowPatches = ({ id, theme, own }: {
                 {own.map(patch => <OwnPatch key={patch.id} patch={patch} issues={issues} />)}
                 {others.map(plugin => <PluginWindowPatches key={plugin.key} plugin={plugin} id={id} />)}
             </ul>
-            {own.length === 0 && <p className="px-3 pt-3 text-xs text-muted">The theme worked on doesn&apos;t change this window.</p>}
+            {own.length === 0 && <p className="px-3 pt-3 text-xs text-muted">The theme worked on has no saved patch on it.</p>}
         </>
     );
 };
