@@ -338,6 +338,8 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
             <div className="relative origin-top-left" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
                 <iframe ref={frame} src={url} title="The window in the game" style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }} className="block border-0" />
                 {overlay && !base && <div className="pointer-events-none absolute inset-0">{overlay}</div>}
+                {/* Habbo's own on an editor's canvas: nothing to pick, and the wheel and a pinch stay the canvas's, not the frame's. */}
+                {overlay && base && <div className="absolute inset-0" />}
             </div>
         </div>
     );

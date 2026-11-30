@@ -24,7 +24,7 @@ const PILL = 'pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1
 /**
  * What floats at the canvas's foot, as in nitro-studio's template editor: with elements picked, what
  * is most often done to them (duplicate, copy, paste, delete, let go), so none of it needs a key to
- * be found; with none, the keys worth knowing; showing Habbo's own, that there is nothing to edit.
+ * be found; with none, the keys worth knowing (`CanvasHints`); showing Habbo's own, that there is nothing to edit.
  */
 export const CanvasBar = ({ editor, canEdit, base }: { editor: WindowEditor; canEdit: boolean; base: boolean }) => {
     const count = editor.selected.filter(each => each.key !== '').length;
@@ -52,28 +52,20 @@ export const CanvasBar = ({ editor, canEdit, base }: { editor: WindowEditor; can
         );
     }
 
-    return (
-        <div className={cx(PILL, 'pointer-events-none gap-3 px-3 py-1.5 text-[11px] whitespace-nowrap text-muted max-lg:hidden')}>
-            <span>
-                <Kbd>Click</Kbd>
-                {' pick'}
-            </span>
-            <span>
-                <Kbd>Shift</Kbd>
-                {' add'}
-            </span>
-            <span>
-                <Kbd>Drag</Kbd>
-                {' box-pick'}
-            </span>
-            <span>
-                <Kbd>Ctrl</Kbd>
-                {' scroll to zoom'}
-            </span>
-            <span>
-                <Kbd>Shift 1</Kbd>
-                {' fit'}
-            </span>
-        </div>
-    );
+    return <CanvasHints hints={WINDOW_HINTS} />;
 };
+
+/** The keys worth knowing on a window's canvas. */
+const WINDOW_HINTS: [ string, string ][] = [ [ 'Click', 'pick' ], [ 'Shift', 'add' ], [ 'Drag', 'box-pick' ], [ 'Space drag', 'move' ], [ 'Ctrl wheel', 'zoom' ], [ 'Shift 1', 'fit' ] ];
+
+/** The keys worth knowing, floating at the canvas's foot: each key, and what it does. */
+export const CanvasHints = ({ hints }: { hints: readonly [ string, string ][] }) => (
+    <div className={cx(PILL, 'pointer-events-none gap-3 px-3 py-1.5 text-[11px] whitespace-nowrap text-muted max-lg:hidden')}>
+        {hints.map(([ key, does ]) => (
+            <span key={key}>
+                <Kbd>{key}</Kbd>
+                {` ${does}`}
+            </span>
+        ))}
+    </div>
+);

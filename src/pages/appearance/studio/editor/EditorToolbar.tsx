@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, Grid3x3, History, Keyboard, Magnet, Minus, MoreHorizontal, PenTool, Plus, Redo2, Save, SquareDashed, Tag, Type, Undo2 } from 'lucide-react';
+import { ChevronDown, Eye, Grid3x3, History, Keyboard, Magnet, MoreHorizontal, PenTool, Plus, Redo2, Save, SquareDashed, Tag, Type, Undo2 } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 
 import { Button, Select } from '#/components/ui';
@@ -10,9 +10,10 @@ import { AreaBadge } from '../AreaBadge';
 import type { DraftHistory } from '../studio';
 import { PALETTE_MIME } from './EditorOverlay';
 import { kindColour } from './kinds';
-import { MenuItem, MenuRule, MenuToggle, Popover } from './Popover';
+import { MenuRule, MenuToggle, Popover } from './Popover';
 import { PALETTE, type WindowEditor } from './useWindowEditor';
-import { ZOOM_STEPS, zoomStep } from './zoom';
+import type { ZoomAction } from './zoom';
+import { ZoomMenu } from './ZoomMenu';
 
 const GRIDS = [ 0, 2, 5, 8, 10, 16, 20 ];
 
@@ -71,10 +72,9 @@ interface EditorToolbarProps {
     onView: (view: EditorView) => void;
     canEdit: boolean;
     history: Pick<DraftHistory, 'undo' | 'redo' | 'canUndo' | 'canRedo'>;
-    /** The zoom drawn, and the one chosen ("fit" or a number). */
+    /** The canvas's zoom, and a zoom picked (in, out, Fit, or a zoom by name). */
     zoom: number;
-    zoomChoice: string;
-    onZoom: (choice: string) => void;
+    onZoom: (action: ZoomAction) => void;
     states: readonly DesignState[];
     state: string | undefined;
     onState: (state: string) => void;
@@ -90,7 +90,7 @@ interface EditorToolbarProps {
  * undo and redo; then the state the window is drawn in, the keys, how the canvas is drawn (the
  * debug drawing, snapping, the grid), the zoom, the rest under "…", and Save.
  */
-export const EditorToolbar = ({ name, area, window, unsaved, base, onBase, editor, view, onView, canEdit, history, zoom, zoomChoice, onZoom, states, state, onState, saving, onSave, more }: EditorToolbarProps) => (
+export const EditorToolbar = ({ name, area, window, unsaved, base, onBase, editor, view, onView, canEdit, history, zoom, onZoom, states, state, onState, saving, onSave, more }: EditorToolbarProps) => (
     <div role="toolbar" aria-label="Window editor" className="@container no-scrollbar flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 @max-lg:hidden">
             {area && <AreaBadge area={area} window={window} />}
@@ -221,52 +221,7 @@ export const EditorToolbar = ({ name, area, window, unsaved, base, onBase, edito
                     </div>
                 )}
             </Popover>
-            <Popover
-                align="right"
-                className="w-48 p-1.5"
-                trigger={(open, toggle) => (
-                    <button
-                        type="button"
-                        title="Zoom"
-                        aria-label={`Zoom: ${Math.round(zoom * 100)}%`}
-                        aria-expanded={open}
-                        onClick={toggle}
-                        className={cx('flex h-8 w-16 shrink-0 items-center justify-center gap-0.5 rounded-md text-[12px] font-medium tabular-nums transition-colors', open ? 'bg-subtle' : 'hover:bg-subtle')}
-                    >
-                        {`${Math.round(zoom * 100)}%`}
-                        <ChevronDown className="size-3 text-muted" />
-                    </button>
-                )}
-            >
-                {close => (
-                    <div role="menu" aria-label="Zoom">
-                        <MenuItem icon={<Plus />} label="Zoom in" hint="Ctrl wheel" onClick={() => onZoom(String(zoomStep(zoom, 1) ?? zoom))} />
-                        <MenuItem icon={<Minus />} label="Zoom out" onClick={() => onZoom(String(zoomStep(zoom, -1) ?? zoom))} />
-                        <MenuItem
-                            icon={<span className="text-[9px] font-bold">FIT</span>}
-                            label="Fit"
-                            hint="Shift 1"
-                            onClick={() => {
-                                onZoom('fit');
-                                close();
-                            }}
-                        />
-                        <MenuRule />
-                        {ZOOM_STEPS.map(step => (
-                            <MenuItem
-                                key={step}
-                                icon={zoomChoice === String(step) ? <span className="size-1.5 rounded-full bg-accent" /> : null}
-                                label={`${step * 100}%`}
-                                hint={step === 1 ? 'Shift 0' : undefined}
-                                onClick={() => {
-                                    onZoom(String(step));
-                                    close();
-                                }}
-                            />
-                        ))}
-                    </div>
-                )}
-            </Popover>
+            <ZoomMenu zoom={zoom} onZoom={onZoom} />
             <Divider />
             <Popover
                 align="right"

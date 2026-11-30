@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { AppWindow, Copy, Frame, History, Layers as LayersIcon, Paintbrush, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type DataWindowFile, dataWindowNameOf, type DataWindowTemplate, dataWindowTemplateId, usePluginWindows, useRemoveWindow, useSaveWindow } from '#/api/dataWindows';
@@ -19,15 +19,15 @@ import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
-import { useSize } from '#/lib/width';
 import { type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
 import { ChangesTab } from './ChangesTab';
 import { DataWindowCard } from './DataWindowCard';
 import { OWN_WINDOWS_AREA, ownWindowFiles, windowNameOf, withOwnWindows } from './dataWindows';
 import { clearDraft, readDraft, writeDraft } from './drafts';
-import { CanvasBar } from './editor/CanvasBar';
+import { CanvasBar, CanvasHints } from './editor/CanvasBar';
 import { CanvasMenu } from './editor/CanvasMenu';
+import { CanvasViewport } from './editor/CanvasViewport';
 import { EditorOverlay } from './editor/EditorOverlay';
 import { EditorToolbar, type EditorView } from './editor/EditorToolbar';
 import { Layers } from './editor/Layers';
@@ -36,7 +36,7 @@ import type { Picked } from './editor/picked';
 import { MenuItem, MenuRule } from './editor/Popover';
 import { walk } from './editor/tree';
 import { useWindowEditor } from './editor/useWindowEditor';
-import { zoomStep } from './editor/zoom';
+import { useCanvasView, type ZoomAction, zoomStep } from './editor/zoom';
 import { Inspector } from './Inspector';
 import { Section } from './inspector/fields';
 import { NewWindowDialog } from './NewWindowDialog';
@@ -44,6 +44,8 @@ import { useReplacing } from './skins/replacing';
 import { SkinCanvas } from './skins/SkinCanvas';
 import { SkinInspector } from './skins/SkinInspector';
 import { SkinList } from './skins/SkinList';
+import { ALL_PICTURES, skinView } from './skins/skinParts';
+import { SkinToolbar } from './skins/SkinToolbar';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
 import { WindowList } from './WindowList';
@@ -59,9 +61,14 @@ const KEEP_DELAY_MS = 400;
 const DESKTOP_WIDTH = 1008;
 const DESKTOP_HEIGHT = 640;
 
-/** Around the board on the canvas (its padding), and the board's name over it: what "Fit" leaves. */
-const CANVAS_PADDING = 32;
-const BOARD_LABEL = 24;
+/** How wide the skins are laid out on the canvas (their styles wrap within it), which "Fit" fits across it. */
+const SKIN_BOARD_WIDTH = 960;
+
+/** The keys worth knowing on the skins' canvas. */
+const SKIN_HINTS: [ string, string ][] = [ [ 'Click', 'pick' ], [ 'Drag', 'move' ], [ 'Wheel', 'move' ], [ 'Ctrl wheel', 'zoom' ], [ 'Shift 1', 'fit' ] ];
+
+/** The dotted board a canvas with nothing to move draws on: the moving canvas's, still. */
+const STILL_DOTS = { backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' };
 
 /** Below a wide screen the editor's columns are panes, one shown at a time (`PaneBar`), as nitro-studio's are. */
 type Pane = 'windows' | 'skins' | 'layers' | 'canvas' | 'inspector';
@@ -172,19 +179,15 @@ export const ThemeStudioPage = () => {
     const unsaved = draftCount(draft);
     const [ selection, setSelection ] = useState<StudioSelection | null>(null);
     const [ rects, setRects ] = useState<DesignRects | null>(null);
-    const [ zoomChoice, setZoomChoice ] = useState('fit');
     const [ base, setBase ] = useState(false);
     // The element pointed at, on the canvas or in Layers; the canvas's right-click menu, where it opened.
     const [ hovered, setHovered ] = useState<Picked | null>(null);
     const [ menu, setMenu ] = useState<{ x: number; y: number } | null>(null);
     // The theme whose kept draft was answered (brought back, discarded, or replaced by a change made here): offered no more.
     const [ answered, setAnswered ] = useState<string | null>(null);
-    const [ canvas, measureCanvas ] = useSize();
-    const canvasElement = useRef<HTMLDivElement | null>(null);
-    const canvasRef = useCallback((element: HTMLDivElement | null) => {
-        canvasElement.current = element;
-        measureCanvas(element);
-    }, [ measureCanvas ]);
+    // The canvas's zoom and pan, as nitro-studio's editor keeps them.
+    const canvasView = useCanvasView();
+    const zoom = canvasView.view.zoom;
     // From a laptop up the editor reaches the window's bottom, its columns scrolling inside it.
     const fill = useFillHeight<HTMLDivElement>();
     const [ creating, setCreating ] = useState(false);
@@ -208,8 +211,6 @@ export const ThemeStudioPage = () => {
     const [ saving, setSaving ] = useState(false);
     const patches = useMemo(() => patchData?.patches ?? [], [ patchData ]);
     const canManage = !!patchData?.canManage;
-    const fitted = Math.min(1, canvas.width > 0 ? (canvas.width - (CANVAS_PADDING * 2)) / DESKTOP_WIDTH : 1, canvas.height > 0 ? (canvas.height - (CANVAS_PADDING * 2) - BOARD_LABEL) / DESKTOP_HEIGHT : 1);
-    const zoom = zoomChoice === 'fit' ? Math.max(0.2, fitted) : Number(zoomChoice);
     // The pane picked for the window open; a window opened shows itself on the canvas.
     const skin = windowId ? null : askedSkin;
     const { data: skins, error: skinsError } = useSkinMap();
@@ -450,11 +451,38 @@ export const ThemeStudioPage = () => {
     // The windows saved since they were kept: bringing them back puts these over what was saved.
     const savedSince = offered ? Object.entries(offered.base).filter(([ template, ops ]) => JSON.stringify(opsOf(patchOn(patches, template))) !== ops).map(([ template ]) => template) : [];
 
-    // What the keys reach, as it is at this render: the editor, Save (with whether there is anything to save), and the zoom.
-    const keys = useRef({ editor, save, canSave: false, zoom });
+    // The skins shown move and zoom on the canvas but every picture, a list to scroll.
+    const skinBoard = !!skin && skin !== ALL_PICTURES;
+
+    /** What the canvas shows, fitted in it: the desktop a window is drawn on, or the skins' board across it from the top. */
+    const fitShown = () => (windowId ? canvasView.fit({ width: DESKTOP_WIDTH, height: DESKTOP_HEIGHT }) : skinBoard ? canvasView.fit({ width: SKIN_BOARD_WIDTH, height: 1 }, { top: true }) : false);
+
+    /** A zoom picked in a bar's menu or by a key: in or out a step, Fit, or a zoom by name. */
+    const zoomCanvas = (action: ZoomAction) => {
+        if (action === 'fit') fitShown();
+        else if (action === 'in' || action === 'out') canvasView.zoomTo(was => zoomStep(was, action === 'in' ? 1 : -1) ?? was);
+        else canvasView.zoomTo(action);
+    };
+
+    // What opens is fitted in once, as nitro-studio fits a template it opens (a skin's part, not each style of it), once the canvas has a size.
+    const fitKey = drawn ?? (skinBoard ? (skinView(skin) as { part: string }).part : null);
+    const fittedKey = useRef<string | null>(null);
 
     useEffect(() => {
-        keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoom };
+        if (!fitKey || fittedKey.current === fitKey) return;
+
+        const frame = requestAnimationFrame(() => {
+            if (fitShown()) fittedKey.current = fitKey;
+        });
+
+        return () => cancelAnimationFrame(frame);
+    });
+
+    // What the keys reach, as it is at this render: the editor, Save (with whether there is anything to save), and the zoom.
+    const keys = useRef({ editor, save, canSave: false, zoomCanvas });
+
+    useEffect(() => {
+        keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoomCanvas };
     });
 
     const { undo, redo } = history;
@@ -480,10 +508,10 @@ export const ThemeStudioPage = () => {
                 return;
             }
 
-            // Shift+1 fits the window into the canvas, Shift+0 draws it at its size (by the key, whatever the layout types).
+            // Shift+1 fits what is shown into the canvas, Shift+0 draws it at its size (by the key, whatever the layout types).
             if (event.shiftKey && !(event.ctrlKey || event.metaKey || event.altKey) && (event.code === 'Digit1' || event.code === 'Digit0')) {
                 event.preventDefault();
-                setZoomChoice(event.code === 'Digit1' ? 'fit' : '1');
+                keys.current.zoomCanvas(event.code === 'Digit1' ? 'fit' : 1);
 
                 return;
             }
@@ -525,29 +553,6 @@ export const ThemeStudioPage = () => {
 
         return () => window.removeEventListener('keydown', onKey);
     }, [ undo, redo ]);
-
-    // Ctrl (or a pinch) and the wheel over the canvas zoom it a step; the wheel alone scrolls it. The canvas is there once the windows are read.
-    const hasCanvas = !!index;
-
-    useEffect(() => {
-        const element = canvasElement.current;
-
-        if (!element) return;
-
-        const onWheel = (event: WheelEvent) => {
-            if (!(event.ctrlKey || event.metaKey)) return;
-
-            event.preventDefault();
-
-            const next = zoomStep(keys.current.zoom, event.deltaY < 0 ? 1 : -1);
-
-            if (next !== undefined) setZoomChoice(String(next));
-        };
-
-        element.addEventListener('wheel', onWheel, { passive: false });
-
-        return () => element.removeEventListener('wheel', onWheel);
-    }, [ hasCanvas ]);
 
     // A style's control used: the window it restyles is shown.
     const showWindowOf = (style: PluginStyle) => {
@@ -689,8 +694,7 @@ export const ThemeStudioPage = () => {
                                             canEdit={canManage}
                                             history={history}
                                             zoom={zoom}
-                                            zoomChoice={zoomChoice}
-                                            onZoom={setZoomChoice}
+                                            onZoom={zoomCanvas}
                                             states={part ? [] : shownWindow?.states ?? []}
                                             state={state}
                                             onState={next => setParam({ state: next })}
@@ -757,70 +761,81 @@ export const ThemeStudioPage = () => {
                                         )}
                                     </>
                                 )}
+                                {skin && <SkinToolbar value={skin} skins={skins} replaced={replacing?.replaced ?? {}} zoom={zoom} onZoom={zoomCanvas} />}
                                 <div className="relative min-h-0 flex-1">
-                                    <div
-                                        ref={canvasRef}
-                                        className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]"
-                                        style={{ backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)', backgroundSize: '20px 20px' }}
-                                    >
-                                        {/* A window is drawn at its size, the board scrolling past the canvas; the skins wrap within it. */}
-                                        <div className={skin && !windowId ? 'flex min-h-full w-full flex-col items-center' : 'grid min-h-full w-max min-w-full place-items-center'} style={{ padding: CANVAS_PADDING }}>
-                                            {windowId
-                                                ? (
-                                                        <DesignPreview
-                                                            board={part ? templateName(index, windows, part) : (shownWindow?.name ?? windowId)}
-                                                            base={base}
-                                                            template={drawn ?? windowId}
-                                                            state={part ? undefined : (state ?? shownWindow?.states[0]?.id)}
-                                                            zoom={zoom}
-                                                            draft={previewDraft}
-                                                            owner={theme}
-                                                            selected={selection?.key ?? null}
-                                                            selectedIn={selection && selection.template !== drawn ? selection.template : undefined}
-                                                            controls={controls}
-                                                            onRects={setRects}
-                                                            onStates={setHostStates}
-                                                            onBoxes={editor.onBoxes}
-                                                            onSelect={(picked) => {
-                                                                const additive = additivePick.current;
-                                                                const template = picked.part ?? drawn ?? windowId;
+                                    {(windowId || skinBoard)
+                                        ? (
+                                                <CanvasViewport canvas={canvasView}>
+                                                    {windowId
+                                                        ? (
+                                                                <div data-canvas-solid>
+                                                                    <DesignPreview
+                                                                        board={part ? templateName(index, windows, part) : (shownWindow?.name ?? windowId)}
+                                                                        base={base}
+                                                                        template={drawn ?? windowId}
+                                                                        state={part ? undefined : (state ?? shownWindow?.states[0]?.id)}
+                                                                        zoom={zoom}
+                                                                        draft={previewDraft}
+                                                                        owner={theme}
+                                                                        selected={selection?.key ?? null}
+                                                                        selectedIn={selection && selection.template !== drawn ? selection.template : undefined}
+                                                                        controls={controls}
+                                                                        onRects={setRects}
+                                                                        onStates={setHostStates}
+                                                                        onBoxes={editor.onBoxes}
+                                                                        onSelect={(picked) => {
+                                                                            const additive = additivePick.current;
+                                                                            const template = picked.part ?? drawn ?? windowId;
 
-                                                                additivePick.current = false;
+                                                                            additivePick.current = false;
 
-                                                                // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
-                                                                if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
+                                                                            // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
+                                                                            if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
 
-                                                                setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
-                                                            }}
-                                                            overlay={(
-                                                                <EditorOverlay
-                                                                    elements={editor.elements}
-                                                                    selected={editor.selected}
-                                                                    hovered={hovered}
-                                                                    scale={zoom}
-                                                                    onHover={setHovered}
-                                                                    onMenu={(x, y) => setMenu({ x, y })}
-                                                                    show={view}
-                                                                    snapToOthers={view.snapToOthers}
-                                                                    canEdit={canManage}
-                                                                    onPick={(x, y, additive) => {
-                                                                        additivePick.current = additive;
-                                                                        controls.current?.pick(x, y);
-                                                                    }}
-                                                                    onMarquee={editor.pickMany}
-                                                                    onMove={editor.move}
-                                                                    onResize={editor.resize}
-                                                                    onDrop={editor.drop}
-                                                                />
-                                                            )}
-                                                        />
-                                                    )
-                                                : skin
-                                                    ? (skinsError ? <ErrorNotice error={skinsError} /> : <SkinCanvas value={skin} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} />)
-                                                    : <Welcome windows={windows.length} changed={changed.size} />}
-                                        </div>
-                                    </div>
+                                                                            setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
+                                                                        }}
+                                                                        overlay={(
+                                                                            <EditorOverlay
+                                                                                elements={editor.elements}
+                                                                                selected={editor.selected}
+                                                                                hovered={hovered}
+                                                                                scale={zoom}
+                                                                                onHover={setHovered}
+                                                                                onMenu={(x, y) => setMenu({ x, y })}
+                                                                                show={view}
+                                                                                snapToOthers={view.snapToOthers}
+                                                                                canEdit={canManage}
+                                                                                onPick={(x, y, additive) => {
+                                                                                    additivePick.current = additive;
+                                                                                    controls.current?.pick(x, y);
+                                                                                }}
+                                                                                onMarquee={editor.pickMany}
+                                                                                onMove={editor.move}
+                                                                                onResize={editor.resize}
+                                                                                onDrop={editor.drop}
+                                                                            />
+                                                                        )}
+                                                                    />
+                                                                </div>
+                                                            )
+                                                        : (skinsError
+                                                                ? <ErrorNotice error={skinsError} />
+                                                                : (
+                                                                        <div data-canvas-origin className="origin-top-left" style={{ width: SKIN_BOARD_WIDTH, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
+                                                                            <SkinCanvas value={skin!} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} />
+                                                                        </div>
+                                                                    ))}
+                                                </CanvasViewport>
+                                            )
+                                        : (
+                                                <div className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]" style={STILL_DOTS}>
+                                                    {skin
+                                                        ? <div className="flex min-h-full flex-col items-center p-8"><SkinCanvas value={skin} skins={skins} replaced={replacing?.replaced ?? {}} onPick={pickSkin} /></div>
+                                                        : <div className="grid min-h-full place-items-center p-8"><Welcome windows={windows.length} changed={changed.size} /></div>}
+                                                </div>
+                                            )}
                                     {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
+                                    {skinBoard && !windowId && <CanvasHints hints={SKIN_HINTS} />}
                                     {menu && windowId && !base && <CanvasMenu at={menu} editor={editor} canEdit={canManage} onClose={() => setMenu(null)} />}
                                 </div>
                             </section>
