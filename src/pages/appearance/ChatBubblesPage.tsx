@@ -1,31 +1,26 @@
-import { Upload } from 'lucide-react';
-import { useState } from 'react';
-
 import { useCanManageContent } from '#/api/content';
-import { Button, PageBody, PageHeader } from '#/components/ui';
-import { TakeInDialog } from '#/pages/content/chat-styles/TakeIn';
+import { useMe } from '#/api/queries';
+import { PageBody, PageHeader } from '#/components/ui';
 import { ChatStylesTab } from '#/pages/content/ChatStylesTab';
+import { WaitingChatStyles } from '#/pages/gamedata/HabboChatStyles';
 
 /**
  * Appearance > Chat bubbles: the chat bubbles players speak in, with the rest of what a designer
- * changes - each drawn as a room draws it, changed in place, copied, or given new art, and their
- * looks taken in from the header. A theme brings its own as data (its `chatstyles/` folder).
+ * changes - each drawn as a room draws it, changed in place, copied, or given new art. Their looks
+ * are taken in from Habbo's client (or a bundle file) on Sync & publish, where the line over the
+ * styles leads when Habbo has changes. A theme brings its own as data (its `chatstyles/` folder).
  */
 export const ChatBubblesPage = () => {
     const canManage = useCanManageContent();
-    const [ takingIn, setTakingIn ] = useState(false);
+    const canViewGamedata = useMe().data?.canViewGamedata ?? false;
 
     return (
         <>
-            <PageHeader
-                title="Chat bubbles"
-            >
-                {canManage && <Button icon={<Upload />} onClick={() => setTakingIn(true)}>Take in</Button>}
-            </PageHeader>
+            <PageHeader title="Chat bubbles" />
             <PageBody>
+                {canViewGamedata && <WaitingChatStyles />}
                 <ChatStylesTab canManage={canManage} />
             </PageBody>
-            <TakeInDialog open={takingIn} onClose={() => setTakingIn(false)} />
         </>
     );
 };

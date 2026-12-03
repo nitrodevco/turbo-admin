@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
 import { type AssetsStatus, type AssetSyncPreview, type HabboClientBuild, useAssetJob, useHabboClientBuild, useRelist, useStartClientBuild, useSyncPreview } from '#/api/bundles';
-import { type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
+import { followedRelease, type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
 import { toastError } from '#/components/toast';
 import { Badge, type BadgeTone, Button, ErrorNotice, Loading, Panel, Td, Th } from '#/components/ui';
 import { cx } from '#/lib/cx';
@@ -345,7 +345,7 @@ const Environments = ({ client }: { client: HabboClientStatus }) => (
 /** The HTML client's dropdown: its environments, how much is built from it, and the releases and bundles in full. */
 const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientStatus; build: HabboClientBuild | undefined; canManage: boolean }) => {
     const [ open, setOpen ] = useState(false);
-    const followed = client.releases.find(x => x.version === client.followed);
+    const followed = followedRelease(client);
     const templates = build?.libraries.filter(x => x.kind === 'template' || x.kind === 'window-manager') ?? [];
     const own = build?.libraries.filter(x => x.kind !== 'template' && x.kind !== 'window-manager') ?? [];
     const updated = (libraries: typeof own) => {
@@ -437,7 +437,7 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
     const [ open, setOpen ] = useState<string[]>([]);
     const files = gamedataFiles(status);
     const versions = files.map(x => x.version);
-    const followed = client?.releases.find(x => x.version === client.followed);
+    const followed = followedRelease(client);
     const pending = preview?.kinds.reduce((sum, x) => sum + x.new + x.updated, 0) ?? 0;
     const waiting = (id: string) => categories.find(x => x.id === id)?.count ?? null;
     const toggle = (id: string) => () => setOpen(was => (was.includes(id) ? was.filter(x => x !== id) : [ ...was, id ]));

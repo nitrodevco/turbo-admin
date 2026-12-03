@@ -412,6 +412,9 @@ export interface HabboClientStatus {
     followed: string | null;
 }
 
+/** The release of Habbo's HTML client the hotel builds from; undefined while none is downloaded or the client is read. */
+export const followedRelease = (client: HabboClientStatus | undefined) => client?.releases.find(x => x.version === client.followed);
+
 /** Asked again every few seconds while a release downloads. */
 export const useHabboClient = () => useQuery({
     queryKey: [ 'gamedata', 'habbo-client' ],

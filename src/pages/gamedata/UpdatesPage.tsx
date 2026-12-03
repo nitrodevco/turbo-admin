@@ -4,7 +4,9 @@ import { useSearchParams } from 'react-router';
 
 import { useBrokenAssets } from '#/api/brokenAssets';
 import { useAssetJob, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
-import { type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
+import { useChatStyleImportPreview } from '#/api/content';
+import { followedRelease, type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboClient, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
+import { useMe } from '#/api/queries';
 import { toast, toastError } from '#/components/toast';
 import { Button, EmptyState, Label, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
 import { cx } from '#/lib/cx';
@@ -22,6 +24,7 @@ import { ClientFiles } from './ClientFiles';
 import { HabboFigures } from './FiguresTab';
 import { Loaded, RunningJob } from './frame';
 import { HabboFurniture } from './FurnitureTab';
+import { HabboChatStyles, NoClientRelease } from './HabboChatStyles';
 import { HabboVariables } from './HabboVariables';
 import { HistoryPanel } from './HistoryPanel';
 import { HabboProducts } from './ProductsTab';
@@ -39,6 +42,11 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
     const texts = useTextImportPreview(!!status?.latestTexts);
     const variables = useHabboVariableUpdate(!!status?.latestVariables);
     const bundles = useSyncPreview(!!status);
+    // Chat styles are content, taken from the release of Habbo's HTML client followed: only for those who may see the content.
+    const canViewContent = useMe().data?.canViewContent ?? false;
+    const client = useHabboClient();
+    const followed = followedRelease(client.data);
+    const chatStyles = useChatStyleImportPreview(followed?.version ?? null, canViewContent);
 
     if (!status)
         return [];
@@ -103,6 +111,22 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             content: <HabboVariables status={status} defaultOpen />,
         },
         ...LIBRARY_CATEGORIES.map(bundleCategory),
+        ...(canViewContent
+            ? [ {
+                id: 'chat-styles',
+                label: 'Chat styles',
+                group: 'Misc',
+                count: chatStyles.data ? chatStyles.data.added + chatStyles.data.updated + chatStyles.data.kept : null,
+                note: client.error
+                    ? 'Habbo\'s HTML client couldn\'t be read.'
+                    : client.data && !followed
+                        ? 'No release of Habbo\'s HTML client is downloaded yet.'
+                        : chatStyles.error ? 'Habbo\'s chat styles couldn\'t be read.' : undefined,
+                content: followed
+                    ? <HabboChatStyles release={followed} preview={chatStyles.data} error={chatStyles.error} defaultOpen />
+                    : client.data && <NoClientRelease />,
+            } satisfies Category ]
+            : []),
     ];
 };
 

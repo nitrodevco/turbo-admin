@@ -573,11 +573,50 @@ export interface ChatStyleImportResult {
     kept: number;
 }
 
+/** One of the client's chat styles a take-in adds (0), updates (1) or leaves as changed here (2), as IMPORT_ACTIONS names them. */
+export interface ChatStyleClientChange {
+    clientStyleId: number;
+    assetId: string;
+    action: number;
+    /** What of its look differs from the hotel's: `assetId`, a flag, `regPoints`, a bitmap's file; none for one added. */
+    changes: string[];
+}
+
+/** What taking in the chat styles of Habbo's HTML client would do now, before anything is written. */
+export interface ChatStyleClientPreview {
+    /** The release the hotel builds from. */
+    version: string;
+    /** The release they were last taken from, and when; null when they never were. */
+    takenVersion: string | null;
+    takenAt: string | null;
+    styles: number;
+    added: number;
+    updated: number;
+    /** Changed here, and drawn anew by Habbo since: they keep the hotel's look. */
+    kept: number;
+    unchanged: number;
+    /** Every style changed here whose look is not the client's: what replacing would replace. */
+    changedHere: number;
+    items: ChatStyleClientChange[];
+}
+
 export const CHAT_STYLES = [ 'content', 'chat-styles' ];
 
 export const useChatStyles = () => useQuery({
     queryKey: CHAT_STYLES,
     queryFn: () => api<ChatStyleList>('/content/chat-styles'),
+});
+
+/**
+ * What taking in the chat styles of Habbo's HTML client would do, asked of the release followed
+ * (`release`, its version; null while there is none) while the viewer may see the content. Asked
+ * again when another release is followed, and with the rest of the content after any change to it.
+ */
+export const useChatStyleImportPreview = (release: string | null, enabled: boolean) => useQuery({
+    queryKey: [ ...CHAT_STYLES, 'import-client', release ],
+    queryFn: () => api<ChatStyleClientPreview>('/content/chat-styles/import-client'),
+    enabled: enabled && release !== null,
+    retry: false,
 });
 
 /** A style's bitmap as the server keeps it. */

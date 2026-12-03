@@ -15,11 +15,12 @@
  * Every change builds habbo-free-flow-chat-com again, which the publish targets send with the rest
  * and the client loads as the library's template bundle (`asset.bundles.templates`). The styles'
  * looks come in from the chat library of Habbo's HTML client (the release the hotel builds from),
- * or from a bundle file, taken in with the page header's Take in (`TakeInDialog`).
+ * or from a bundle file, taken in on Sync & publish's From Habbo tab (`HabboChatStyles`).
  */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Cog, Copy, Crown, Dices, Flag, MessageCircle, Palette, RotateCcw, Save, Shapes, ShieldCheck, ShoppingCart, Sparkles, Star, Trash2, Type } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 
 import { CHAT_STYLE_FILES, CHAT_STYLES, type ChatStyle, chatStyleBitmapPath, type ChatStyleFile, type ChatStyleInput, useChatStyles, useDeleteChatStyle, useSaveChatStyle } from '#/api/content';
 import { ask } from '#/components/confirm';
@@ -29,6 +30,7 @@ import { toast, toastError } from '#/components/toast';
 import { Badge, Button, ErrorNotice, IconButton, Input, Labeled, ListPanel, Loading, Panel, WarningNotice } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
+import { waitingLink } from '#/pages/gamedata/updates';
 import { SAMPLE_LOOKS, useChatHead } from '#/preview/avatar';
 import type { Backdrop } from '#/preview/backdrops';
 import { CHAT_BUBBLE_WIDTH_NORMAL, CHAT_BUBBLE_WIDTH_THIN, CHAT_BUBBLE_WIDTH_WIDE, CHAT_FONT_SIZE_LABELS, CHAT_FONT_SIZE_SCALES, type ChatStyleRegPoints, DEFAULT_FONT_FACE, DEFAULT_FONT_SIZE, layoutBubble, NO_CHEST_COLOR, paintBubble, paintGuides, recolour, tintBackground } from '#/preview/chatBubble';
@@ -360,7 +362,11 @@ export const ChatStylesTab = ({ canManage }: { canManage: boolean }) => {
             </ListPanel>
             <div className="flex min-w-0 flex-col gap-4">
                 {items.length > 0 && drawable === 0 && (
-                    <WarningNotice>{`No style has a look yet, so nothing is built into ${LIBRARY}. Take them in from Habbo's client or a bundle file with Take in, at the top of the page.`}</WarningNotice>
+                    <WarningNotice>
+                        {`No style has a look yet, so nothing is built into ${LIBRARY}. Take them in from Habbo's client or a bundle file on `}
+                        <Link to={waitingLink('chat-styles')} className="font-medium underline">Sync & publish</Link>
+                        , under From Habbo.
+                    </WarningNotice>
                 )}
                 <Stage
                     paint={paint}

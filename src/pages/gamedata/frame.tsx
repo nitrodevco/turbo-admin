@@ -43,6 +43,19 @@ export const RunningJob = ({ canManage }: { canManage: boolean }) => {
     return job?.status === 'running' ? <JobPanel job={job} canManage={canManage} compact /> : null;
 };
 
+/** "Habbo has `what` the hotel hasn't taken in", with a way to its category on Sync & publish's From Habbo tab. */
+export const HabboWaiting = ({ what, pick }: { what: string; pick: string }) => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-2.5">
+        <CloudDownload className="size-4 shrink-0 text-accent" aria-hidden />
+        <p className="min-w-0 flex-1 text-sm">
+            Habbo has <span className="font-semibold">{what}</span> the hotel hasn't taken in.
+        </p>
+        <Link to={waitingLink(pick)} className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent hover:underline [&>svg]:size-4">
+            Review <ArrowRight />
+        </Link>
+    </div>
+);
+
 type DataKind = 'furniture' | 'figures' | 'products' | 'texts';
 
 const DATA_WORDS: Record<DataKind, string> = { furniture: 'furniture', figures: 'clothing', products: 'product', texts: 'text' };
@@ -72,15 +85,5 @@ export const WaitingFromHabbo = ({ status, data, bundles }: { status: GamedataSt
     ].filter(Boolean);
     const pick = changes > 0 ? data! : LIBRARY_CATEGORIES.find(x => x.kind === bundles)?.id ?? `${bundles}-bundles`;
 
-    return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-2.5">
-            <CloudDownload className="size-4 shrink-0 text-accent" aria-hidden />
-            <p className="min-w-0 flex-1 text-sm">
-                Habbo has <span className="font-semibold">{parts.join(' and ')}</span> the hotel hasn't taken in.
-            </p>
-            <Link to={waitingLink(pick)} className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent hover:underline [&>svg]:size-4">
-                Review <ArrowRight />
-            </Link>
-        </div>
-    );
+    return <HabboWaiting what={parts.join(' and ')} pick={pick} />;
 };
