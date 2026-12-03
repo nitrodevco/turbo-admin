@@ -325,6 +325,27 @@ select option {
 }
 
 /*
+ * The picture on a card in a grid of pictures (the catalog's images, the media library, a theme's
+ * images, the picker's, a skin's, the chat styles, furni and offer tiles): it grows and rises as the
+ * pointer comes over the card, as nitro-studio's picture cards do, so a small one can be made out
+ * without opening it. The card is marked `group/picture` and lifts itself
+ * (`hover:-translate-y-0.5 hover:shadow-pop`); a picture anywhere else stays still. A box that
+ * should keep the grown picture inside it clips (`overflow-hidden`).
+ */
+@utility picture-zoom {
+    transition-property: scale, translate;
+    transition-duration: 200ms;
+    transition-timing-function: var(--default-transition-timing-function);
+
+    @media (hover: hover) {
+        :where(.group\/picture:hover) & {
+            scale: 1.1;
+            translate: 0 -0.25rem;
+        }
+    }
+}
+
+/*
  * A card: the panel's one container, whatever it holds (a `Panel`, a stat, a list, an editor).
  * A tone or a size is added beside it (`card border-bad-line`); this sits before the utilities so
  * those win.

@@ -76,7 +76,7 @@ const CardActions = ({ name, onReplace, onDelete }: { name: string; onReplace: (
 );
 
 const ImageCard = ({ image, canManage, onOpenPage, onReplace, onDelete }: { image: CatalogImage; canManage: boolean; onOpenPage: (id: number) => void; onReplace: () => void; onDelete: () => void }) => (
-    <li className="card flex flex-col overflow-hidden">
+    <li className="group/picture card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-pop">
         <CatalogImageThumb image={image} className="h-32 w-full rounded-none border-0 border-b p-2" />
         <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-xs">
             <span title={image.file} className="line-clamp-2 font-mono text-ui break-all text-ink">{image.name}</span>
@@ -93,10 +93,10 @@ const IconCard = ({ icon, pages, canManage, onOpenPage, onReplace, onDelete }: {
     const name = `Icon ${icon.values.catalogIcon ?? icon.name}`;
 
     return (
-        <li className="card flex flex-col overflow-hidden">
-            <span className={cx('grid h-16 w-full place-items-center border-b border-line p-2', CHECKS)}>
+        <li className="group/picture card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-pop">
+            <span className={cx('grid h-16 w-full place-items-center overflow-hidden border-b border-line p-2', CHECKS)}>
                 {picture.data
-                    ? <img src={picture.data.src} alt="" className="max-h-full max-w-full object-contain [image-rendering:pixelated]" />
+                    ? <img src={picture.data.src} alt="" className="picture-zoom max-h-full max-w-full object-contain [image-rendering:pixelated]" />
                     : picture.isError && <ImageOff className="size-4 text-muted" aria-label="Can't be drawn" />}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-xs">

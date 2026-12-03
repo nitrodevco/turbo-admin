@@ -53,14 +53,14 @@ const sizeOf = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 102
 
 const copy = (text: string) => void copyText(text, `Copied ${text}`);
 
-/** An image as this server has it, on checks, fitted into its box. */
+/** An image as this server has it, on checks, fitted into its box; on a picture card (`group/picture`) it grows as the card is hovered. */
 const MediaThumb = ({ image, className }: { image: MediaImage; className?: string }) => {
     const picture = useQuery(apiImageQuery(mediaFilePath(image)));
 
     return (
         <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line', CHECKS, className)}>
             {picture.data
-                ? <img src={picture.data.src} alt="" className="max-h-full max-w-full object-contain [image-rendering:pixelated]" />
+                ? <img src={picture.data.src} alt="" className="picture-zoom max-h-full max-w-full object-contain [image-rendering:pixelated]" />
                 : picture.isError && <ImageOff className="size-4 text-muted" aria-label="Can't be drawn" />}
         </span>
     );
@@ -410,7 +410,7 @@ export const MediaLibraryPage = () => {
                                             type="button"
                                             onClick={() => select(image.id)}
                                             title={image.path}
-                                            className={cx('flex w-full flex-col gap-1 rounded-lg p-1.5 text-left hover:bg-subtle', selected === image.id && 'bg-accent-soft ring-2 ring-accent')}
+                                            className={cx('group/picture flex w-full flex-col gap-1 rounded-lg p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-subtle hover:shadow-pop', selected === image.id && 'bg-accent-soft ring-2 ring-accent')}
                                         >
                                             <MediaThumb image={image} className="h-24 w-full" />
                                             <span className="truncate text-xs">{image.name}</span>

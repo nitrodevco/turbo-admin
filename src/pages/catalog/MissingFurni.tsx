@@ -55,7 +55,7 @@ const FurniTile = ({ furni, picked, onToggle }: { furni: AuditFurni; picked: boo
             aria-pressed={picked}
             title={`${furni.publicName ?? furni.name} (${furni.name}, #${furni.id})`}
             className={cx(
-                'relative flex h-full w-full flex-col items-center gap-1 rounded-xl border p-2 text-center transition',
+                'group/picture relative flex h-full w-full flex-col items-center gap-1 rounded-xl border p-2 text-center transition',
                 picked ? 'border-accent bg-accent-soft shadow-[0_0_0_2px_var(--color-accent-soft)]' : 'border-line bg-canvas hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop',
             )}
         >
