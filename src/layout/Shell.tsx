@@ -2,7 +2,6 @@ import { Keyboard, LogOut } from 'lucide-react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useApprovalCount } from '#/api/approvals';
 import { useLiveUpdates } from '#/api/live';
 import { useSession } from '#/auth/session';
 import { ConfirmHost } from '#/components/ConfirmHost';
@@ -19,6 +18,7 @@ import { HotelSheet, HotelStatusCard } from './HotelStatus';
 import { Initials } from './Initials';
 import { useMoreSheet } from './moreSheet';
 import { type ShownEntry, useIsActive, useNav } from './nav';
+import { NavCount } from './NavCount';
 import { NotificationsBell } from './NotificationsBell';
 import { useShortcutsSheet } from './palette';
 import { MoreSheet, TabBar } from './PhoneNav';
@@ -109,18 +109,9 @@ const RailLink = ({ entry, active }: { entry: ShownEntry; active: boolean }) => 
     >
         {entry.icon}
         <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-        {entry.counter === 'approvals' && <ApprovalCount />}
+        <NavCount counter={entry.counter} />
     </Link>
 );
-
-/** How many approvals wait for a decision, by the menu's Approvals; nothing when none do. */
-const ApprovalCount = () => {
-    const pending = useApprovalCount().data?.pending ?? 0;
-
-    return pending > 0
-        ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent-solid px-1 text-2xs leading-none font-semibold text-on-accent tabular-nums" aria-label={`${pending} waiting`}>{pending > 99 ? '99+' : pending}</span>
-        : null;
-};
 
 /**
  * From a laptop up, down the window's left: the logo, the search and the bell under it, the

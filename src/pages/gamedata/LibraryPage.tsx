@@ -25,7 +25,7 @@ const TABS = [
  * The library: what the hotel's rooms and avatars are drawn from, each kind in a tab with its data
  * and its bundles together - furniture, clothing (and its colours), effects, pets, hand items and
  * the badges' pictures. What Habbo has
- * waiting for a kind is a line at the top, reviewed and taken in on Habbo updates. One upload
+ * waiting for a kind is a line at the top, reviewed and taken in on Sync & publish. One upload
  * takes any file and finds what it is.
  */
 export const LibraryPage = () => {

@@ -29,7 +29,6 @@ import { DashboardPage } from '#/pages/DashboardPage';
 import { DatabasePage } from '#/pages/DatabasePage';
 import { LibraryPage } from '#/pages/gamedata/LibraryPage';
 import { MediaLibraryPage } from '#/pages/gamedata/MediaLibraryPage';
-import { PublishPage } from '#/pages/gamedata/PublishPage';
 import { TextsPage } from '#/pages/gamedata/TextsPage';
 import { UpdatesPage } from '#/pages/gamedata/UpdatesPage';
 import { BadgePartsPage } from '#/pages/groups/BadgePartsPage';
@@ -109,7 +108,12 @@ export const App = () => (
             <Route path="gamedata/updates/:tab?" element={<UpdatesPage />} />
             <Route path="gamedata/library/:tab?" element={<LibraryPage />} />
             <Route path="gamedata/media" element={<MediaLibraryPage />} />
-            <Route path="gamedata/publish/:tab?" element={<PublishPage />} />
+            {/* Publish is a tab of Sync & publish, its own tabs with it (Targets is Publish). */}
+            <Route path="gamedata/publish" element={<ToTab to="../updates/publish" />} />
+            <Route path="gamedata/publish/targets" element={<ToTab to="../../updates/publish" />} />
+            <Route path="gamedata/publish/files" element={<ToTab to="../../updates/files" />} />
+            <Route path="gamedata/publish/checks" element={<ToTab to="../../updates/checks" />} />
+            <Route path="gamedata/publish/broken" element={<ToTab to="../../updates/broken" />} />
             {/* Products, texts and variables: the files the client reads, each by its name. */}
             <Route path="gamedata/:tab" element={<TextsPage />} />
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />

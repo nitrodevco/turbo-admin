@@ -15,6 +15,7 @@ import { HotelStatusCard } from './HotelStatus';
 import { Initials } from './Initials';
 import { useMoreSheet } from './moreSheet';
 import { type ShownEntry, useIsActive, useNav } from './nav';
+import { NavCount } from './NavCount';
 import { usePalette } from './palette';
 
 /**
@@ -87,27 +88,21 @@ export const TabBar = () => {
 };
 
 /** One place in the More sheet: its icon and name, a tile a thumb can hit, edged in the accent when it is the page open now. */
-const MoreTile = ({ entry, active, onPick }: { entry: ShownEntry; active: boolean; onPick: () => void }) => {
-    const pending = useApprovalCount().data?.pending ?? 0;
-
-    return (
-        <Link
-            to={entry.to}
-            onClick={onPick}
-            aria-current={active ? 'page' : undefined}
-            className={cx(
-                'flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
-                active ? 'border-accent-edge bg-accent-soft text-ink [&>svg]:text-accent' : 'border-line bg-surface text-ink active:bg-subtle [&>svg]:text-muted',
-            )}
-        >
-            {entry.icon}
-            <span className="min-w-0 flex-1 leading-tight">{entry.label}</span>
-            {entry.counter === 'approvals' && pending > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent-solid px-1 text-2xs font-semibold text-on-accent tabular-nums" aria-label={`${pending} waiting`}>{pending > 99 ? '99+' : pending}</span>
-            )}
-        </Link>
-    );
-};
+const MoreTile = ({ entry, active, onPick }: { entry: ShownEntry; active: boolean; onPick: () => void }) => (
+    <Link
+        to={entry.to}
+        onClick={onPick}
+        aria-current={active ? 'page' : undefined}
+        className={cx(
+            'flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-medium transition-colors [&>svg]:size-[18px] [&>svg]:shrink-0',
+            active ? 'border-accent-edge bg-accent-soft text-ink [&>svg]:text-accent' : 'border-line bg-surface text-ink active:bg-subtle [&>svg]:text-muted',
+        )}
+    >
+        {entry.icon}
+        <span className="min-w-0 flex-1 leading-tight">{entry.label}</span>
+        <NavCount counter={entry.counter} />
+    </Link>
+);
 
 /**
  * Every place, on a phone: a sheet risen from the tab bar's More with the search at its top, the

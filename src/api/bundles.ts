@@ -3,6 +3,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { useSession } from '#/auth/session';
 
 import { api, API_URL, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
+import { useMe } from './queries';
 
 /**
  * The asset bundles the client draws furniture, effects and pets from: kept on this server, taken
@@ -164,7 +165,7 @@ export interface AssetTarget {
     hasCloudflareToken: boolean;
     /** The SFTP host key trusted on first connection, once there has been one. */
     hostKey: string | null;
-    /** How many bundles it lacks or holds an older copy of. */
+    /** How many files (bundles, icons, pictures) it lacks or holds an older copy of: what a publish sends. */
     pending: number;
     lastPublish: AssetPublishEntry | null;
 }
@@ -628,10 +629,32 @@ export const downloadBundle = async (kind: BundleKind, name: string) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+const TARGETS_KEY = [ 'assets', 'targets' ];
+
+const listTargets = () => api<{ items: AssetTarget[] }>('/assets/targets');
+
 export const useTargets = () => useQuery({
-    queryKey: [ 'assets', 'targets' ],
-    queryFn: () => api<{ items: AssetTarget[] }>('/assets/targets'),
+    queryKey: TARGETS_KEY,
+    queryFn: listTargets,
 });
+
+/**
+ * The most files any publish target lacks or holds an older copy of, for the count by Updates &
+ * publish in the menu: what players can't load until it is published. The same list as
+ * `useTargets`, asked for only by staff who may see the gamedata and at most once a minute (an
+ * upload, a sync or a publish asks for it again at once); zero with no target.
+ */
+export const useUnpublishedCount = () => {
+    const allowed = useMe().data?.canViewGamedata ?? false;
+
+    return useQuery({
+        queryKey: TARGETS_KEY,
+        queryFn: listTargets,
+        enabled: allowed,
+        staleTime: 60_000,
+        select: data => data.items.reduce((most, target) => Math.max(most, target.pending), 0),
+    });
+};
 
 export const useSaveTarget = () => {
     const queryClient = useQueryClient();

@@ -49,7 +49,7 @@ const DATA_WORDS: Record<DataKind, string> = { furniture: 'furniture', figures: 
 
 /**
  * What Habbo has of this tab's kind that the hotel hasn't taken in, in one line with a way to the
- * Habbo updates page where it is reviewed and taken in. Nothing when there's nothing waiting.
+ * Sync & publish page where it is reviewed and taken in. Nothing when there's nothing waiting.
  */
 export const WaitingFromHabbo = ({ status, data, bundles }: { status: GamedataStatus; data?: DataKind; bundles?: BundleKind }) => {
     const furniture = useImportPreview(data === 'furniture' && status.latestRelease !== null);

@@ -338,7 +338,7 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                 {!unused && error && <div className="p-4"><ErrorNotice error={error} /></div>}
                 {!unused && !data && !error && <Loading />}
                 {!unused && data && data.items.length === 0 && (
-                    <EmptyState>{q || type || tag ? 'No furniture is like that.' : 'No furniture yet: take Habbo\'s in from Habbo updates.'}</EmptyState>
+                    <EmptyState>{q || type || tag ? 'No furniture is like that.' : 'No furniture yet: take Habbo\'s in from Sync & publish.'}</EmptyState>
                 )}
                 {!unused && data && data.items.length > 0 && (
                     <>

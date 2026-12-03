@@ -156,7 +156,7 @@ const Row = ({ asset, canManage, busy, selected, onSelect, onIgnore, onUploadLib
                         </>
                     )}
                     {!asset.ignored && asset.actions.includes('publish') && (
-                        <ButtonLink to="/gamedata/publish/targets" icon={<Send />} small>Publish</ButtonLink>
+                        <ButtonLink to="/gamedata/updates/publish" icon={<Send />} small>Publish</ButtonLink>
                     )}
                     {asset.ignored
                         ? (

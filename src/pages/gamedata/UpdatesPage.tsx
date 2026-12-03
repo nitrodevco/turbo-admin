@@ -2,7 +2,8 @@ import { CheckCircle2, ChevronDown, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { useSyncPreview } from '#/api/bundles';
+import { useBrokenAssets } from '#/api/brokenAssets';
+import { useAssetJob, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
 import { type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
 import { toast, toastError } from '#/components/toast';
 import { Button, EmptyState, Label, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
@@ -10,14 +11,21 @@ import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { usePathTab } from '#/lib/tabs';
 import { fromNow } from '#/lib/time';
+import { BrokenAssets } from '#/pages/assets/BrokenAssets';
 import { BundleUpdate } from '#/pages/assets/BundleUpdate';
+import { useFoundChecks } from '#/pages/assets/checkLists';
+import { Checks } from '#/pages/assets/Checks';
+import { JobPanel } from '#/pages/assets/JobPanel';
+import { PublishTab } from '#/pages/assets/PublishTab';
 
+import { ClientFiles } from './ClientFiles';
 import { HabboFigures } from './FiguresTab';
-import { Loaded } from './frame';
+import { Loaded, RunningJob } from './frame';
 import { HabboFurniture } from './FurnitureTab';
 import { HabboVariables } from './HabboVariables';
 import { HistoryPanel } from './HistoryPanel';
 import { HabboProducts } from './ProductsTab';
+import { PublishSteps } from './PublishSteps';
 import { SourcesTab } from './SourcesTab';
 import { useGamedata } from './state';
 import { HabboTexts } from './TextsTab';
@@ -197,32 +205,49 @@ const CheckButton = () => {
     );
 };
 
-const TABS = [ 'waiting', 'sources', 'history' ] as const;
+/** The tabs in the order the work goes: what Habbo has, publishing it, the files and checks of what is published, then where Habbo's comes from and its history. */
+const TABS = [ 'waiting', 'publish', 'files', 'checks', 'broken', 'sources', 'history' ] as const;
 
 /**
- * Habbo updates: what Habbo has that the hotel hasn't taken in (each to review and take in, the
- * data rolled back from the history if need be), where it comes from, and the history of the
- * gamedata Habbo serves (the variables' own edits are kept on their own tab).
+ * Sync & publish: everything between Habbo and players, in its two steps (`PublishSteps`, over
+ * every tab). What Habbo has that the hotel hasn't taken in, each to review and take in (the data
+ * rolled back from the history if need be); the targets the bundles and pictures are published to,
+ * which players' clients load them from; the gamedata files the client loads (built from the
+ * database); the checks of the bundles against what the hotel has; everything players can't load;
+ * where Habbo's comes from; and the history of the gamedata Habbo serves (the variables' own edits
+ * are kept on their own tab).
  */
 export const UpdatesPage = () => {
     const state = useGamedata();
     const [ tab, toTab ] = usePathTab(TABS);
     const categories = useCategories(state.status, state.canManage);
+    const { data: job } = useAssetJob();
+    const { data: unpublished = 0 } = useUnpublishedCount();
+    const { items: found } = useFoundChecks();
+    const { data: broken } = useBrokenAssets();
 
     if (toTab)
         return toTab;
 
     const total = categories.reduce((sum, x) => sum + (x.count ?? 0), 0);
+    // Nothing waits once every count is in (a count with a note never comes); until then, not known.
+    const waiting = total > 0 ? total : categories.length > 0 && categories.every(x => x.count !== null || x.note) ? 0 : null;
+    const brokenCount = broken?.sources.reduce((sum, source) => sum + source.count, 0) ?? 0;
+    const running = job?.status === 'running';
     const release = state.status?.latestRelease;
 
     return (
         <>
             <PageHeader
-                title="Habbo updates"
+                title="Sync & publish"
                 description={release && `Habbo ${release.revision.replace(/^PRODUCTION-/, '')}, checked ${fromNow(release.checkedAt)}`}
                 tabs={{
                     items: [
-                        { value: 'waiting', label: 'Waiting', to: '/gamedata/updates/waiting', ...(total > 0 ? { count: total } : {}) },
+                        { value: 'waiting', label: 'From Habbo', to: '/gamedata/updates/waiting', ...(total > 0 ? { count: total } : {}) },
+                        { value: 'publish', label: 'Publish', to: '/gamedata/updates/publish', ...(unpublished > 0 ? { count: unpublished } : {}) },
+                        { value: 'files', label: 'Client files', to: '/gamedata/updates/files' },
+                        { value: 'checks', label: 'Checks', to: '/gamedata/updates/checks', ...(found.length > 0 ? { count: found.length } : {}) },
+                        { value: 'broken', label: 'Broken assets', to: '/gamedata/updates/broken', ...(brokenCount > 0 ? { count: brokenCount } : {}) },
                         { value: 'sources', label: 'Sources', to: '/gamedata/updates/sources' },
                         { value: 'history', label: 'History', to: '/gamedata/updates/history' },
                     ],
@@ -235,7 +260,14 @@ export const UpdatesPage = () => {
                 <Loaded state={state}>
                     {(status, assets) => (
                         <>
+                            <PublishSteps waiting={waiting} tab={tab} canManage={assets.canManage} />
+                            {/* On Publish, the last publish however it ended, so one that failed says why; elsewhere only one running. */}
+                            {tab === 'publish' && job && (running || job.kind === 'publish') ? <JobPanel job={job} canManage={assets.canManage} compact={running} /> : <RunningJob canManage={assets.canManage} />}
                             {tab === 'waiting' && <WaitingTab categories={categories} />}
+                            {tab === 'publish' && <PublishTab canManage={assets.canManage} busy={running} />}
+                            {tab === 'files' && <ClientFiles status={status} />}
+                            {tab === 'checks' && <Checks />}
+                            {tab === 'broken' && <BrokenAssets canManage={assets.canManage} busy={running} />}
                             {tab === 'sources' && <SourcesTab status={status} assets={assets} canManage={state.canManage} categories={categories} />}
                             {tab === 'history' && <HistoryPanel scope="habbo" canManage={status.canManage} />}
                         </>

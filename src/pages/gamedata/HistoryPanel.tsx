@@ -171,7 +171,7 @@ const ChangeSets = ({ scope, canManage, page, query: { data, error, isFetching }
     );
 };
 
-/** A history as a panel of its own: the Habbo updates page's tab. */
+/** A history as a panel of its own: the Sync & publish page's tab. */
 export const HistoryPanel = ({ scope, canManage }: { scope: HistoryScope; canManage: boolean }) => {
     const { pager, ...shown } = useHistoryPage(scope);
 

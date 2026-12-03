@@ -1,7 +1,7 @@
 import { ChevronDown, ExternalLink, FlaskConical, GitCompare, History, KeyRound, Pencil, Plug, Plus, Send, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
-import { type AssetPublishEntry, type AssetTarget, DEFAULT_PORTS, PROTOCOLS, useDeleteTarget, useForgetHostKey, usePublish, useTargetHistory, useTargetPending, useTargets, useTestTarget } from '#/api/bundles';
+import { type AssetPublishEntry, type AssetTarget, DEFAULT_PORTS, PROTOCOLS, useDeleteTarget, useForgetHostKey, useTargetHistory, useTargetPending, useTargets, useTestTarget } from '#/api/bundles';
 import { ask } from '#/components/confirm';
 import { Modal, ModalBody } from '#/components/Modal';
 import { Pagination } from '#/components/Pagination';
@@ -13,6 +13,7 @@ import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
 
 import { CompareModal } from './CompareModal';
+import { usePublishTo } from './publishTo';
 import { TargetForm } from './TargetForm';
 
 /** Where a target sends to, as one line: a folder's path, or the server, its port and its folder. */
@@ -140,13 +141,11 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
     const [ deleteRemoved, setDeleteRemoved ] = useState(false);
     const [ showPending, setShowPending ] = useState(false);
     const test = useTestTarget();
-    const publish = usePublish();
+    const publish = usePublishTo();
     const remove = useDeleteTarget();
     const forget = useForgetHostKey();
     const last = target.lastPublish;
     const protocol = PROTOCOLS.find(x => x.value === target.protocol)?.label ?? target.protocol;
-
-    const start = (dryRun: boolean) => publish.mutate({ id: target.id, dryRun, deleteRemoved }, { onError: toastError });
 
     return (
         <section className="card flex min-w-0 flex-col">
@@ -266,7 +265,7 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
                     <Button variant="secondary" icon={<Plug />} disabled={test.isPending} onClick={() => test.mutate(target.id)}>
                         {test.isPending ? 'Testing' : 'Test'}
                     </Button>
-                    <Button variant="secondary" icon={<FlaskConical />} disabled={busy || publish.isPending} onClick={() => start(true)}>Dry run</Button>
+                    <Button variant="secondary" icon={<FlaskConical />} disabled={busy || publish.isPending} onClick={() => publish.dryRun(target, deleteRemoved)}>Dry run</Button>
                     <Switch
                         label="Delete removed"
                         checked={deleteRemoved}
@@ -277,15 +276,7 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
                         icon={<Send />}
                         disabled={busy || publish.isPending}
                         className={cx('max-sm:flex-1')}
-                        onClick={() => ask(
-                            {
-                                title: `Publish to ${target.name}?`,
-                                body: `${target.pending > 0 ? `${target.pending.toLocaleString()} bundles it lacks or holds an older copy of are sent.` : 'It looks up to date; only what changed is sent.'} ${deleteRemoved ? 'What the hotel no longer has is deleted from it.' : 'Nothing is deleted from it.'}`,
-                                confirm: 'Publish',
-                                danger: deleteRemoved,
-                            },
-                            () => start(false),
-                        )}
+                        onClick={() => publish.confirm(target, deleteRemoved)}
                     >
                         Publish
                     </Button>
@@ -308,6 +299,7 @@ export const PublishTab = ({ canManage, busy }: { canManage: boolean; busy: bool
         <>
             <Panel
                 title="Publish targets"
+                description="Where players' clients load the bundles and pictures from. What is taken in from Habbo or uploaded stays on this server until it is published here."
                 actions={canManage && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add target</Button>}
             >
                 {error && <div className="p-4"><ErrorNotice error={error} /></div>}

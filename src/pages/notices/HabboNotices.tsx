@@ -92,7 +92,7 @@ export const HabboNotices = ({ open, onClose, current, dirty, onTake, onTakeOne 
                         <p className="text-xs text-muted">
                             {checkedAt
                                 ? `Words from Habbo's texts as last found, ${fromNow(checkedAt)}.`
-                                : textsLoaded ? 'Habbo\'s texts haven\'t been found yet: check Habbo on the Habbo updates page to bring the notices\' words too.' : 'Reading Habbo\'s texts…'}
+                                : textsLoaded ? 'Habbo\'s texts haven\'t been found yet: check Habbo on the Sync & publish page to bring the notices\' words too.' : 'Reading Habbo\'s texts…'}
                         </p>
                         {own.length > 0 && (
                             <Checkbox
