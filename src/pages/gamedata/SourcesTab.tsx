@@ -11,6 +11,7 @@ import { fromNow } from '#/lib/time';
 import { SyncButton } from '#/pages/assets/BundleUpdate';
 
 import { HabboClientDetails } from './HabboClientDetails';
+import { type HashState, hashState } from './hashState';
 import { type Category, LIBRARY_CATEGORIES, waitingLink } from './updates';
 
 /** How a source stands, as its badge says it. */
@@ -60,14 +61,17 @@ const gamedataFiles = (status: GamedataStatus): GamedataFile[] => {
     ];
 };
 
-/** A file whose latest hash the hotel hasn't taken in: Habbo changed it since. */
-const hashChanged = (file: GamedataFile) => !!file.version && !file.version.importedAt;
+/** What waits to be taken in from a file's category on the From Habbo tab; null while it is worked out. */
+type Waiting = (id: string) => number | null;
 
-const gamedataStatus = (files: GamedataFile[]): Status => {
+/** A file whose latest hash the hotel hasn't taken in and that holds something to take in. */
+const hashChanged = (file: GamedataFile, waiting: Waiting) => hashState(file.version, waiting(file.id)) === 'new';
+
+const gamedataStatus = (files: GamedataFile[], waiting: Waiting): Status => {
     if (files.every(x => !x.version))
         return { label: 'not checked', tone: 'neutral' };
 
-    const changed = files.filter(hashChanged).length;
+    const changed = files.filter(x => hashChanged(x, waiting)).length;
 
     return changed > 0
         ? { label: `${changed} new ${changed === 1 ? 'hash' : 'hashes'}`, tone: 'amber', title: 'Habbo lists a hash for these files that the hotel hasn\'t taken in.' }
@@ -258,11 +262,19 @@ const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, 
 );
 
 /** Habbo's gamedata, file by file as its /gamedata/hashes lists them: the hash now, and whether the hotel has taken it in. */
-const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: (id: string) => number | null }) => (
+const HASH_BADGES: Record<Exclude<HashState, 'unchecked'>, { label: string; tone: 'amber' | 'green'; title: string }> = {
+    new: { label: 'new hash', tone: 'amber', title: 'Habbo lists this hash; the hotel hasn\'t taken it in.' },
+    taken: { label: 'taken in', tone: 'green', title: 'The hotel has taken in what Habbo lists under this hash.' },
+    'nothing-new': { label: 'nothing new', tone: 'green', title: 'Habbo changed this file, but only in what the hotel keeps as its own or already has: nothing in it waits to be taken in.' },
+};
+
+const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: Waiting }) => (
     <SubTable heads={[ 'File', 'Habbo\'s hash', 'Has', 'Changed by Habbo', 'Taken in', 'To take in' ]}>
         {files.map((x) => {
             const count = waiting(x.id);
             const hash = x.version?.habboHash;
+            const state = hashState(x.version, count);
+            const badge = state === 'unchecked' ? null : HASH_BADGES[state];
 
             return (
                 <tr key={x.id}>
@@ -273,14 +285,12 @@ const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: (id
                     <Cell>
                         <div className="flex items-center gap-2">
                             <span className="font-mono text-xs" title={hash ?? undefined}>{hash ? `${hash.slice(0, 10)}…` : '-'}</span>
-                            {x.version && (hashChanged(x)
-                                ? <span title="Habbo lists this hash; the hotel hasn't taken it in."><Badge tone="amber">new hash</Badge></span>
-                                : <span title="The hotel has taken in what Habbo lists under this hash."><Badge tone="green">taken in</Badge></span>)}
+                            {badge && <span title={badge.title}><Badge tone={badge.tone}>{badge.label}</Badge></span>}
                         </div>
                     </Cell>
                     <Cell className="tabular-nums">{x.count ?? <span className="text-muted">not checked</span>}</Cell>
                     <Cell><When at={x.version?.foundAt} /></Cell>
-                    <Cell><When at={x.version?.importedAt} none="not yet" /></Cell>
+                    <Cell><When at={x.version?.importedAt} none={state === 'nothing-new' ? 'nothing to take' : 'not yet'} /></Cell>
                     <Cell>
                         {count
                             ? <Link to={waitingLink(x.id)} className="font-medium text-warn hover:underline">{`${count.toLocaleString()} to take in`}</Link>
@@ -439,10 +449,10 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
     const versions = files.map(x => x.version);
     const followed = followedRelease(client);
     const pending = preview?.kinds.reduce((sum, x) => sum + x.new + x.updated, 0) ?? 0;
-    const waiting = (id: string) => categories.find(x => x.id === id)?.count ?? null;
+    const waiting: Waiting = id => categories.find(x => x.id === id)?.count ?? null;
     const toggle = (id: string) => () => setOpen(was => (was.includes(id) ? was.filter(x => x !== id) : [ ...was, id ]));
     const loading: Status = { label: 'reading', tone: 'neutral' };
-    const changedFiles = files.filter(hashChanged).length;
+    const changedFiles = files.filter(x => hashChanged(x, waiting)).length;
     const clientChecked = latest(client?.environments.map(x => x.checkedAt) ?? []);
 
     return (
@@ -454,14 +464,14 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     icon={<Database />}
                     name="Habbo's gamedata"
                     host={`www.habbo.${status.latestRelease?.domain ?? 'com'}/gamedata/hashes`}
-                    status={gamedataStatus(files)}
+                    status={gamedataStatus(files, waiting)}
                     serves={changedFiles > 0 ? `${files.length} files, ${changedFiles} with a new hash` : `${files.length} files`}
                     plain
                     checked={latest(versions.map(x => x?.checkedAt))}
                     changed={latest(versions.map(x => x?.foundAt))}
                     taken={latest(versions.map(x => x?.importedAt))}
                     takenAs="taken in"
-                    about="What each piece of furniture, clothing and product is, and the texts and variables the client reads, file by file as Habbo's /gamedata/hashes lists them. A new hash is one the hotel hasn't taken in."
+                    about="What each piece of furniture, clothing and product is, and the texts and variables the client reads, file by file as Habbo's /gamedata/hashes lists them. A new hash is one the hotel hasn't taken in that holds something to take in; one that changed only what the hotel keeps as its own is nothing new."
                     open={open.includes('gamedata')}
                     onToggle={toggle('gamedata')}
                 >
