@@ -36,18 +36,16 @@ export const flagsOf = (style: ChatStyle | null): Flags => ({
 /** Who may speak with a style, as a filter and as the icons on its card. */
 export const WHO_FLAGS: FlagKey[] = [ 'clubOnly', 'purchasable', 'ambassadorOnly', 'staffOnly', 'system' ];
 
-/** Every bitmap a style can have: the three each has, then the ones only some do. */
+/** Every bitmap a style can have: the two each has, then the ones only some do (the pointer among them: Habbo ships styles without one, the bubble alone). */
 export const BITMAP_FIELDS: { file: ChatStyleFile; label: string; optional: boolean }[] = [
     { file: 'chat_bubble_base', label: 'The bubble, stretched through its nine-slice', optional: false },
-    { file: 'chat_bubble_pointer', label: 'The pointer under it', optional: false },
     { file: 'selector_preview', label: 'Its picture in the style picker', optional: false },
+    { file: 'chat_bubble_pointer', label: 'The pointer under it', optional: true },
     { file: 'chat_bubble_color', label: 'The colour layer, tinted in the speaker\'s shirt colour', optional: true },
     { file: 'icon', label: 'Its icon, drawn at the head\'s point in place of a head', optional: true },
     { file: 'chat_bubble_emblem', label: 'The emblem over the bubble', optional: true },
     { file: 'chat_bubble_emblem_multiline', label: 'The emblem once the words wrap', optional: true },
 ];
-
-export const REQUIRED_FILES = BITMAP_FIELDS.filter(x => !x.optional).map(x => x.file);
 
 /**
  * The shape a style without a look starts from when the hotel's normal bubble (0) has none to lend
