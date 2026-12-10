@@ -5,6 +5,7 @@ import { type Store, useStore } from '#/lib/store';
 import type { DesignBox } from '#/preview/DesignPreview';
 import { dragged, type DragKind, unionOf } from '#/preview/VisualEditor';
 
+import { elementsAt, holds } from './boxes';
 import { kindColour } from './kinds';
 import { type Picked, samePick } from './picked';
 
@@ -70,23 +71,6 @@ const snapAxis = (moving: DesignBox, others: readonly DesignBox[], axis: 'x' | '
     return best;
 };
 
-const holds = (box: DesignBox, x: number, y: number) => (x >= box.x) && (x <= box.x + box.width) && (y >= box.y) && (y <= box.y + box.height);
-
-/** The element drawn under a point: the smallest box holding it, the innermost as the eye reads it. */
-const elementAt = (elements: readonly BoxedElement[], x: number, y: number) => {
-    let best: { element: BoxedElement; area: number } | null = null;
-
-    for (const element of elements) {
-        for (const box of element.rects) {
-            const area = box.width * box.height;
-
-            if (holds(box, x, y) && (!best || (area < best.area))) best = { element, area };
-        }
-    }
-
-    return best?.element;
-};
-
 const centreOf = (box: DesignBox) => ({ x: box.x + (box.width / 2), y: box.y + (box.height / 2) });
 
 /**
@@ -132,8 +116,8 @@ interface EditorOverlayProps {
     onPick: (x: number, y: number, additive: boolean) => void;
     /** The pointer over another element, or off them all. */
     onHover: (picked: Picked | null) => void;
-    /** A right-click at a point of the screen: what is there picked first, unless it is picked already. */
-    onMenu: (clientX: number, clientY: number) => void;
+    /** A right-click at a point of the screen (`at`: the same point in the overlay's pixels): what is there picked first, unless it is picked already. */
+    onMenu: (clientX: number, clientY: number, at: { x: number; y: number }) => void;
     /** A marquee drawn: the elements wholly inside it, `additive` keeping those picked. */
     onMarquee: (picked: Picked[], additive: boolean) => void;
     onMove: (move: Move) => void;
@@ -208,7 +192,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale,
     };
 
     const hover = (x: number, y: number) => {
-        const under = elementAt(elements, x, y);
+        const under = elementsAt(elements, x, y)[0];
         const next = under ? { template: under.template, key: under.key } : null;
 
         if (!samePick(next, pointedAt) && (next || pointedAt)) onHover(next);
@@ -315,7 +299,7 @@ export const EditorOverlay = ({ elements, selected, hovered, apart, area, scale,
             onPick(x, y, false);
         }
 
-        onMenu(event.clientX, event.clientY);
+        onMenu(event.clientX, event.clientY, { x, y });
     };
 
     const onDragOver = (event: DragEvent<HTMLDivElement>) => {

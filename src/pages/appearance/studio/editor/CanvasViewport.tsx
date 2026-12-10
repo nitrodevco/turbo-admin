@@ -1,4 +1,4 @@
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { cx } from '#/lib/cx';
 
@@ -13,16 +13,22 @@ const dotsAt = (zoom: number) => Math.max(8, 20 * zoom);
 /** Whether a key went to a field rather than the canvas. */
 const typing = (target: EventTarget | null) => (target instanceof Element) && !!target.closest('input, textarea, select, [contenteditable]');
 
+/** A press that moves less than this (screen pixels) is a click, not a drag of the canvas. */
+const CLICK_SLOP_PX = 3;
+
 /**
  * The studio's canvas, as nitro-studio's template editor's: an endless dotted space what is drawn
  * sits in, moved and zoomed as a design tool's is. The wheel moves it (Shift sideways), Ctrl+wheel
  * or a pinch zooms at the pointer, a fixed zoom at a time (`ZOOM_STEPS`, so the client's pixels stay
- * sharp); a drag on its empty space, the middle button or Space held moves
- * it, as one finger on empty space does and two fingers pinch. The dots move and scale with it. What
- * is drawn (`children`) sits at the pan and draws itself at the zoom; a window's board, marked
- * `data-canvas-solid`, takes its own presses.
+ * sharp); a drag on its empty space moves it, and so does a drag with the right or the middle
+ * button, or with Space held, anywhere on it - over a window's board too - as one finger on empty
+ * space does and two fingers pinch. The dots move and scale with it. What is drawn (`children`) sits
+ * at the pan and draws itself at the zoom; a window's board, marked `data-canvas-solid`, takes its
+ * own presses. A click on empty space (a press let go where it began) is `onEmptyClick`: what is
+ * picked let go. The right button let go where it was pressed asks for the menu there (a
+ * `contextmenu` event on what was pressed), so the menu opens on a click and never on a drag.
  */
-export const CanvasViewport = ({ canvas, children, className }: { canvas: CanvasViewState; children: ReactNode; className?: string }) => {
+export const CanvasViewport = ({ canvas, children, className, onEmptyClick }: { canvas: CanvasViewState; children: ReactNode; className?: string; onEmptyClick?: () => void }) => {
     const { setView, getView, viewport, content, zoomBy, refit, zoomedFromRef } = canvas;
     // Drawn again at each pan, with the same children: what is on the canvas is not drawn again for it.
     const view = useCanvasViewState(canvas);
@@ -63,6 +69,9 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
     const [ panning, setPanning ] = useState(false);
     // The fingers on the canvas, by pointer: two of them pinch.
     const touches = useRef(new Map<number, { x: number; y: number }>());
+    // The right button was pressed on the canvas: the browser's own `contextmenu` for that press (at the press on some
+    // systems, at the release on others) is not the canvas's, which asks for its menu itself once it knows it was no drag.
+    const rightPress = useRef(false);
 
     // Space held: the hand, for as long as it is.
     useEffect(() => {
@@ -148,18 +157,27 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
         };
     }, []);
 
-    /** The canvas moved as the pointer drags, until it is let go. */
-    const drag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    /** The canvas moved as the pointer drags, until it is let go; let go where it was pressed, it was a click (`onClick`). */
+    const drag = (event: ReactPointerEvent<HTMLDivElement>, onClick?: (pointer: PointerEvent) => void) => {
         const start = { x: event.clientX, y: event.clientY };
         const from = getView().pan;
         const id = event.pointerId;
+        let moved = false;
 
         event.preventDefault();
-        event.stopPropagation();
-        setPanning(true);
 
         const move = (pointer: PointerEvent) => {
-            if (pointer.pointerId === id && touches.current.size < 2) setView(was => ({ ...was, pan: { x: from.x + pointer.clientX - start.x, y: from.y + pointer.clientY - start.y } }));
+            if (pointer.pointerId !== id || touches.current.size >= 2) return;
+
+            const dx = pointer.clientX - start.x;
+            const dy = pointer.clientY - start.y;
+
+            if (!moved && (Math.abs(dx) < CLICK_SLOP_PX) && (Math.abs(dy) < CLICK_SLOP_PX)) return;
+
+            if (!moved) setPanning(true);
+
+            moved = true;
+            setView(was => ({ ...was, pan: { x: from.x + dx, y: from.y + dy } }));
         };
         const up = (pointer: PointerEvent) => {
             if (pointer.pointerId !== id) return;
@@ -168,6 +186,8 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
             window.removeEventListener('pointercancel', up);
+
+            if (!moved && (pointer.type === 'pointerup')) onClick?.(pointer);
         };
 
         window.addEventListener('pointermove', move);
@@ -209,8 +229,11 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
         window.addEventListener('pointercancel', up);
     };
 
-    // Before what is drawn sees the press: the middle button or Space moves the canvas anywhere, a second finger pinches.
+    // Before what is drawn sees the press: the right or the middle button, or Space, moves the canvas anywhere, a second
+    // finger pinches.
     const onPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+        rightPress.current = false;
+
         if (event.pointerType === 'touch') {
             touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
@@ -223,14 +246,44 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
             return;
         }
 
-        if ((event.button === 1) || (event.button === 0 && spaceHeld)) drag(event);
+        if ((event.button === 1) || (event.button === 0 && spaceHeld)) {
+            event.stopPropagation();
+            drag(event);
+
+            return;
+        }
+
+        // The right button: a drag moves the canvas; let go where it was pressed, it asks for the menu of what it pressed.
+        // The press itself goes on to the page (nothing drawn takes a right press), so a menu left open closes on it.
+        if ((event.button === 2) && !typing(event.target)) {
+            const pressed = event.target as Element;
+
+            rightPress.current = true;
+            drag(event, (pointer) => {
+                // What was pressed may be gone by now (the name of the element pointed at, taken away as the press closed a menu): what is there then.
+                const target = pressed.isConnected ? pressed : document.elementFromPoint(pointer.clientX, pointer.clientY);
+
+                if (target && viewport.current?.contains(target)) target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: pointer.clientX, clientY: pointer.clientY }));
+            });
+        }
     };
 
-    // A press on empty space - not on a window's board (`data-canvas-solid`) or a control - moves the canvas, as on any map.
+    // The browser's own menu event for a right press the canvas took: dropped, whichever end of the press it comes at.
+    const onContextMenuCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+        if (!event.nativeEvent.isTrusted || !rightPress.current) return;
+
+        rightPress.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
+    // A press on empty space - not on a window's board (`data-canvas-solid`) or a control - moves the canvas, as on any map;
+    // a click there lets go of what is picked.
     const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
         if (event.button !== 0 || (event.target as HTMLElement).closest('[data-canvas-solid], button, a, input, textarea, select, label')) return;
 
-        drag(event);
+        event.stopPropagation();
+        drag(event, onEmptyClick);
     };
 
     const dots = dotsAt(view.zoom);
@@ -246,6 +299,7 @@ export const CanvasViewport = ({ canvas, children, className }: { canvas: Canvas
             }}
             onPointerDownCapture={onPointerDownCapture}
             onPointerDown={onPointerDown}
+            onContextMenuCapture={onContextMenuCapture}
             onAuxClick={event => event.preventDefault()}
         >
             <div ref={content} className="absolute top-0 left-0 w-max origin-top-left" style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px)` }}>

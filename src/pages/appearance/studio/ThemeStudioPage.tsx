@@ -190,10 +190,14 @@ export const ThemeStudioPage = () => {
     const drawnArea = (area && (area.template === drawn)) ? area : null;
     const [ base, setBase ] = useState(false);
     // The element pointed at, on the canvas or in Layers (a store: the overlay and Layers read it, so a pointer move does not
-    // draw this page again); the canvas's right-click menu, where it opened.
+    // draw this page again); the canvas's right-click menu, where it opened (on the screen, and `at` in the overlay's pixels).
     const [ hovered ] = useState(() => createStore<Picked | null>(null));
     const setHovered = hovered.set;
-    const [ menu, setMenu ] = useState<{ x: number; y: number } | null>(null);
+    const [ menu, setMenu ] = useState<{ x: number; y: number; at: { x: number; y: number } } | null>(null);
+    const closeMenu = () => {
+        setMenu(null);
+        setHovered(null);
+    };
     // The theme whose kept draft was answered (brought back, discarded, or replaced by a change made here): offered no more.
     const [ answered, setAnswered ] = useState<string | null>(null);
     // The canvas's zoom and pan, as nitro-studio's editor keeps them.
@@ -481,8 +485,12 @@ export const ThemeStudioPage = () => {
     // The skins shown move and zoom on the canvas but every picture, a list to scroll.
     const skinBoard = !!skin && skin !== ALL_PICTURES;
 
-    /** What the canvas shows, fitted in it: the window's board (the desktop until the client has drawn it), or the skins' board across it from the top. */
-    const fitShown = () => (windowId ? canvasView.fit(drawnArea?.box ?? DESIGN_DESKTOP) : skinBoard ? canvasView.fit({ width: SKIN_BOARD_WIDTH, height: 1 }, { top: true }) : false);
+    /**
+     * What the canvas shows, fitted in it: the window's board, or the skins' board across it from the top. Until the client
+     * has drawn a window its board is the whole desktop, hidden: that is centred at 100%, where most windows rest once they
+     * are drawn, so the canvas does not open small and jump to 100% (the room screen is the desktop, and is fitted as it is).
+     */
+    const fitShown = () => (windowId ? canvasView.fit(drawnArea?.box ?? DESIGN_DESKTOP, (!drawnArea && (drawn !== HUD_WINDOW)) ? { least: 1 } : {}) : skinBoard ? canvasView.fit({ width: SKIN_BOARD_WIDTH, height: 1 }, { top: true }) : false);
 
     /** A zoom picked in a bar's menu or by a key: in or out a step, Fit, or a zoom by name. */
     const zoomCanvas = (action: ZoomAction) => {
@@ -520,12 +528,12 @@ export const ThemeStudioPage = () => {
         keys.current = { editor, save, canSave: !!unsaved && !saving && canManage, zoomCanvas };
     });
 
-    // The window's own box fitted as the board shows it (the preview says it once the box has settled, as it fades the board
-    // in), and again as its size changes for a moment after it opens while the view is the one fitted: a box can pass for
+    // What the board shows of the window fitted as it shows it (the preview says it once the box has settled, as it fades the
+    // board in: the window's own box, or the desktop for one with none), and again as its size changes for a moment after it opens while the view is the one fitted: a box can pass for
     // longer than the preview waits (a frame before its content is laid out). After that, or once the view is moved or
     // zoomed, a change made to the window leaves the view where it is.
     useEffect(() => {
-        if (!drawnArea?.window) return;
+        if (!drawnArea) return;
 
         const settling = (performance.now() - openedAt.current < REFIT_WITHIN_MS) && canvasView.isFitted();
 
@@ -795,7 +803,7 @@ export const ThemeStudioPage = () => {
                                 <div className="relative min-h-0 flex-1">
                                     {(windowId || skinBoard)
                                         ? (
-                                                <CanvasViewport canvas={canvasView}>
+                                                <CanvasViewport canvas={canvasView} onEmptyClick={windowId ? editor.clear : undefined}>
                                                     {windowId
                                                         ? (
                                                                 <div data-canvas-solid>
@@ -834,7 +842,7 @@ export const ThemeStudioPage = () => {
                                                                                 area={drawnArea?.box ?? { x: 0, y: 0, ...DESIGN_DESKTOP }}
                                                                                 scale={zoom}
                                                                                 onHover={setHovered}
-                                                                                onMenu={(x, y) => setMenu({ x, y })}
+                                                                                onMenu={(x, y, at) => setMenu({ x, y, at })}
                                                                                 show={view}
                                                                                 snapToOthers={view.snapToOthers}
                                                                                 canEdit={canManage}
@@ -869,7 +877,7 @@ export const ThemeStudioPage = () => {
                                             )}
                                     {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
                                     {skinBoard && !windowId && <CanvasHints hints={SKIN_HINTS} />}
-                                    {menu && windowId && !base && <CanvasMenu at={menu} editor={editor} canEdit={canManage} onClose={() => setMenu(null)} />}
+                                    {menu && windowId && !base && <CanvasMenu at={menu} under={menu.at} editor={editor} canEdit={canManage} onHover={setHovered} onClose={closeMenu} />}
                                 </div>
                             </section>
                             <aside aria-label="Layers and inspector" className={cx('flex min-h-0 flex-col xl:border-l xl:border-line', pane !== 'layers' && pane !== 'inspector' ? 'max-xl:hidden' : 'max-xl:flex-1')}>

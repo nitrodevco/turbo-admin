@@ -42,9 +42,10 @@ export interface ZoomedFrom {
     view: CanvasView;
 }
 
-/** How a size is fitted: at most this zoom, and centred or across the canvas from the top. */
+/** How a size is fitted: at most this zoom and at least that one (though it does not fit at it), and centred or across the canvas from the top. */
 interface FitOptions {
     most?: number;
+    least?: number;
     top?: boolean;
 }
 
@@ -134,13 +135,13 @@ export const useCanvasView = () => {
     }, [ zoomTo ]);
 
     const fit = useCallback((size: { width: number; height: number }, options: FitOptions = {}) => {
-        const { most = 1, top = false } = options;
+        const { most = 1, least = 0, top = false } = options;
         const box = viewport.current?.getBoundingClientRect();
 
         if (!box?.width || !box.height) return false;
 
         const shift = offset();
-        const zoom = stepWithin(Math.min(most, (box.width - (ROOM * 2)) / size.width, top ? Infinity : (box.height - (ROOM * 2) - shift.y) / size.height));
+        const zoom = Math.max(least, stepWithin(Math.min(most, (box.width - (ROOM * 2)) / size.width, top ? Infinity : (box.height - (ROOM * 2) - shift.y) / size.height)));
         const next = { zoom, pan: { x: Math.round(((box.width - (size.width * zoom)) / 2) - shift.x), y: Math.round(top ? ROOM : ((box.height - (size.height * zoom) + shift.y) / 2) - shift.y) } };
 
         fitted.current = { size, options, view: next };
