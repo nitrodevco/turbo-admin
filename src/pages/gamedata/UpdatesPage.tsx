@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useBrokenAssets } from '#/api/brokenAssets';
-import { useAssetJob, useClientTemplatesPreview, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
+import { useAssetJob, useClientTemplatesPreview, useRelist, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
 import { useChatStyleImportPreview } from '#/api/content';
 import { followedRelease, type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboClient, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
 import { useMe } from '#/api/queries';
@@ -32,6 +32,7 @@ import { HabboProducts } from './ProductsTab';
 import { PublishSteps } from './PublishSteps';
 import { SourcesTab } from './SourcesTab';
 import { useGamedata } from './state';
+import { TemplateProblems } from './TemplateProblems';
 import { HabboTexts } from './TextsTab';
 import { type Category, CATEGORY_GROUPS, LIBRARY_CATEGORIES } from './updates';
 
@@ -217,9 +218,13 @@ const WaitingTab = ({ categories }: { categories: Category[] }) => {
     );
 };
 
-/** Asks Habbo now, saying what it found. */
+/**
+ * Asks Habbo now, saying what it found: its gamedata, its HTML client (a new release downloads in
+ * the background) and, read again past the kept copy, the lists of its libraries.
+ */
 const CheckButton = () => {
     const check = useCheckHabbo();
+    const relist = useRelist();
 
     return (
         <Button
@@ -228,6 +233,7 @@ const CheckButton = () => {
             disabled={check.isPending}
             onClick={() => check.mutate(undefined, {
                 onError: toastError,
+                onSettled: () => relist.mutate(undefined, { onError: toastError }),
                 onSuccess: data => toast([
                     data.isNew ? `New release: ${data.release.revision}.` : null,
                     data.productsAreNew ? 'New product data.' : null,
@@ -242,8 +248,8 @@ const CheckButton = () => {
     );
 };
 
-/** The tabs in the order the work goes: what Habbo has, publishing it, the files and checks of what is published, then where Habbo's comes from and its history. */
-const TABS = [ 'waiting', 'publish', 'files', 'checks', 'broken', 'sources', 'history' ] as const;
+/** The tabs in the order the work goes: what Habbo has, publishing it (with where Habbo's comes from), the gamedata files, the checks of what is published with what players can't load, and the history. */
+const TABS = [ 'waiting', 'publish', 'gamedata', 'checks', 'history' ] as const;
 
 /**
  * Sync & publish: everything between Habbo and players, in its two steps (`PublishSteps`, over
@@ -282,10 +288,8 @@ export const UpdatesPage = () => {
                     items: [
                         { value: 'waiting', label: 'From Habbo', to: '/gamedata/updates/waiting', ...(total > 0 ? { count: total } : {}) },
                         { value: 'publish', label: 'Publish', to: '/gamedata/updates/publish', ...(unpublished > 0 ? { count: unpublished } : {}) },
-                        { value: 'files', label: 'Client files', to: '/gamedata/updates/files' },
-                        { value: 'checks', label: 'Checks', to: '/gamedata/updates/checks', ...(found.length > 0 ? { count: found.length } : {}) },
-                        { value: 'broken', label: 'Broken assets', to: '/gamedata/updates/broken', ...(brokenCount > 0 ? { count: brokenCount } : {}) },
-                        { value: 'sources', label: 'Sources', to: '/gamedata/updates/sources' },
+                        { value: 'gamedata', label: 'Gamedata', to: '/gamedata/updates/gamedata' },
+                        { value: 'checks', label: 'Checks', to: '/gamedata/updates/checks', ...(found.length + brokenCount > 0 ? { count: found.length + brokenCount } : {}) },
                         { value: 'history', label: 'History', to: '/gamedata/updates/history' },
                     ],
                     value: tab,
@@ -301,11 +305,20 @@ export const UpdatesPage = () => {
                             {/* On Publish, the last publish however it ended, so one that failed says why; elsewhere only one running. */}
                             {tab === 'publish' && job && (running || job.kind === 'publish') ? <JobPanel job={job} canManage={assets.canManage} compact={running} /> : <RunningJob canManage={assets.canManage} />}
                             {tab === 'waiting' && <WaitingTab categories={categories} />}
-                            {tab === 'publish' && <PublishTab canManage={assets.canManage} busy={running} />}
-                            {tab === 'files' && <ClientFiles status={status} />}
-                            {tab === 'checks' && <Checks />}
-                            {tab === 'broken' && <BrokenAssets canManage={assets.canManage} busy={running} />}
-                            {tab === 'sources' && <SourcesTab status={status} assets={assets} canManage={state.canManage} categories={categories} />}
+                            {tab === 'publish' && (
+                                <>
+                                    <PublishTab canManage={assets.canManage} busy={running} />
+                                    <SourcesTab status={status} assets={assets} canManage={state.canManage} categories={categories} />
+                                </>
+                            )}
+                            {tab === 'gamedata' && <ClientFiles status={status} />}
+                            {tab === 'checks' && (
+                                <>
+                                    <Checks />
+                                    <TemplateProblems />
+                                    <BrokenAssets canManage={assets.canManage} busy={running} />
+                                </>
+                            )}
                             {tab === 'history' && <HistoryPanel scope="habbo" canManage={status.canManage} />}
                         </>
                     )}

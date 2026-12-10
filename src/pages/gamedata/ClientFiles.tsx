@@ -125,7 +125,9 @@ export const ClientFiles = ({ status }: { status: GamedataStatus }) => {
                         <Row key={row.file.file}>
                             <span className="min-w-0">
                                 <span className="block font-medium">{row.what}</span>
-                                <span className="block truncate font-mono text-2xs text-muted">/gamedata/{row.file.file}/0</span>
+                                {status.publicUrl
+                                    ? <a href={`${status.publicUrl}/gamedata/${row.file.file}/0`} target="_blank" rel="noreferrer" title="Open the file as clients load it" className="block truncate font-mono text-2xs text-muted hover:text-accent hover:underline">{status.publicUrl}/gamedata/{row.file.file}/0</a>
+                                    : <span className="block truncate font-mono text-2xs text-muted" title="Set Turbo:Gamedata:PublicUrl to open it from here">/gamedata/{row.file.file}/0</span>}
                             </span>
                             {keys
                                 ? <FileKey file={row.file.file} keys={keys} fallback={row.setting} canManage={status.canManage} />

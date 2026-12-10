@@ -106,6 +106,8 @@ export interface GamedataStatus {
     /** The variables that carry each file's address, by file (`furnidata_json`): those that follow it. Absent from a server older than the panel. */
     fileKeys?: Record<string, string[]>;
     canManage: boolean;
+    /** The gamedata host's public address, without a trailing slash; null when the hotel set none. */
+    publicUrl?: string | null;
 }
 
 /** The files the hotel builds, by the name their addresses give them. */
@@ -421,16 +423,6 @@ export const useHabboClient = () => useQuery({
     queryFn: () => api<HabboClientStatus>('/gamedata/habbo/client'),
     refetchInterval: query => (query.state.data?.environments.some(x => x.downloading) ? 3000 : false),
 });
-
-/** Asks Habbo's environments for their HTML client; a new release downloads in the background. */
-export const useCheckHabboClient = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: () => post<HabboClientStatus>('/gamedata/habbo/client/check'),
-        onSuccess: status => queryClient.setQueryData([ 'gamedata', 'habbo-client' ], status),
-    });
-};
 
 export const useForgetHabboClientRelease = () => {
     const queryClient = useQueryClient();

@@ -51,6 +51,7 @@ import { ALL_PICTURES, skinView } from './skins/skinParts';
 import { SkinToolbar } from './skins/SkinToolbar';
 import { draftCount, type Studio, StudioContext, type StudioDraft, type StudioSelection, useDraftHistory } from './studio';
 import { ThemeSettings } from './ThemeSettings';
+import { UnpublishedTemplates } from './UnpublishedTemplates';
 import { WindowList } from './WindowList';
 import { HUD_WINDOW, studioWindows, templateName } from './windows';
 
@@ -664,6 +665,7 @@ export const ThemeStudioPage = () => {
                 <WorkingOnPicker header onPick={pickTheme} />
             </PageHeader>
             <PageBody wide still className="flex flex-col gap-3">
+                <UnpublishedTemplates />
                 {error && <ErrorNotice error={error} />}
                 {patchError && <ErrorNotice error={patchError} />}
                 {!index && !error && <Loading />}
