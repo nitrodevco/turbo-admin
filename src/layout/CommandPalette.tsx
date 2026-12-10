@@ -31,6 +31,17 @@ const PER_GROUP = 5;
 
 const params = (values: Record<string, string>) => new URLSearchParams(values).toString();
 
+/**
+ * Why a page whose name does not hold what was typed is offered: the words of its search words
+ * that do ("template, templates"), not the whole run of them; what was typed itself when it spans
+ * several.
+ */
+const foundBy = (words: string | undefined, needle: string) => {
+    const matched = [ ...new Set((words ?? '').split(' ').filter(word => word.includes(needle))) ];
+
+    return matched.length > 0 ? matched.join(', ') : needle;
+};
+
 /** Each kind the server finds: its group's name, its icon, where a hit opens, and where all of them are. */
 const KINDS: Record<SearchKind, { label: string; many: string; icon: ReactNode; open: (hit: SearchHit) => string; all?: (q: string) => string }> = {
     player: { label: 'Players', many: 'players', icon: <UserRound />, open: hit => `/players/${hit.id}`, all: q => `/players?${params({ q, by: 'name', page: '1' })}` },
@@ -95,7 +106,7 @@ const Palette = ({ onClose }: { onClose: () => void }) => {
         });
 
     if (pages.length > 0)
-        groups.push({ label: 'Pages', hits: pages.map(page => ({ key: `page:${page.to}`, icon: page.icon, title: page.label, subtitle: needle && !page.label.toLowerCase().includes(needle) ? page.words : undefined, shortcut: page.key, to: page.to })) });
+        groups.push({ label: 'Pages', hits: pages.map(page => ({ key: `page:${page.to}`, icon: page.icon, title: page.label, subtitle: needle && !page.label.toLowerCase().includes(needle) ? foundBy(page.words, needle) : undefined, shortcut: page.key, to: page.to })) });
 
     if (id !== null) {
         const byId: Hit[] = [];

@@ -190,12 +190,14 @@ export const Label = ({ as: Tag = 'span', children, className }: { as?: 'span' |
 /**
  * A number worth a glance, in the display setting, with what it is above it. `meter` (0 to 1) draws how
  * full it is under it; `tone` colours a number that needs attention. `compact` for a row of
- * figures inside a tool (what a plan would make), smaller than a page's own.
+ * figures inside a tool (what a plan would make), smaller than a page's own. Its digits are the
+ * face's own widths, not `tabular-nums`: a figure standing alone lines up with nothing, and at
+ * display sizes a 1 in a tabular box stands apart from its number ("1 ,284").
  */
 export const Stat = ({ label, value, detail, meter, tone, icon, compact }: { label: string; value: ReactNode; detail?: ReactNode; meter?: number; tone?: 'warn' | 'bad'; icon?: ReactNode; compact?: boolean }) => (
     <div className={cx('card', compact ? 'px-3 py-2.5' : 'p-4')}>
         <Label className="flex items-center gap-1 [&>svg]:size-3">{icon}{label}</Label>
-        <div className={cx('font-display tabular-nums', compact ? 'mt-0.5 text-xl' : 'mt-1.5 text-2xl', tone === 'warn' && 'text-warn', tone === 'bad' && 'text-bad')}>{value}</div>
+        <div className={cx('font-display', compact ? 'mt-0.5 text-xl' : 'mt-1.5 text-2xl', tone === 'warn' && 'text-warn', tone === 'bad' && 'text-bad')}>{value}</div>
         {meter !== undefined && (
             <div className="mt-2.5 h-1 rounded-full bg-line" aria-hidden>
                 <div className="h-1 rounded-full bg-accent-solid" style={{ width: `${Math.round(Math.min(1, Math.max(0, meter)) * 100)}%` }} />
@@ -215,9 +217,13 @@ const BADGE_TONES: Record<BadgeTone, string> = {
     red: 'border-bad-line bg-bad-soft text-bad',
 };
 
-/** A tag: a role, a state, a short fact, in a word or two as written (most in lower case). */
+/**
+ * A tag: a role, a state, a short fact, in a word or two as written (most in lower case). As wide as
+ * its words wherever it is put: as a cell of a `RowList`'s grid it starts at its column's edge
+ * rather than filling the column.
+ */
 export const Badge = ({ tone = 'neutral', children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) => (
-    <span className={cx('inline-flex items-center gap-1.5 rounded-md border px-1.5 text-xs leading-5 font-medium whitespace-nowrap', BADGE_TONES[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1.5 justify-self-start rounded-md border px-1.5 text-xs leading-5 font-medium whitespace-nowrap', BADGE_TONES[tone], className)}>
         {children}
     </span>
 );
@@ -477,12 +483,13 @@ export const Field = ({ label, hint, id, ...input }: FieldProps) => {
 /**
  * `danger` for the destructive action a page or a dialog is about; `danger-ghost` for one among
  * an editor's quiet actions (Delete, at the end of Save and Cancel), red words that fill red only
- * when pointed at.
+ * when pointed at. A `primary` that cannot be pressed yet loses its fill and reads as a disabled
+ * `secondary`: a faded accent still looks like the thing to press.
  */
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-    primary: 'border border-accent-edge bg-accent-solid font-semibold text-on-accent hover:bg-accent-solid-hover',
+    primary: 'border border-accent-edge bg-accent-solid font-semibold text-on-accent hover:bg-accent-solid-hover disabled:border-line disabled:bg-subtle disabled:text-ink',
     secondary: 'border border-line bg-subtle text-ink hover:border-line-strong',
     ghost: 'border border-transparent text-muted hover:border-line hover:bg-subtle hover:text-ink',
     danger: 'border border-bad-line bg-bad-soft text-bad hover:border-bad/60',

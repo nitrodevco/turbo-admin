@@ -92,7 +92,7 @@ const HotelDesk = ({ data, now, canControl }: { data: DashboardResponse; now: nu
                 )}
             </div>
             <p className="flex flex-wrap items-baseline gap-x-3 px-4 pt-4 pb-5 sm:px-5">
-                <span className="font-display text-5xl leading-none tabular-nums sm:text-6xl">{data.playersOnline.toLocaleString()}</span>
+                <span className="font-display text-5xl leading-none sm:text-6xl">{data.playersOnline.toLocaleString()}</span>
                 <span className="text-lg leading-tight font-medium text-muted sm:text-xl">
                     {data.playersOnline === 1 ? 'player' : 'players'} on, in {plural(data.roomsLoaded, 'room')}
                 </span>

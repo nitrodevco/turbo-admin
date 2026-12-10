@@ -310,6 +310,15 @@ select option {
 }
 
 /*
+ * A column that scrolls without a scrollbar (the sidebar's places), faded out over its last 20px at
+ * each end, so what goes on past its edge is seen to. The box keeps that much padding at each end
+ * (`pt-5`, `pb-6`), so at rest nothing of it is faded.
+ */
+.scroll-fade {
+    mask-image: linear-gradient(to bottom, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+}
+
+/*
  * A row's actions: with a mouse, they show on the row it is over or that holds the focus, so a
  * long list reads as its content; a touch screen, with no hovering, always shows them.
  */

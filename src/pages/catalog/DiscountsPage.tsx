@@ -338,15 +338,15 @@ const Preview = ({ ruleset }: { ruleset: Ruleset }) => {
                 </div>
                 <div className="grid grid-cols-3 divide-x divide-line rounded-lg border border-line text-center">
                     <div className="p-2.5">
-                        <div className="text-xl font-semibold tabular-nums">{quantity}</div>
+                        <div className="font-display text-xl">{quantity}</div>
                         <div className="text-xs text-muted">paid for</div>
                     </div>
                     <div className="p-2.5">
-                        <div className={cx(' text-xl font-semibold tabular-nums', parts.total > 0 && 'text-accent')}>+{parts.total}</div>
+                        <div className={cx('font-display text-xl', parts.total > 0 && 'text-accent')}>+{parts.total}</div>
                         <div className="text-xs text-muted">free</div>
                     </div>
                     <div className="p-2.5">
-                        <div className="text-xl font-semibold tabular-nums">{quantity + parts.total}</div>
+                        <div className="font-display text-xl">{quantity + parts.total}</div>
                         <div className="text-xs text-muted">received</div>
                     </div>
                 </div>

@@ -137,7 +137,8 @@ const Rail = () => {
                 <NotificationsBell align="start" />
             </div>
             <HotelStatusCard />
-            <div className="no-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-3 pt-5 pb-3">
+            {/* Faded at both ends (`scroll-fade`), within its own padding, so entries past the window's bottom are seen to go on. */}
+            <div className="no-scrollbar scroll-fade flex flex-1 flex-col gap-5 overflow-y-auto px-3 pt-5 pb-6">
                 {sections.map(section => (
                     <div key={section.label ?? 'top'} className="flex flex-col gap-0.5">
                         {section.label && <Label as="h3" className="px-3 pb-1.5">{section.label}</Label>}

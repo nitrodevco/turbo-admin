@@ -10,7 +10,7 @@ const Card = ({ icon, title, value, blurb, action, tone }: { icon: ReactNode; ti
             <IconTile tone={tone}>{icon}</IconTile>
             <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">{title}</div>
-                {value !== undefined && <div className="text-2xl font-semibold tabular-nums">{value}</div>}
+                {value !== undefined && <div className="font-display text-2xl">{value}</div>}
             </div>
         </div>
         <p className="text-xs leading-relaxed text-muted">{blurb}</p>
