@@ -6,11 +6,9 @@ import { useCatalogTree } from '#/api/catalog';
 import { Segmented } from '#/components/ui';
 import { cx } from '#/lib/cx';
 
+import { useClientFrame } from './clientFrame';
 import { DESIGN_DESKTOP } from './designDesktop';
 import { designFrameId, designSamples } from './designSamples';
-
-/** The `type` every message to and from the client's preview host carries. */
-const MESSAGE_TYPE = 'nitro-preview';
 
 /**
  * How often a changing draft is sent at most (the latest of it, and the last one always): the client
@@ -185,8 +183,7 @@ interface DesignReport {
 }
 
 type HostMessage = {
-    type: typeof MESSAGE_TYPE;
-    event: 'ready' | 'shown' | 'error' | 'report' | 'select' | 'rect' | 'boxes' | 'source';
+    event: 'shown' | 'error' | 'report' | 'select' | 'rect' | 'boxes' | 'source';
     /** On `source`: the template asked for. */
     source?: unknown;
     message?: string;
@@ -208,8 +205,6 @@ type HostMessage = {
     /** On `ready`: the named states of the windows the host draws with sample content, by window. */
     states?: Record<string, DesignState[]>;
 } & Partial<DesignReport>;
-
-const isHostMessage = (data: unknown): data is HostMessage => (typeof data === 'object') && (data !== null) && ((data as HostMessage).type === MESSAGE_TYPE);
 
 /** What the client said of the draft's patches, in words, for the editor's owner (every owner without one). */
 const feedbackLines = (report: DesignReport, owner: string | undefined) => {
@@ -283,8 +278,6 @@ interface DesignPreviewProps {
 export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, highlight, selected, selectedIn, onSelect, onRects, onStates, onBoxes, overlay, controls, base: told, board, onArea }: DesignPreviewProps) => {
     const assets = useClientAssets();
     const url = assets?.preview || null;
-    const frame = useRef<HTMLIFrameElement>(null);
-    const [ ready, setReady ] = useState(false);
     const [ error, setError ] = useState<string | null>(null);
     const [ chosen, setBase ] = useState(false);
     const base = told ?? chosen;
@@ -317,7 +310,6 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
     const sentAt = useRef(0);
     // The `source` asks waiting for the host's answer, by template.
     const sources = useRef(new Map<string, ((source: unknown) => void)[]>());
-    const origin = url ? new URL(url).origin : null;
     const catalog = useCatalogTree().data;
     const items = useMemo(() => designSamples(template, { catalog, catalogIcon: assets?.catalogIcon ?? '' }), [ template, catalog, assets?.catalogIcon ]);
     // The draft by value: an editor builds a new object each render, which is not a new draft.
@@ -331,73 +323,64 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         area.current = onArea;
     }, [ onSelect, onRects, onStates, onBoxes, onArea ]);
 
+    /** What the client says back. */
+    const onHostMessage = (data: HostMessage) => {
+        if (data.event === 'error') setError(data.message ?? 'error');
+        else if (data.event === 'shown') setError(null);
+        else if (data.event === 'source') {
+            const waiting = sources.current.get(data.template ?? '') ?? [];
+
+            sources.current.delete(data.template ?? '');
+            waiting.forEach(resolve => resolve(data.source ?? null));
+        } else if (data.event === 'report') setReport({ owners: data.owners ?? [], unmatched: data.unmatched ?? [], ineffective: data.ineffective ?? [], conflicts: data.conflicts ?? [], errors: data.errors ?? [], missingStyles: data.missingStyles ?? [] });
+        else if (data.event === 'boxes') {
+            const drawn = data.template ?? '';
+            // A container that draws nothing (the window's empty wrapper, at the desktop's corner) is not where its element is.
+            const elements = (data.elements ?? []).map(element => ({ ...element, rects: element.rects.filter(rect => (rect.width > 0) || (rect.height > 0)) }));
+            const box = windowBoxOf(elements, drawn);
+
+            boxes.current?.({ template: drawn, elements, scale: data.scale ?? 1 });
+            setMeasured(was => (((was?.template === drawn) && (JSON.stringify(was.box) === JSON.stringify(box))) ? was : { template: drawn, box }));
+
+            if (box) setGrown(was => grownFor(was, drawn, box));
+        } else if (data.event === 'rect') {
+            if (typeof data.key === 'string') rects.current?.({ key: data.key, rects: data.rects ?? [], scale: data.scale ?? 1 });
+        } else if (data.event === 'select') {
+            const selection = { template: data.template ?? '', ...(data.part ? { part: data.part } : {}), key: data.key ?? null, tag: data.tag ?? '', name: data.name ?? null, ...(data.element ? { element: data.element } : {}), ...(data.path ? { path: data.path } : {}), style: data.style ?? null, caption: data.caption ?? null, ...(data.texts ? { texts: data.texts } : {}) };
+
+            setPicked(selection);
+            select.current?.(selection);
+        }
+    };
+    // The client in the frame: the one kept for windows being designed, handed from preview to preview (`useClientFrame`).
+    const { slot, ready, states: hostStates, post } = useClientFrame('design', url, 'The window in the game', onHostMessage);
+
+    // The states it draws windows in, said once it is ready - at once, for a client another preview already waited for.
+    useEffect(() => {
+        if (ready) states.current?.((hostStates as Record<string, DesignState[]> | undefined) ?? {});
+    }, [ ready, hostStates ]);
+
     useImperativeHandle(controls, () => ({
         pick: (x: number, y: number) => {
-            if (origin) frame.current?.contentWindow?.postMessage({ type: MESSAGE_TYPE, window: 'design', pick: { x, y } }, origin);
+            post({ pick: { x, y } });
         },
         source: (template: string) => new Promise<unknown>((resolve) => {
-            const target = frame.current?.contentWindow;
-
-            if (!origin || !target) return resolve(null);
-
             sources.current.set(template, [ ...(sources.current.get(template) ?? []), resolve ]);
-            target.postMessage({ type: MESSAGE_TYPE, window: 'design', source: template }, origin);
+
+            if (post({ source: template })) return;
+
+            sources.current.delete(template);
+            resolve(null);
         }),
-    }), [ origin ]);
-
-    useEffect(() => {
-        if (!origin) return;
-
-        const onMessage = (event: MessageEvent<unknown>) => {
-            if ((event.origin !== origin) || (event.source !== frame.current?.contentWindow) || !isHostMessage(event.data)) return;
-
-            const data = event.data;
-
-            if (data.event === 'ready') {
-                setReady(true);
-                states.current?.(data.states ?? {});
-            } else if (data.event === 'error') setError(data.message ?? 'error');
-            else if (data.event === 'shown') setError(null);
-            else if (data.event === 'source') {
-                const waiting = sources.current.get(data.template ?? '') ?? [];
-
-                sources.current.delete(data.template ?? '');
-                waiting.forEach(resolve => resolve(data.source ?? null));
-            } else if (data.event === 'report') setReport({ owners: data.owners ?? [], unmatched: data.unmatched ?? [], ineffective: data.ineffective ?? [], conflicts: data.conflicts ?? [], errors: data.errors ?? [], missingStyles: data.missingStyles ?? [] });
-            else if (data.event === 'boxes') {
-                const drawn = data.template ?? '';
-                // A container that draws nothing (the window's empty wrapper, at the desktop's corner) is not where its element is.
-                const elements = (data.elements ?? []).map(element => ({ ...element, rects: element.rects.filter(rect => (rect.width > 0) || (rect.height > 0)) }));
-                const box = windowBoxOf(elements, drawn);
-
-                boxes.current?.({ template: drawn, elements, scale: data.scale ?? 1 });
-                setMeasured(was => (((was?.template === drawn) && (JSON.stringify(was.box) === JSON.stringify(box))) ? was : { template: drawn, box }));
-
-                if (box) setGrown(was => grownFor(was, drawn, box));
-            } else if (data.event === 'rect') {
-                if (typeof data.key === 'string') rects.current?.({ key: data.key, rects: data.rects ?? [], scale: data.scale ?? 1 });
-            } else if (data.event === 'select') {
-                const selection = { template: data.template ?? '', ...(data.part ? { part: data.part } : {}), key: data.key ?? null, tag: data.tag ?? '', name: data.name ?? null, ...(data.element ? { element: data.element } : {}), ...(data.path ? { path: data.path } : {}), style: data.style ?? null, caption: data.caption ?? null, ...(data.texts ? { texts: data.texts } : {}) };
-
-                setPicked(selection);
-                select.current?.(selection);
-            }
-        };
-
-        window.addEventListener('message', onMessage);
-
-        return () => window.removeEventListener('message', onMessage);
-    }, [ origin ]);
+    }), [ post ]);
 
     // A change waits out the rest of SEND_EVERY_MS since the last one sent (none after a pause), and the latest is sent then.
     useEffect(() => {
-        if (!ready || !origin || !template) return;
+        if (!ready || !template) return;
 
         const timer = window.setTimeout(() => {
             sentAt.current = performance.now();
-            frame.current?.contentWindow?.postMessage({
-                type: MESSAGE_TYPE,
-                window: 'design',
+            post({
                 template,
                 part,
                 state,
@@ -405,28 +388,28 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
                 base,
                 draft: JSON.parse(draftKey) as DesignDraft,
                 items,
-            }, origin);
+            });
         }, Math.max(0, sentAt.current + SEND_EVERY_MS - performance.now()));
 
         return () => window.clearTimeout(timer);
-    }, [ ready, origin, template, part, state, base, draftKey, items ]);
+    }, [ ready, post, template, part, state, base, draftKey, items ]);
 
     // An outline changes nothing else: sent at once, without the draft.
     useEffect(() => {
-        if (!ready || !origin) return;
+        if (!ready) return;
 
         // A pick names its own template: the client outlines the key there (a part, a window of the room screen).
         const of = (typeof highlight === 'string') ? undefined : (selected !== undefined) ? selectedIn : (picked?.part ?? undefined);
 
-        frame.current?.contentWindow?.postMessage({ type: MESSAGE_TYPE, window: 'design', highlight: highlight ?? ((selected !== undefined) ? selected : picked?.key) ?? null, ...(of ? { in: of } : {}) }, origin);
-    }, [ ready, origin, highlight, selected, selectedIn, picked ]);
+        post({ highlight: highlight ?? ((selected !== undefined) ? selected : picked?.key) ?? null, ...(of ? { in: of } : {}) });
+    }, [ ready, post, highlight, selected, selectedIn, picked ]);
 
     // Every element's boxes, only while an editor asks: measuring them costs the client a walk of the window.
     useEffect(() => {
-        if (!ready || !origin) return;
+        if (!ready) return;
 
-        frame.current?.contentWindow?.postMessage({ type: MESSAGE_TYPE, window: 'design', boxes: wantsBoxes }, origin);
-    }, [ ready, origin, wantsBoxes ]);
+        post({ boxes: wantsBoxes });
+    }, [ ready, post, wantsBoxes ]);
 
     // Shown once the window's box (or the absence of one, for what has none) has stayed the same SETTLE_MS.
     useEffect(() => {
@@ -458,7 +441,7 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
 
     const lines = (report && !base) ? feedbackLines(report, owner) : [];
     const scaled = zoom === 1 ? undefined : `scale(${zoom})`;
-    const iframe = <iframe ref={frame} src={url} title="The window in the game" style={{ width: desktop.width, height: desktop.height }} className="block border-0" />;
+    const iframe = <div ref={slot} style={{ width: desktop.width, height: desktop.height }} />;
     const feedback = lines.length > 0 && (
         <ul className="flex flex-col gap-0.5" style={onBoard ? { maxWidth: shown.width * zoom } : undefined}>
             {lines.map(line => <li key={line.text} className={`${onBoard ? 'text-[11px]' : 'text-xs'} ${TONE_CLASS[line.tone]}`}>{line.text}</li>)}

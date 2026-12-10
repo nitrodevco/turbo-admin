@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { RewardTrack } from '#/api/rewardTracks';
 import { Input, Labeled, Switch } from '#/components/ui';
+import { useClientFrame } from '#/preview/clientFrame';
 
 import { rewardTracksMessage } from './model';
 
@@ -9,15 +10,10 @@ import { rewardTracksMessage } from './model';
 const FRAME_WIDTH = 1120;
 const FRAME_HEIGHT = 740;
 
-/** The `type` every message to and from the client's preview host carries. */
-const MESSAGE_TYPE = 'nitro-preview';
-
 /** Edits are sent once typing pauses, as the client builds the window again for each. */
 const SEND_DELAY_MS = 150;
 
-type HostMessage = { type: typeof MESSAGE_TYPE; event: 'ready' | 'shown' | 'error'; message?: string };
-
-const isHostMessage = (data: unknown): data is HostMessage => (typeof data === 'object') && (data !== null) && ((data as HostMessage).type === MESSAGE_TYPE);
+type HostMessage = { event: 'shown' | 'error'; message?: string };
 
 /**
  * The track's window as the game draws it: the client's own preview host in a frame, sent the
@@ -26,38 +22,19 @@ const isHostMessage = (data: unknown): data is HostMessage => (typeof data === '
  * hotel names the panel's there, the frame stays on the client's loading screen.
  */
 export const GamePreview = ({ track, url }: { track: RewardTrack; url: string }) => {
-    const frame = useRef<HTMLIFrameElement>(null);
-    const [ ready, setReady ] = useState(false);
     const [ error, setError ] = useState<string | null>(null);
     const [ points, setPoints ] = useState(0);
     const [ premium, setPremium ] = useState(false);
-    const origin = new URL(url).origin;
-
-    useEffect(() => {
-        const onMessage = (event: MessageEvent<unknown>) => {
-            if ((event.origin !== origin) || (event.source !== frame.current?.contentWindow) || !isHostMessage(event.data)) return;
-
-            if (event.data.event === 'ready') setReady(true);
-            else setError((event.data.event === 'error') ? (event.data.message ?? 'error') : null);
-        };
-
-        window.addEventListener('message', onMessage);
-
-        return () => window.removeEventListener('message', onMessage);
-    }, [ origin ]);
+    // The client kept for track windows: loaded once a session, so only the first track opened waits for it.
+    const { slot, ready, post } = useClientFrame<HostMessage>('rewardtrack', url, 'The track\'s window in the game', data => setError((data.event === 'error') ? (data.message ?? 'error') : null));
 
     useEffect(() => {
         if (!ready) return;
 
-        const timer = window.setTimeout(() => frame.current?.contentWindow?.postMessage({
-            type: MESSAGE_TYPE,
-            window: 'rewardtrack',
-            data: rewardTracksMessage(track, points, premium),
-            trackId: track.id,
-        }, origin), SEND_DELAY_MS);
+        const timer = window.setTimeout(() => post({ data: rewardTracksMessage(track, points, premium), trackId: track.id }), SEND_DELAY_MS);
 
         return () => window.clearTimeout(timer);
-    }, [ ready, track, points, premium, origin ]);
+    }, [ ready, post, track, points, premium ]);
 
     return (
         <div className="flex flex-col gap-3">
@@ -69,13 +46,7 @@ export const GamePreview = ({ track, url }: { track: RewardTrack; url: string })
                 <span className="ml-auto text-xs text-muted">{!ready ? 'Waiting for the client' : error ? `The client could not show it: ${error}` : 'The game\'s own window'}</span>
             </div>
             <div className="overflow-auto rounded-xl border border-line bg-black">
-                <iframe
-                    ref={frame}
-                    src={url}
-                    title="The track's window in the game"
-                    style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }}
-                    className="block border-0"
-                />
+                <div ref={slot} style={{ width: FRAME_WIDTH, height: FRAME_HEIGHT }} />
             </div>
         </div>
     );

@@ -21,6 +21,7 @@ import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
 import { useStableCallback } from '#/lib/stableCallback';
 import { createStore } from '#/lib/store';
+import { useWarmClient } from '#/preview/clientFrame';
 import { DESIGN_DESKTOP } from '#/preview/designDesktop';
 import { type DesignArea, type DesignDraft, DesignPreview, type DesignPreviewControls, type DesignRects, type DesignState } from '#/preview/DesignPreview';
 
@@ -212,6 +213,9 @@ export const ThemeStudioPage = () => {
     const ownFiles = useMemo(() => ownWindowFiles(theme, ownWindows, draft.windows), [ theme, ownWindows, draft.windows ]);
     const shownOwn = dataWindowNameOf(theme, windowId);
     const ownFile = shownOwn ? ownFiles[`${theme}/${shownOwn}`] : undefined;
+    // The client asked for as the studio opens, ahead of its windows and skins: it is there by the time one is picked.
+    useWarmClient('design');
+
     const controls = useRef<DesignPreviewControls | null>(null);
     // A click on the editor's overlay asks the client what is there: whether it adds to the picked ones.
     const additivePick = useRef(false);
@@ -802,11 +806,11 @@ export const ThemeStudioPage = () => {
                                 {skin && <SkinToolbar value={skin} skins={skins} replaced={replaced} zoom={zoom} onZoom={zoomCanvas} />}
                                 <div className="relative min-h-0 flex-1">
                                     {/*
-                                      * One canvas, and on it one preview, for as long as the studio is open: the client is loaded once, as the studio
-                                      * opens, and every window is drawn by that same one - a frame taken off the page loads the client again when it
-                                      * is put back. With no window shown the preview is parked: drawn (a frame the browser sees as hidden stops
-                                      * drawing, and a client that is not drawing does not get ready) but unseen and not pressed, under the skins'
-                                      * board or under what covers the canvas.
+                                      * One canvas, and on it one preview, for as long as the studio is open: it holds the client kept for windows being
+                                      * designed (`useClientFrame`) and what it knows of the window last drawn, so going back to one shows it at once.
+                                      * With no window shown the preview is parked: drawn (a frame the browser sees as hidden stops drawing, and a
+                                      * client that is not drawing does not get ready) but unseen and not pressed, under the skins' board or under
+                                      * what covers the canvas.
                                       */}
                                     <CanvasViewport canvas={canvasView} covered={!windowId && !skinBoard} onEmptyClick={windowId ? editor.clear : undefined}>
                                         {/* First, so the canvas zooms about the skins' board while the preview is parked after it. */}
