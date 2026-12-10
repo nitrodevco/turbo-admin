@@ -30,7 +30,7 @@ const Secret = ({ label, value, ticket }: { label: string; value: string; ticket
     return (
         <div className="flex flex-col gap-1">
             <Label>{label}</Label>
-            <div className="flex items-start gap-2">
+            <div className="flex items-center gap-2">
                 <code className={cx('min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs break-all', shown && 'select-all')}>
                     {shown ? value : value.includes(ticket) ? value.replaceAll(ticket, MASK) : MASK}
                 </code>

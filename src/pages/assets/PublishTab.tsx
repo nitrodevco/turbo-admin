@@ -149,7 +149,7 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
 
     return (
         <section className="card flex min-w-0 flex-col">
-            <header className="flex items-start gap-3 border-b border-line px-4 py-3">
+            <header className="flex items-center gap-3 border-b border-line px-4 py-3">
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="truncate text-sm font-semibold">{target.name}</h2>
@@ -173,7 +173,7 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
                     </div>
                     <p className="mt-1 truncate font-mono text-xs text-muted" title={addressOf(target)}>{addressOf(target)}</p>
                 </div>
-                <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">
+                <div className="-mr-1.5 flex shrink-0 items-center">
                     <IconButton label="History" icon={<History />} onClick={onHistory} />
                     {canManage && <IconButton label="Edit" icon={<Pencil />} onClick={onEdit} />}
                     {canManage && (

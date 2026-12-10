@@ -20,10 +20,10 @@ const VariableItem = ({ item, picked, canManage, onPick }: { item: HabboVariable
     const action = HABBO_VARIABLE_ACTIONS[item.action] ?? { name: String(item.action), tone: 'neutral' as const };
 
     return (
-        <li className="grid items-start gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[1rem_5.5rem_minmax(10rem,1fr)_2fr]">
+        <li className="grid items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:grid-cols-[1rem_5.5rem_minmax(10rem,1fr)_2fr]">
             <input
                 type="checkbox"
-                className={`sm:mt-0.5 ${CHECK_CLASS}`}
+                className={CHECK_CLASS}
                 aria-label={`Take in ${item.key}`}
                 checked={picked}
                 disabled={!canManage}

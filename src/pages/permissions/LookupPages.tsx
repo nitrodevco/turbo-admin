@@ -180,7 +180,7 @@ export const NodesPage = () => {
                                     : (
                                             <ul className="divide-y divide-line text-sm">
                                                 {nodes.slice(offset, offset + PAGE_SIZE).map(node => (
-                                                    <li key={node.node} className="flex flex-wrap items-start justify-between gap-2 px-4 py-2.5">
+                                                    <li key={node.node} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                                                         <div className="min-w-0">
                                                             <Link to={`/permissions/search?node=${encodeURIComponent(node.node)}`} className="font-mono text-xs hover:text-accent" title="Who is given it">
                                                                 {node.node}

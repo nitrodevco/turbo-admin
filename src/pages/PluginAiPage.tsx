@@ -103,7 +103,7 @@ export const PluginAiPage = () => {
                             {data.plugins.length > 0 && (
                                 <ul>
                                     {data.plugins.map(plugin => (
-                                        <li key={plugin.key} className="flex items-start gap-3 border-t border-line px-4 py-3 first:border-t-0">
+                                        <li key={plugin.key} className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0">
                                             <div className="min-w-0 flex-1">
                                                 <span className="block font-medium">{plugin.name}</span>
                                                 <span className="block text-xs text-muted">{plugin.purpose}</span>

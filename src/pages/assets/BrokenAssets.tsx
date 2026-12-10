@@ -110,8 +110,8 @@ const Row = ({ asset, canManage, busy, selected, onSelect, onIgnore, onUploadLib
     };
 
     return (
-        <li className={cx('flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-start sm:gap-4', asset.ignored && 'opacity-75', selected && 'bg-accent-soft/50')}>
-            <div className="flex min-w-0 flex-1 items-start gap-3">
+        <li className={cx('flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-4', asset.ignored && 'opacity-75', selected && 'bg-accent-soft/50')}>
+            <div className="flex min-w-0 flex-1 items-center gap-3">
                 {canManage && <Checkbox label={<span className="sr-only">{`Select ${asset.title}`}</span>} checked={selected} onChange={onSelect} />}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
