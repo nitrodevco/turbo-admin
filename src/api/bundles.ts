@@ -666,9 +666,10 @@ const TARGETS_KEY = [ 'assets', 'targets' ];
 
 const listTargets = () => api<{ items: AssetTarget[] }>('/assets/targets');
 
-export const useTargets = () => useQuery({
+export const useTargets = (enabled = true) => useQuery({
     queryKey: TARGETS_KEY,
     queryFn: listTargets,
+    enabled,
 });
 
 /**

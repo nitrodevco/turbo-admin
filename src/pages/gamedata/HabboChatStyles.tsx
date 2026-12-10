@@ -106,11 +106,10 @@ export const NoClientRelease = () => (
         <div className="flex items-center gap-3 px-4 py-3 text-sm text-muted">
             <MonitorDown className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">
-                Its chat styles are taken in here once one is. Check the client under
+                Its chat styles are taken in here once one is. Check Habbo to download its newest release; it is listed under
                 {' '}
-                <Link to="/gamedata/updates/sources" className="text-accent hover:underline">Sources</Link>
-                {' '}
-                to download its newest release.
+                <Link to="/gamedata/updates/publish" className="text-accent hover:underline">Publish</Link>
+                .
             </span>
         </div>
     </Panel>

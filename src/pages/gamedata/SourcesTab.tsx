@@ -1,20 +1,20 @@
-import { ChevronDown, Database, Hammer, Library, MonitorDown, RefreshCw } from 'lucide-react';
+import { ChevronDown, Database, Hammer, Library, MonitorDown } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
-import { type AssetsStatus, type AssetSyncPreview, type HabboClientBuild, useAssetJob, useHabboClientBuild, useRelist, useStartClientBuild, useSyncPreview } from '#/api/bundles';
-import { followedRelease, type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
+import { type AssetsStatus, type AssetSyncPreview, type HabboClientBuild, useAssetJob, useHabboClientBuild, useStartClientBuild, useSyncPreview } from '#/api/bundles';
+import { followedRelease, type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useHabboClient } from '#/api/gamedata';
 import { useMe } from '#/api/queries';
 import { useSaveSetting } from '#/api/settings';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
 import { Badge, type BadgeTone, Button, ErrorNotice, Loading, Panel, Td, TextButton, Th } from '#/components/ui';
 import { cx } from '#/lib/cx';
+import { plural } from '#/lib/plural';
 import { fromNow } from '#/lib/time';
-import { SyncButton } from '#/pages/assets/BundleUpdate';
 
-import { HabboClientDetails } from './HabboClientDetails';
-import { type HashState, hashState } from './hashState';
+import { ClientBundles, ClientReleases } from './HabboClientDetails';
+import { hashState } from './hashState';
 import { type Category, LIBRARY_CATEGORIES, waitingLink } from './updates';
 
 /** How a source stands, as its badge says it. */
@@ -208,7 +208,7 @@ const SourceHeads = () => (
  * A place updates come from, as a row: what it is and how it stands, what Habbo serves, and when it
  * was checked, changed and taken in; opened, what it has and what may be done with it.
  */
-const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, taken, takenAs, about, open, onToggle, children, actions }: {
+const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, taken, takenAs, open, onToggle, children, actions }: {
     icon: ReactNode;
     name: string;
     host?: string;
@@ -221,7 +221,6 @@ const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, 
     taken: string | null | undefined;
     /** What taking in is, for this source: taken in, downloaded, built. */
     takenAs: string;
-    about: string;
     open: boolean;
     onToggle: () => void;
     children?: ReactNode;
@@ -250,7 +249,6 @@ const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, 
         </button>
         {open && (
             <div className="flex min-w-0 flex-col gap-3 border-t border-line bg-canvas/50 px-4 py-4">
-                <p className="text-xs text-muted">{about}</p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:hidden">
                     <Fact label="Habbo serves"><span className={cx(!plain && 'font-mono text-xs')}>{serves}</span></Fact>
                     <Fact label="Last checked"><When at={checked} none="never" /></Fact>
@@ -265,11 +263,6 @@ const SourceRow = ({ icon, name, host, status, serves, plain, checked, changed, 
 );
 
 /** Habbo's gamedata, file by file as its /gamedata/hashes lists them: the hash now, and whether the hotel has taken it in. */
-const HASH_BADGES: Record<Exclude<HashState, 'unchecked'>, { label: string; tone: 'amber' | 'green'; title: string }> = {
-    new: { label: 'new hash', tone: 'amber', title: 'Habbo lists this hash; the hotel hasn\'t taken it in.' },
-    taken: { label: 'taken in', tone: 'green', title: 'The hotel has taken in what Habbo lists under this hash.' },
-    'nothing-new': { label: 'nothing new', tone: 'green', title: 'Habbo changed this file, but only in what the hotel keeps as its own or already has: nothing in it waits to be taken in.' },
-};
 
 const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: Waiting }) => (
     <SubTable heads={[ 'File', 'Habbo\'s hash', 'Has', 'Changed by Habbo', 'Taken in', 'To take in' ]}>
@@ -277,7 +270,6 @@ const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: Wai
             const count = waiting(x.id);
             const hash = x.version?.habboHash;
             const state = hashState(x.version, count);
-            const badge = state === 'unchecked' ? null : HASH_BADGES[state];
 
             return (
                 <tr key={x.id}>
@@ -288,7 +280,7 @@ const GamedataFiles = ({ files, waiting }: { files: GamedataFile[]; waiting: Wai
                     <Cell>
                         <div className="flex items-center gap-2">
                             <span className="font-mono text-xs" title={hash ?? undefined}>{hash ? `${hash.slice(0, 10)}…` : '-'}</span>
-                            {badge && <span title={badge.title}><Badge tone={badge.tone}>{badge.label}</Badge></span>}
+                            {state === 'new' && <span title="Habbo lists this hash; the hotel hasn't taken it in."><Badge tone="amber">new hash</Badge></span>}
                         </div>
                     </Cell>
                     <Cell className="tabular-nums">{x.count ?? <span className="text-muted">not checked</span>}</Cell>
@@ -383,9 +375,23 @@ const Environments = ({ client, canManage }: { client: HabboClientStatus; canMan
     );
 };
 
-/** The HTML client's dropdown: its environments, how much is built from it, and the releases and bundles in full. */
-const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientStatus; build: HabboClientBuild | undefined; canManage: boolean }) => {
+/** A list folded under a line that says what it holds. */
+const Fold = ({ label, children }: { label: string; children: ReactNode }) => {
     const [ open, setOpen ] = useState(false);
+
+    return (
+        <div className="rounded-lg border border-line bg-surface">
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-10 w-full items-center gap-1.5 px-4 py-2 text-left text-xs text-muted hover:text-ink">
+                <ChevronDown className={cx('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
+                {label}
+            </button>
+            {open && <div className="border-t border-line">{children}</div>}
+        </div>
+    );
+};
+
+/** The HTML client's dropdown: its environments, how much is built from it, and the releases kept and the bundles built, each folded on its own. */
+const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientStatus; build: HabboClientBuild | undefined; canManage: boolean }) => {
     const followed = followedRelease(client);
     const templates = build?.libraries.filter(x => x.kind === 'template' || x.kind === 'window-manager') ?? [];
     const own = build?.libraries.filter(x => x.kind !== 'template' && x.kind !== 'window-manager') ?? [];
@@ -407,62 +413,40 @@ const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientSt
                     value={build ? templates.length : null}
                     unit="libraries"
                     detail={build && build.problems.length > 0
-                        ? <span className="text-warn">{`${build.problems.length} ${build.problems.length === 1 ? 'problem' : 'problems'}`}</span>
+                        ? <Link to="/gamedata/updates/checks" className="text-warn hover:underline">{plural(build.problems.length, 'problem')}</Link>
                         : <span className="text-good">no problems</span>}
                     when={updated(templates)}
                 />
             </div>
-            {(client.releases.length > 0 || (build && build.libraries.length > 0)) && (
-                <div className="rounded-lg border border-line bg-surface">
-                    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-10 w-full items-center gap-1.5 px-4 py-2 text-left text-xs text-muted hover:text-ink">
-                        <ChevronDown className={cx('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
-                        {open ? 'Hide the releases and bundles' : 'Show the releases kept, the bundles built and what the last build said'}
-                    </button>
-                    {open && <div className="border-t border-line"><HabboClientDetails client={client} build={build} canManage={canManage} /></div>}
-                </div>
+            {client.releases.length > 0 && (
+                <Fold label={`${plural(client.releases.length, 'release')} kept`}>
+                    <ClientReleases client={client} canManage={canManage} />
+                </Fold>
+            )}
+            {build && build.libraries.length > 0 && (
+                <Fold label={`${plural(build.libraries.length, 'bundle')} built${build.version ? ` from ${build.version}` : ''}`}>
+                    <ClientBundles build={build} />
+                </Fold>
             )}
         </>
     );
 };
 
+/** Building from the release followed; asking Habbo for a new one is Check Habbo, over every tab. */
 const HtmlClientActions = ({ client }: { client: HabboClientStatus }) => {
-    const check = useCheckHabboClient();
     const startBuild = useStartClientBuild();
     const { data: job } = useAssetJob();
 
     return (
-        <>
-            <Button variant="secondary" icon={<RefreshCw className={cx(check.isPending && 'animate-spin')} />} disabled={check.isPending} onClick={() => check.mutate(undefined, { onError: toastError })}>
-                {check.isPending ? 'Asking' : 'Check the client'}
-            </Button>
-            <Button
-                variant="secondary"
-                icon={<Hammer />}
-                disabled={startBuild.isPending || job?.status === 'running' || !client.followed}
-                title="Builds every library from the release followed again, whether it changed or not, and the chat styles' bundle. Window templates Habbo changed wait under From Habbo."
-                onClick={() => startBuild.mutate(undefined, { onError: toastError })}
-            >
-                Build now
-            </Button>
-        </>
-    );
-};
-
-const LibraryActions = ({ pending, canManage }: { pending: number; canManage: boolean }) => {
-    const relist = useRelist();
-
-    return (
-        <>
-            <Button
-                variant="secondary"
-                icon={<RefreshCw className={cx(relist.isPending && 'animate-spin')} />}
-                disabled={relist.isPending}
-                onClick={() => relist.mutate(undefined, { onError: toastError })}
-            >
-                {relist.isPending ? 'Reading' : 'Read Habbo\'s lists again'}
-            </Button>
-            {canManage && <SyncButton pending={pending} variant="secondary" />}
-        </>
+        <Button
+            variant="secondary"
+            icon={<Hammer />}
+            disabled={startBuild.isPending || job?.status === 'running' || !client.followed}
+            title="Builds every library from the release followed again, whether it changed or not, and the chat styles' bundle. Window templates Habbo changed wait under From Habbo."
+            onClick={() => startBuild.mutate(undefined, { onError: toastError })}
+        >
+            Build now
+        </Button>
     );
 };
 
@@ -479,7 +463,6 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
     const files = gamedataFiles(status);
     const versions = files.map(x => x.version);
     const followed = followedRelease(client);
-    const pending = preview?.kinds.reduce((sum, x) => sum + x.new + x.updated, 0) ?? 0;
     const waiting: Waiting = id => categories.find(x => x.id === id)?.count ?? null;
     const toggle = (id: string) => () => setOpen(was => (was.includes(id) ? was.filter(x => x !== id) : [ ...was, id ]));
     const loading: Status = { label: 'reading', tone: 'neutral' };
@@ -502,7 +485,6 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     changed={latest(versions.map(x => x?.foundAt))}
                     taken={latest(versions.map(x => x?.importedAt))}
                     takenAs="taken in"
-                    about="What each piece of furniture, clothing and product is, and the texts and variables the client reads, file by file as Habbo's /gamedata/hashes lists them. A new hash is one the hotel hasn't taken in that holds something to take in; one that changed only what the hotel keeps as its own is nothing new."
                     open={open.includes('gamedata')}
                     onToggle={toggle('gamedata')}
                 >
@@ -518,10 +500,8 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     changed={null}
                     taken={latest(assets.kinds.map(x => x.updatedAt))}
                     takenAs="downloaded"
-                    about={`The furniture, clothing, effects, pets and other bundles Habbo serves; a sync downloads and converts the ones the hotel lacks or has older. The hotel has ${assets.kinds.reduce((sum, x) => sum + x.bundles, 0).toLocaleString()} bundles.`}
                     open={open.includes('libraries')}
                     onToggle={toggle('libraries')}
-                    actions={<LibraryActions pending={pending} canManage={canManage} />}
                 >
                     {preview && <LibraryKinds preview={preview} assets={assets} />}
                     {previewError && <ErrorNotice error={previewError} />}
@@ -537,7 +517,6 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     changed={followed?.builtAt ?? followed?.downloadedAt}
                     taken={build?.builtAt}
                     takenAs="built"
-                    about="The desktop client Habbo ships: the avatar data, Variable FX, texts, chat styles and window templates are built from its libraries."
                     open={open.includes('html')}
                     onToggle={toggle('html')}
                     actions={client && canManage && <HtmlClientActions client={client} />}
