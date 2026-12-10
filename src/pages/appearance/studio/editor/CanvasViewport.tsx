@@ -27,8 +27,10 @@ const CLICK_SLOP_PX = 3;
  * own presses. A click on empty space (a press let go where it began) is `onEmptyClick`: what is
  * picked let go. The right button let go where it was pressed asks for the menu there (a
  * `contextmenu` event on what was pressed), so the menu opens on a click and never on a drag.
+ * `covered` is a canvas something else is drawn over (the studio's welcome): it takes no press, wheel
+ * or key until it is uncovered, and what it draws stays as it is.
  */
-export const CanvasViewport = ({ canvas, children, className, onEmptyClick }: { canvas: CanvasViewState; children: ReactNode; className?: string; onEmptyClick?: () => void }) => {
+export const CanvasViewport = ({ canvas, children, className, covered, onEmptyClick }: { canvas: CanvasViewState; children: ReactNode; className?: string; covered?: boolean; onEmptyClick?: () => void }) => {
     const { setView, getView, viewport, content, zoomBy, refit, zoomedFromRef } = canvas;
     // Drawn again at each pan, with the same children: what is on the canvas is not drawn again for it.
     const view = useCanvasViewState(canvas);
@@ -76,7 +78,7 @@ export const CanvasViewport = ({ canvas, children, className, onEmptyClick }: { 
     // Space held: the hand, for as long as it is.
     useEffect(() => {
         const down = (event: KeyboardEvent) => {
-            if (event.code !== 'Space' || typing(event.target) || document.querySelector('dialog[open]')) return;
+            if (event.code !== 'Space' || typing(event.target) || viewport.current?.inert || document.querySelector('dialog[open]')) return;
 
             event.preventDefault();
             setSpaceHeld(true);
@@ -95,7 +97,7 @@ export const CanvasViewport = ({ canvas, children, className, onEmptyClick }: { 
             window.removeEventListener('keyup', up);
             window.removeEventListener('blur', away);
         };
-    }, []);
+    }, [ viewport ]);
 
     // A fitted view stays fitted as the canvas resizes (the page settling, the window resized), until it is moved.
     useEffect(() => {
@@ -291,6 +293,7 @@ export const CanvasViewport = ({ canvas, children, className, onEmptyClick }: { 
     return (
         <div
             ref={viewport}
+            inert={covered}
             className={cx('relative h-full w-full touch-none overflow-hidden bg-[#e9e9ec] outline-none select-none dark:bg-[#141417]', (spaceHeld || panning) && (panning ? 'cursor-grabbing' : 'cursor-grab'), className)}
             style={{
                 backgroundImage: 'radial-gradient(circle, rgba(120,120,135,0.28) 1px, transparent 1.2px)',

@@ -801,80 +801,85 @@ export const ThemeStudioPage = () => {
                                 )}
                                 {skin && <SkinToolbar value={skin} skins={skins} replaced={replaced} zoom={zoom} onZoom={zoomCanvas} />}
                                 <div className="relative min-h-0 flex-1">
-                                    {(windowId || skinBoard)
-                                        ? (
-                                                <CanvasViewport canvas={canvasView} onEmptyClick={windowId ? editor.clear : undefined}>
-                                                    {windowId
-                                                        ? (
-                                                                <div data-canvas-solid>
-                                                                    <DesignPreview
-                                                                        board={part ? templateName(index, windows, part) : (shownWindow?.name ?? windowId)}
-                                                                        base={base}
-                                                                        template={drawn ?? windowId}
-                                                                        state={part ? undefined : (state ?? shownWindow?.states[0]?.id)}
-                                                                        zoom={zoom}
-                                                                        draft={previewDraft}
-                                                                        owner={theme}
-                                                                        selected={selection?.key ?? null}
-                                                                        selectedIn={pickedIn ?? undefined}
-                                                                        controls={controls}
-                                                                        onRects={setRects}
-                                                                        onStates={setHostStates}
-                                                                        onBoxes={editor.onBoxes}
-                                                                        onArea={setArea}
-                                                                        onSelect={(picked) => {
-                                                                            const additive = additivePick.current;
-                                                                            const template = picked.part ?? drawn ?? windowId;
+                                    {/*
+                                      * One canvas, and on it one preview, for as long as the studio is open: the client is loaded once, as the studio
+                                      * opens, and every window is drawn by that same one - a frame taken off the page loads the client again when it
+                                      * is put back. With no window shown the preview is parked: drawn (a frame the browser sees as hidden stops
+                                      * drawing, and a client that is not drawing does not get ready) but unseen and not pressed, under the skins'
+                                      * board or under what covers the canvas.
+                                      */}
+                                    <CanvasViewport canvas={canvasView} covered={!windowId && !skinBoard} onEmptyClick={windowId ? editor.clear : undefined}>
+                                        {/* First, so the canvas zooms about the skins' board while the preview is parked after it. */}
+                                        {!windowId && skinBoard && (skinsError
+                                            ? <ErrorNotice error={skinsError} />
+                                            : (
+                                                    <div data-canvas-origin className="origin-top-left" style={{ width: SKIN_BOARD_WIDTH, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
+                                                        <SkinCanvas value={skin!} skins={skins} replaced={replaced} onPick={pickSkin} />
+                                                    </div>
+                                                ))}
+                                        <div data-canvas-solid data-parked={!windowId || undefined} inert={!windowId} className={cx(!windowId && 'absolute top-0 left-0 opacity-0')}>
+                                            <DesignPreview
+                                                board={part ? templateName(index, windows, part) : (shownWindow?.name ?? windowId ?? '')}
+                                                base={base}
+                                                template={drawn ?? ''}
+                                                state={part ? undefined : (state ?? shownWindow?.states[0]?.id)}
+                                                zoom={zoom}
+                                                draft={previewDraft}
+                                                owner={theme}
+                                                selected={selection?.key ?? null}
+                                                selectedIn={pickedIn ?? undefined}
+                                                controls={controls}
+                                                onRects={setRects}
+                                                onStates={setHostStates}
+                                                onBoxes={editor.onBoxes}
+                                                onArea={setArea}
+                                                onSelect={(picked) => {
+                                                    // A parked preview takes no press: the client says a pick only for a window shown.
+                                                    if (!windowId) return;
 
-                                                                            additivePick.current = false;
+                                                    const additive = additivePick.current;
+                                                    const template = picked.part ?? drawn ?? windowId;
 
-                                                                            // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
-                                                                            if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
+                                                    additivePick.current = false;
 
-                                                                            setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
-                                                                        }}
-                                                                        overlay={(
-                                                                            <EditorOverlay
-                                                                                elements={editor.elements}
-                                                                                selected={editor.selected}
-                                                                                hovered={hovered}
-                                                                                apart={pickedIn ? { template: pickedIn, name: templateName(index, windows, pickedIn) } : null}
-                                                                                area={drawnArea?.box ?? { x: 0, y: 0, ...DESIGN_DESKTOP }}
-                                                                                scale={zoom}
-                                                                                onHover={setHovered}
-                                                                                onMenu={(x, y, at) => setMenu({ x, y, at })}
-                                                                                show={view}
-                                                                                snapToOthers={view.snapToOthers}
-                                                                                canEdit={canManage}
-                                                                                onPick={(x, y, additive) => {
-                                                                                    additivePick.current = additive;
-                                                                                    controls.current?.pick(x, y);
-                                                                                }}
-                                                                                onMarquee={editor.pickMany}
-                                                                                onMove={editor.move}
-                                                                                onResize={editor.resize}
-                                                                                onDrop={editor.drop}
-                                                                            />
-                                                                        )}
-                                                                    />
-                                                                </div>
-                                                            )
-                                                        : (skinsError
-                                                                ? <ErrorNotice error={skinsError} />
-                                                                : (
-                                                                        <div data-canvas-origin className="origin-top-left" style={{ width: SKIN_BOARD_WIDTH, transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-                                                                            <SkinCanvas value={skin!} skins={skins} replaced={replaced} onPick={pickSkin} />
-                                                                        </div>
-                                                                    ))}
-                                                </CanvasViewport>
-                                            )
-                                        : (
-                                                <div className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]" style={STILL_DOTS}>
-                                                    {skin
-                                                        ? <div className="flex min-h-full flex-col items-center p-8"><SkinCanvas value={skin} skins={skins} replaced={replaced} onPick={pickSkin} /></div>
-                                                        : <div className="grid min-h-full place-items-center p-8"><Welcome windows={windows.length} changed={changed.size} /></div>}
-                                                </div>
-                                            )}
+                                                    // Shift- or ctrl-clicked when picked already: it leaves the picked ones, the studio's pick stays.
+                                                    if ((picked.key !== null) && !editor.pressed({ template, key: picked.key }, additive)) return;
+
+                                                    setSelection({ window: windowId, template, key: picked.key, tag: picked.tag, name: picked.name, ...(picked.element ? { element: picked.element } : {}), ...(picked.path ? { path: picked.path } : {}), style: picked.style ?? null, caption: picked.caption ?? null, ...(picked.texts ? { texts: picked.texts } : {}) });
+                                                }}
+                                                overlay={(
+                                                    <EditorOverlay
+                                                        elements={editor.elements}
+                                                        selected={editor.selected}
+                                                        hovered={hovered}
+                                                        apart={pickedIn ? { template: pickedIn, name: templateName(index, windows, pickedIn) } : null}
+                                                        area={drawnArea?.box ?? { x: 0, y: 0, ...DESIGN_DESKTOP }}
+                                                        scale={zoom}
+                                                        onHover={setHovered}
+                                                        onMenu={(x, y, at) => setMenu({ x, y, at })}
+                                                        show={view}
+                                                        snapToOthers={view.snapToOthers}
+                                                        canEdit={canManage}
+                                                        onPick={(x, y, additive) => {
+                                                            additivePick.current = additive;
+                                                            controls.current?.pick(x, y);
+                                                        }}
+                                                        onMarquee={editor.pickMany}
+                                                        onMove={editor.move}
+                                                        onResize={editor.resize}
+                                                        onDrop={editor.drop}
+                                                    />
+                                                )}
+                                            />
+                                        </div>
+                                    </CanvasViewport>
+                                    {!windowId && !skinBoard && (
+                                        <div className="absolute inset-0 overflow-auto bg-[#e9e9ec] dark:bg-[#141417]" style={STILL_DOTS}>
+                                            {skin
+                                                ? <div className="flex min-h-full flex-col items-center p-8"><SkinCanvas value={skin} skins={skins} replaced={replaced} onPick={pickSkin} /></div>
+                                                : <div className="grid min-h-full place-items-center p-8"><Welcome windows={windows.length} changed={changed.size} /></div>}
+                                        </div>
+                                    )}
                                     {windowId && <CanvasBar editor={editor} canEdit={canManage} base={base} />}
                                     {skinBoard && !windowId && <CanvasHints hints={SKIN_HINTS} />}
                                     {menu && windowId && !base && <CanvasMenu at={menu} under={menu.at} editor={editor} canEdit={canManage} onHover={setHovered} onClose={closeMenu} />}
