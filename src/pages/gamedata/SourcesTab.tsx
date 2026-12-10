@@ -4,8 +4,11 @@ import { Link } from 'react-router';
 
 import { type AssetsStatus, type AssetSyncPreview, type HabboClientBuild, useAssetJob, useHabboClientBuild, useRelist, useStartClientBuild, useSyncPreview } from '#/api/bundles';
 import { followedRelease, type GamedataStatus, type HabboClientEnvironment, type HabboClientStatus, useCheckHabboClient, useHabboClient } from '#/api/gamedata';
-import { toastError } from '#/components/toast';
-import { Badge, type BadgeTone, Button, ErrorNotice, Loading, Panel, Td, Th } from '#/components/ui';
+import { useMe } from '#/api/queries';
+import { useSaveSetting } from '#/api/settings';
+import { ask } from '#/components/confirm';
+import { toast, toastError } from '#/components/toast';
+import { Badge, type BadgeTone, Button, ErrorNotice, Loading, Panel, Td, TextButton, Th } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { fromNow } from '#/lib/time';
 import { SyncButton } from '#/pages/assets/BundleUpdate';
@@ -334,23 +337,51 @@ const LibraryKinds = ({ preview, assets }: { preview: AssetSyncPreview; assets: 
 );
 
 /** Habbo's environments serving its HTML client: what each serves, and what the hotel downloaded. */
-const Environments = ({ client }: { client: HabboClientStatus }) => (
-    <SubTable heads={[ 'Environment', 'Status', 'Serves', 'Downloaded', 'Checked' ]}>
-        {client.environments.map(x => (
-            <tr key={x.environment}>
-                <Cell>
-                    <span className="font-medium capitalize">{x.environment}</span>
-                    {x.environment === client.follow && <Badge tone="accent" className="ml-2">built from</Badge>}
-                    <div className="font-mono text-2xs text-muted">{x.host}</div>
-                </Cell>
-                <Cell><StatusBadge status={environmentStatus(x)} /></Cell>
-                <Cell className="font-mono text-xs">{x.liveVersion ?? '-'}</Cell>
-                <Cell className="font-mono text-xs">{x.version ?? '-'}</Cell>
-                <Cell><When at={x.checkedAt} none="never" /></Cell>
-            </tr>
-        ))}
-    </SubTable>
-);
+const CLIENT_ENVIRONMENT = 'Turbo:Gamedata:ClientEnvironment';
+
+/**
+ * Habbo's environments, with the one the client's libraries are built from marked. Another with a
+ * release downloaded can be built from instead: that saves `Turbo:Gamedata:ClientEnvironment`, a
+ * setting read as each build starts, so it needs settings.manage and builds nothing by itself.
+ */
+const Environments = ({ client, canManage }: { client: HabboClientStatus; canManage: boolean }) => {
+    const canSwitch = (useMe().data?.canViewSettings ?? false) && canManage;
+    const save = useSaveSetting();
+
+    const buildFrom = (environment: string) => ask(
+        {
+            title: `Build from Habbo's ${environment} client?`,
+            body: 'The next build reads its release. Nothing is built now: use Build now for the client\'s own libraries, and take its window templates in under From Habbo.',
+            confirm: 'Build from it',
+            danger: false,
+        },
+        () => save.mutate(
+            { path: CLIENT_ENVIRONMENT, value: JSON.stringify(environment) },
+            { onSuccess: () => toast(`The client's libraries are built from ${environment} from now on.`), onError: toastError },
+        ),
+    );
+
+    return (
+        <SubTable heads={[ 'Environment', 'Status', 'Serves', 'Downloaded', 'Checked' ]}>
+            {client.environments.map(x => (
+                <tr key={x.environment}>
+                    <Cell>
+                        <span className="font-medium capitalize">{x.environment}</span>
+                        {x.environment === client.follow && <Badge tone="accent" className="ml-2">built from</Badge>}
+                        {x.environment !== client.follow && x.version && canSwitch && (
+                            <TextButton inline className="ml-2 text-xs" disabled={save.isPending} onClick={() => buildFrom(x.environment)}>Build from this</TextButton>
+                        )}
+                        <div className="font-mono text-2xs text-muted">{x.host}</div>
+                    </Cell>
+                    <Cell><StatusBadge status={environmentStatus(x)} /></Cell>
+                    <Cell className="font-mono text-xs">{x.liveVersion ?? '-'}</Cell>
+                    <Cell className="font-mono text-xs">{x.version ?? '-'}</Cell>
+                    <Cell><When at={x.checkedAt} none="never" /></Cell>
+                </tr>
+            ))}
+        </SubTable>
+    );
+};
 
 /** The HTML client's dropdown: its environments, how much is built from it, and the releases and bundles in full. */
 const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientStatus; build: HabboClientBuild | undefined; canManage: boolean }) => {
@@ -366,7 +397,7 @@ const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientSt
 
     return (
         <>
-            <Environments client={client} />
+            <Environments client={client} canManage={canManage} />
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                 <Tile label="Libraries in the release" value={followed ? followed.libraries.length : null} unit="libraries" detail={followed && <span className="text-muted">{`${followed.fileCount.toLocaleString()} files · ${megabytes(followed.size)}`}</span>} />
                 <Tile label="Releases kept" value={client.releases.length} unit="releases" detail={<span className="text-muted">{megabytes(client.releases.reduce((sum, x) => sum + x.size, 0))}</span>} />
@@ -408,7 +439,7 @@ const HtmlClientActions = ({ client }: { client: HabboClientStatus }) => {
                 variant="secondary"
                 icon={<Hammer />}
                 disabled={startBuild.isPending || job?.status === 'running' || !client.followed}
-                title="Builds every library from the release followed again, whether it changed or not"
+                title="Builds every library from the release followed again, whether it changed or not, and the chat styles' bundle. Window templates Habbo changed wait under From Habbo."
                 onClick={() => startBuild.mutate(undefined, { onError: toastError })}
             >
                 Build now

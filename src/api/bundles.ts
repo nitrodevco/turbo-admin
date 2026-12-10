@@ -375,12 +375,45 @@ export const useHabboClientBuild = () => useQuery({
     queryFn: () => api<HabboClientBuild>('/gamedata/habbo/client/build'),
 });
 
-/** Builds every library from the client again, as an asset job. */
+/** Builds every library from the client again, and the chat styles' bundle, as an asset job. Window templates Habbo changed are left: they are taken in. */
 export const useStartClientBuild = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: () => post<AssetJob>('/gamedata/habbo/client/build'),
+        onSuccess: job => started(queryClient, job),
+    });
+};
+
+/** A library of Habbo's HTML client whose window templates wait: added (0), updated (1) or removed (2). */
+export interface HabboClientTemplateUpdate {
+    library: string;
+    change: number;
+}
+
+/** What taking in the window templates of the release followed would do. */
+export interface HabboClientTemplatesPreview {
+    version: string;
+    environment: string;
+    /** The release the hotel's templates were built from; null when it isn't known. */
+    takenVersion: string | null;
+    items: HabboClientTemplateUpdate[];
+}
+
+/** Read again whenever an asset job ends, and when another release is followed. */
+export const useClientTemplatesPreview = (release: string | null) => useQuery({
+    queryKey: [ 'assets', 'client-templates', release ],
+    queryFn: () => api<HabboClientTemplatesPreview>('/gamedata/habbo/client/templates'),
+    enabled: release !== null,
+    retry: false,
+});
+
+/** Builds the window templates from the release followed, as an asset job. */
+export const useTakeClientTemplates = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => post<AssetJob>('/gamedata/habbo/client/templates'),
         onSuccess: job => started(queryClient, job),
     });
 };

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useBrokenAssets } from '#/api/brokenAssets';
-import { useAssetJob, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
+import { useAssetJob, useClientTemplatesPreview, useSyncPreview, useUnpublishedCount } from '#/api/bundles';
 import { useChatStyleImportPreview } from '#/api/content';
 import { followedRelease, type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboClient, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
 import { useMe } from '#/api/queries';
@@ -25,6 +25,7 @@ import { HabboFigures } from './FiguresTab';
 import { Loaded, RunningJob } from './frame';
 import { HabboFurniture } from './FurnitureTab';
 import { HabboChatStyles, NoClientRelease } from './HabboChatStyles';
+import { HabboTemplates } from './HabboTemplates';
 import { HabboVariables } from './HabboVariables';
 import { HistoryPanel } from './HistoryPanel';
 import { HabboProducts } from './ProductsTab';
@@ -47,6 +48,8 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
     const client = useHabboClient();
     const followed = followedRelease(client.data);
     const chatStyles = useChatStyleImportPreview(followed?.version ?? null, canViewContent);
+    // Window templates wait here once the hotel has some: a build no longer takes a release's by itself.
+    const templates = useClientTemplatesPreview(followed?.version ?? null);
 
     if (!status)
         return [];
@@ -111,6 +114,16 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             content: <HabboVariables status={status} defaultOpen />,
         },
         ...LIBRARY_CATEGORIES.map(bundleCategory),
+        ...(followed
+            ? [ {
+                id: 'window-templates',
+                label: 'Window templates',
+                group: 'Misc',
+                count: templates.data ? templates.data.items.length : null,
+                note: templates.error ? 'Habbo\'s window templates couldn\'t be read.' : undefined,
+                content: <HabboTemplates release={followed} preview={templates.data} error={templates.error} canManage={canManage} defaultOpen />,
+            } satisfies Category ]
+            : []),
         ...(canViewContent
             ? [ {
                 id: 'chat-styles',
