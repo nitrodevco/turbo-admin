@@ -9,7 +9,6 @@ import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { usePathTab } from '#/lib/tabs';
 import { inputToIso, isoToInput } from '#/lib/time';
-import { useWarmClient } from '#/preview/clientFrame';
 
 import { GamePreview } from './GamePreview';
 import { useGamePreviewUrl, useTrackNames } from './hooks';
@@ -121,10 +120,6 @@ export const TrackEditor = ({ id, isNew, actionTypes, onBack }: { id: string; is
     const [ picked, setPicked ] = useState<Map<string, string>>(new Map());
     const names = useTrackNames([ id ]);
     const gamePreview = useGamePreviewUrl();
-
-    // The client asked for as a track opens: it is there by the time its preview is.
-    useWarmClient('rewardtrack');
-
     const track = draft ?? saved;
     const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
     const furni = useMemo(() => new Map([ ...(data?.furni ?? []).map(x => [ x.prizeId, x.name ] as const), ...picked ]), [ data, picked ]);
