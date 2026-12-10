@@ -117,10 +117,6 @@ export const App = () => (
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />
-            {/* Pets moved to the library, each type's palettes and lines with its bundle. */}
-            <Route path="content/pets" element={<Navigate to="/gamedata/library/pets" replace />} />
-            {/* Chat styles are edited under Appearance. */}
-            <Route path="content/chat-styles" element={<Navigate to="/appearance/chat-bubbles" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
