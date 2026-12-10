@@ -10,11 +10,13 @@ import { NavigatorTab } from './NavigatorTab';
 import { PetsTab } from './PetsTab';
 import { PollsTab } from './PollsTab';
 import { QuestsTab } from './QuestsTab';
+import { RoomModelsTab } from './RoomModelsTab';
 
 const TABS = [
     { value: 'achievements', label: 'Achievements' },
     { value: 'badges', label: 'Badges' },
     { value: 'navigator', label: 'Navigator' },
+    { value: 'room-models', label: 'Room models' },
     { value: 'pets', label: 'Pets' },
     { value: 'currencies', label: 'Currencies' },
     { value: 'chat-styles', label: 'Chat styles' },
@@ -25,7 +27,7 @@ const TABS = [
 
 /**
  * The game's content: what players earn, wear, find and meet - achievements, badges, the
- * navigator, pets, the currencies wallets hold, and the daily tasks, quests and room
+ * navigator, the room models rooms are built on, pets, the currencies wallets hold, and the daily tasks, quests and room
  * polls players do.
  * Each change is made at once.
  */
@@ -46,6 +48,7 @@ export const ContentPage = () => {
                 {tab === 'achievements' && <AchievementsTab />}
                 {tab === 'badges' && <BadgesTab canManage={canManage} />}
                 {tab === 'navigator' && <NavigatorTab canManage={canManage} />}
+                {tab === 'room-models' && <RoomModelsTab />}
                 {tab === 'pets' && <PetsTab canManage={canManage} />}
                 {tab === 'currencies' && <CurrenciesTab canManage={canManage} />}
                 {tab === 'chat-styles' && (
