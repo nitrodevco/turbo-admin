@@ -98,10 +98,11 @@ export const ChangesTab = ({ index, windows, patches, draft, focus, onJump }: { 
 
         add(window, {
             id: `patch:${template}`,
-            what: part ? `${template.split('/').pop()} (drawn inside)` : 'The window',
+            // A patch on a window this client no longer has belongs to no window: it is named by its id, and said to be gone.
+            what: !window ? template : part ? `${template.split('/').pop()} (drawn inside)` : 'The window',
             detail: changed
                 ? (changed.length ? `${plural(changed.length, 'change')}, unsaved` : 'Back to Habbo\'s own on Save')
-                : `${plural(saved.reduce((sum, patch) => sum + opsCount(patch.ops), 0), 'change')}${saved.some(patch => patch.disabled) ? ', some off' : ''}`,
+                : `${plural(saved.reduce((sum, patch) => sum + opsCount(patch.ops), 0), 'change')}${saved.some(patch => patch.disabled) ? ', some off' : ''}${template in index.templates ? '' : ', on a window not in this client'}`,
             unsaved: changed !== undefined,
             drop: changed !== undefined ? () => studio.changeOps(template, undefined) : undefined,
             revert: saved.length && (changed === undefined || changed.length) ? () => studio.changeOps(template, []) : undefined,

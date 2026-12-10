@@ -92,7 +92,8 @@ interface EditorToolbarProps {
  */
 export const EditorToolbar = ({ name, area, window, unsaved, base, onBase, editor, view, onView, canEdit, history, zoom, onZoom, states, state, onState, saving, onSave, more }: EditorToolbarProps) => (
     <div role="toolbar" aria-label="Window editor" className="@container no-scrollbar flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 @max-lg:hidden">
+        {/* What is open, while the bar has room for it beside its tools: the window list on the left says it too. */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 @max-2xl:hidden">
             {area && <AreaBadge area={area} window={window} />}
             <div className="min-w-0 leading-tight">
                 <div className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -174,7 +175,8 @@ export const EditorToolbar = ({ name, area, window, unsaved, base, onBase, edito
             <ToolButton label="Redo (Ctrl+Y)" disabled={!history.canRedo} onClick={() => history.redo()}><Redo2 /></ToolButton>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-1">
+        {/* Kept at the bar's end when the bar is narrower than its tools and scrolls: Save is never the one scrolled away. */}
+        <div className="sticky right-0 -mr-2 ml-auto flex shrink-0 items-center justify-end gap-1 bg-surface pr-2 pl-1">
             {states.length > 0 && (
                 <Select aria-label="State" title="What the window shows: the state it is drawn in" small value={state ?? states[0]!.id} className="w-auto max-w-36" onChange={event => onState(event.target.value)}>
                     {states.map(each => <option key={each.id} value={each.id}>{each.name}</option>)}

@@ -27,7 +27,7 @@ import { DefaultTag, ReachLine, StatusPill } from './ThemeTags';
 /** A plugin action's answer as a toast: what it did, or why not. */
 const said = { onSuccess: (answer: PluginActionResponse) => (answer.ok ? toast(answer.message) : toastError(new Error(answer.message))), onError: toastError };
 
-const COLUMNS = 'minmax(0,1fr) 9rem minmax(0,14rem) 10rem auto';
+const COLUMNS = 'minmax(0,1.3fr) 9rem minmax(0,1fr) 10rem auto';
 
 const HEADERS = [ { label: 'Theme' }, { label: 'Status' }, { label: 'Gets it' }, { label: 'Style properties' }, {} ];
 

@@ -453,7 +453,8 @@ export const DesignPreview = ({ template, part, state, zoom = 1, draft, owner, h
         if (areaKey) area.current?.(JSON.parse(areaKey) as DesignArea);
     }, [ areaKey ]);
 
-    if (!url) return <p className="text-xs text-muted">No preview: the server knows no client to draw it with (Turbo:Admin:ClientPreviewUrl, else Turbo:Admin:ClientConfigUrl).</p>;
+    // Wrapped at a readable width: on the studio's canvas a line of its own length ran out under the panes beside it.
+    if (!url) return <p className="max-w-sm text-xs text-balance text-muted">No preview: the server knows no client to draw it with (Turbo:Admin:ClientPreviewUrl, else Turbo:Admin:ClientConfigUrl).</p>;
 
     const lines = (report && !base) ? feedbackLines(report, owner) : [];
     const scaled = zoom === 1 ? undefined : `scale(${zoom})`;

@@ -1,13 +1,16 @@
-import { Languages, Save } from 'lucide-react';
+import { Languages, RotateCcw, Save } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { type TextEntry, useSaveText, useTextSearch } from '#/api/gamedata';
+import { useThemeTexts, useThemeTextsChange } from '#/api/noCode';
 import { type TemplateIndex, useTemplateIndex } from '#/api/windows';
+import { folderOf, useWorkingOn } from '#/appearance/workingOn';
+import { WorkingOnPicker } from '#/appearance/WorkingOnPicker';
 import { useSaved } from '#/components/SaveFeedback';
 import { SearchInput } from '#/components/SearchInput';
 import { toastError } from '#/components/toast';
-import { Button, ButtonLink, EmptyState, ErrorNotice, Input, ListPanel, Loading, PageBody, PageHeader, Panel, Segmented, TextLink } from '#/components/ui';
+import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, ListPanel, Loading, PageBody, PageHeader, Panel, Segmented, TextLink } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { useDebounced } from '#/lib/debounce';
 import { plural } from '#/lib/plural';
@@ -26,18 +29,37 @@ const LIST_LIMIT = 60;
 /** The text keys each window shows, by window id: what its captions and variables name. */
 const textsByWindow = (index: TemplateIndex) => new Map(Object.entries(index.templates).map(([ id, window ]) => [ id, [ ...new Set(flatElements(window.elements).flatMap(element => element.texts ?? [])) ] ]));
 
-/** One text: its key, what players see now (Habbo's beside it when the hotel changed it), edited in place. */
+/**
+ * One text: its key, what players see now (Habbo's beside it when the hotel changed it), edited in
+ * place. Working on a theme, as the Theme studio saves a text: the words are the theme's own where
+ * it has them, a save lands in the theme's file (its players read it over the hotel's), and its own
+ * words are given back for the hotel's.
+ */
 const TextRow = ({ entry, textKey, where }: { entry: TextEntry | undefined; textKey: string; where?: { id: string; name: string }[] }) => {
     const [ value, setValue ] = useState<string | null>(null);
-    const save = useSaveText();
+    const working = useWorkingOn();
+    const themes = useThemeTexts(working.key, !working.hotel).data?.texts;
+    const own = working.hotel ? undefined : themes?.[textKey];
+    const saveHotel = useSaveText();
+    const saveTheme = useThemeTextsChange(working.key);
     const saved = useSaved();
-    const shown = value ?? entry?.value ?? '';
-    const dirty = value !== null && value !== (entry?.value ?? '');
+    const standing = own ?? entry?.value ?? '';
+    const shown = value ?? standing;
+    const dirty = value !== null && value !== standing;
+    const pending = saveHotel.isPending || saveTheme.isPending;
+    const done = { onSuccess: () => {
+        setValue(null);
+        saved(working.hotel ? `The text ${textKey}` : `The text ${textKey}, in ${working.name}`);
+    }, onError: toastError };
+    // Staff changed the hotel's text (it isn't Habbo's): the hotel's wins over any theme's, so the theme's words don't show.
+    const overruled = own !== undefined && !!entry && entry.value !== entry.habbo;
 
     return (
         <li className="flex flex-col gap-1.5 px-4 py-2.5" data-text={textKey}>
             <div className="flex flex-wrap items-center gap-2">
                 <code className="font-mono text-xs">{textKey}</code>
+                {own !== undefined && <Badge>{`${working.name}'s own`}</Badge>}
+                {own !== undefined && entry && entry.value !== own && <span className="text-xs text-muted">{`The hotel's: ${entry.value}`}</span>}
                 {entry?.habbo !== null && entry?.habbo !== undefined && entry.habbo !== entry.value && <span className="text-xs text-muted">{`Habbo's: ${entry.habbo}`}</span>}
                 {where && where.length > 0 && (
                     <span className="flex flex-wrap gap-x-2 text-xs">
@@ -52,15 +74,24 @@ const TextRow = ({ entry, textKey, where }: { entry: TextEntry | undefined; text
                 onSubmit={(event) => {
                     event.preventDefault();
 
-                    if (dirty) save.mutate({ key: textKey, value: shown }, { onSuccess: () => {
-                        setValue(null);
-                        saved(`The text ${textKey}`);
-                    }, onError: toastError });
+                    if (!dirty) return;
+
+                    if (working.hotel) saveHotel.mutate({ key: textKey, value: shown }, done);
+                    else saveTheme.mutate({ [textKey]: shown }, done);
                 }}
             >
-                <Input aria-label={textKey} value={shown} placeholder={entry ? '' : 'No text yet: the client shows the key'} onChange={event => setValue(event.target.value)} className="flex-1" />
-                <Button type="submit" icon={<Save />} disabled={!dirty || save.isPending}>Save</Button>
+                <Input aria-label={textKey} value={shown} placeholder={entry ? '' : 'No text yet: the client shows the key'} onChange={event => setValue(event.target.value)} className="min-w-0 flex-1" />
+                {own !== undefined && (
+                    <IconButton
+                        label={`Back to the hotel's: take ${working.name}'s own words away`}
+                        icon={<RotateCcw />}
+                        disabled={pending}
+                        onClick={() => saveTheme.mutate({ [textKey]: null }, done)}
+                    />
+                )}
+                <Button type="submit" icon={<Save />} disabled={!dirty || pending}>Save</Button>
             </form>
+            {overruled && <span className="text-xs text-warn">Staff changed this text under Gamedata &gt; Texts: players read theirs, not the theme&apos;s.</span>}
         </li>
     );
 };
@@ -81,18 +112,18 @@ const ByWindow = ({ index }: { index: TemplateIndex }) => {
     const texts = useMemo(() => textsByWindow(index), [ index ]);
     const found = [ ...texts ]
         .filter(([ each, keys ]) => keys.length > 0 && (!words || each.toLowerCase().includes(words) || windowName(index, each).toLowerCase().includes(words) || keys.some(key => key.toLowerCase().includes(words))))
-        .map(([ each ]) => ({ id: each, name: windowName(index, each) }))
+        .map(([ each, keys ]) => ({ id: each, name: windowName(index, each), texts: keys.length }))
         .sort((a, b) => a.name.localeCompare(b.name));
     const keys = id ? texts.get(id) ?? [] : [];
 
     return (
-        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[22rem_1fr]">
+        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[22rem_1fr] [&>*]:min-w-0">
             <ListPanel title="Windows" description={`${plural(found.length, 'window')} showing texts`}>
                 <div className="border-b border-line px-4 py-3"><SearchInput value={text} onValueChange={setText} placeholder="A window, its file, or a text key" aria-label="Find a window" /></div>
                 <ul className="max-h-[60dvh] min-h-0 overflow-y-auto lg:max-h-none">
                     {found.slice(0, LIST_LIMIT).map(each => (
                         <li key={each.id}>
-                            <WindowPick name={each.name} id={each.id} picked={each.id === id} onPick={() => setParams({ ...(text ? { q: text } : {}), id: each.id }, { replace: true })} />
+                            <WindowPick name={each.name} id={each.id} picked={each.id === id} tag={<span className="ml-auto shrink-0 text-xs text-muted tabular-nums" title={plural(each.texts, 'text')}>{each.texts}</span>} onPick={() => setParams({ ...(text ? { q: text } : {}), id: each.id }, { replace: true })} />
                         </li>
                     ))}
                 </ul>
@@ -155,12 +186,21 @@ export const AppearanceTextsPage = () => {
     const hubTabs = useHubTabs('themes');
     const navigate = useNavigate();
     const { data: index, error } = useTemplateIndex();
+    const working = useWorkingOn();
 
     if (toTab) return toTab;
 
     return (
         <>
-            <PageHeader title="Texts" tabs={hubTabs}>
+            <PageHeader
+                title="Texts"
+                tabs={hubTabs}
+                description={working.hotel
+                    ? 'What the windows say, for every player: saved as the hotel\'s texts.'
+                    : `What the windows say for ${working.name}'s players: saved into ${folderOf(working.key)}, read over the hotel's.`}
+            >
+                {/* Where a save lands: the hotel's texts, or the theme's own file, as in the Theme studio. */}
+                <WorkingOnPicker header />
                 <ButtonLink to="/gamedata/texts" icon={<Languages />}>All texts</ButtonLink>
             </PageHeader>
             <PageBody>

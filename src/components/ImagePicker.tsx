@@ -67,8 +67,12 @@ const remember = (area: string, item: MediaImage) => {
 /** What a `bundle:<library>/<name>` address names: a bitmap of a client template bundle. */
 const BUNDLED = new RegExp(`^${BUNDLE_SOURCE}:([^/]+)/(.+)$`);
 
-/** An image's thumbnail: from the admin API with the session's token, out of a client template bundle (`bundle:`), or straight from its host. */
-export const MediaThumb = ({ url, className, large }: { url: string | null; className?: string; large?: boolean }) => {
+/**
+ * An image's thumbnail: from the admin API with the session's token, out of a client template bundle
+ * (`bundle:`), or straight from its host. `onSize` is told its own pixels once it has loaded, for a
+ * list that says them and has them from nowhere else.
+ */
+export const MediaThumb = ({ url, className, large, onSize }: { url: string | null; className?: string; large?: boolean; onSize?: (width: number, height: number) => void }) => {
     const fromApi = url?.startsWith('/') ? url : null;
     const bundled = url ? BUNDLED.exec(url) : null;
     const picture = useQuery(apiImageQuery(fromApi));
@@ -80,7 +84,7 @@ export const MediaThumb = ({ url, className, large }: { url: string | null; clas
     return (
         <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(var(--color-subtle)_0_25%,transparent_0_50%)] bg-[length:12px_12px]', className)}>
             {src && !broken
-                ? <img src={src} alt="" loading="lazy" onError={() => setFailed(url)} className={cx('max-h-full max-w-full object-contain [image-rendering:pixelated]', large && 'min-h-8 min-w-8')} />
+                ? <img src={src} alt="" loading="lazy" onLoad={event => onSize?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} onError={() => setFailed(url)} className={cx('max-h-full max-w-full object-contain [image-rendering:pixelated]', large && 'min-h-8 min-w-8')} />
                 : (broken || !url) && <ImageOff className="size-4 text-muted" aria-label={url ? 'The picture could not be loaded' : 'No picture'} />}
         </span>
     );
