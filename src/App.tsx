@@ -125,16 +125,6 @@ export const App = () => (
             <Route path="plugins/ai" element={<PluginAiPage />} />
             <Route path="appearance/studio" element={<ThemeStudioPage />} />
             <Route path="appearance/themes" element={<ThemesPage />} />
-            {/* Windows & skins, then Skins, are gone: windows, skins and pictures are the Theme studio's (`?skin=`). */}
-            <Route path="appearance/windows" element={<ToTab to="../studio" />} />
-            <Route path="appearance/windows/windows" element={<ToTab to="../../studio" />} />
-            <Route path="appearance/windows/skins" element={<ToTab to="../../studio" />} />
-            <Route path="appearance/windows/pictures" element={<Navigate to="/appearance/studio?skin=pictures" replace />} />
-            <Route path="appearance/skins" element={<ToTab to="../studio" />} />
-            <Route path="appearance/skins/skins" element={<ToTab to="../../studio" />} />
-            <Route path="appearance/skins/pictures" element={<Navigate to="/appearance/studio?skin=pictures" replace />} />
-            {/* Template patches are the Themes page's, under the themes (`?show=outdated`, `#<theme>` kept). */}
-            <Route path="appearance/patches" element={<ToTab to="../themes" />} />
             <Route path="appearance/images/:key?" element={<ImagesPage />} />
             <Route path="appearance/texts/:tab?" element={<AppearanceTextsPage />} />
             <Route path="appearance/chat-bubbles" element={<ChatBubblesPage />} />
