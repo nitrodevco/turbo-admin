@@ -1,11 +1,11 @@
-import { Play, Rocket, Save, Shuffle, Trash2 } from 'lucide-react';
+import { KeyRound, Play, Rocket, Save, Shuffle, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
-import { CLIENT_UPDATE_SETTINGS, type ClientUpdate, useActivatePacketIds, useClientUpdate, useDeployClient, useDiscardPacketIds, useRotatePacketIds } from '#/api/clientUpdate';
+import { CLIENT_UPDATE_SETTINGS, type ClientUpdate, useActivatePacketIds, useClientUpdate, useDeployClient, useDiscardPacketIds, useMakeBuildToken, useRotatePacketIds } from '#/api/clientUpdate';
 import { useSaveSetting } from '#/api/settings';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, ErrorNotice, Input, Labeled, Loading, PageBody, PageHeader, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
+import { Badge, Button, CopyButton, ErrorNotice, Input, Labeled, Loading, PageBody, PageHeader, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
 import { formatClock } from '#/lib/time';
 
 const SECOND_MS = 1000;
@@ -27,7 +27,7 @@ const useSecondsUntil = (at: string | null) => {
 };
 
 /**
- * One of the page's two secrets: whether it is set, and a field for a new one. The value is
+ * The deploy address, a secret: whether it is set, and a field for a new one. The value is
  * never shown; it is saved through the settings API like any other setting.
  */
 const SecretField = ({ label, hint, path, set, placeholder, disabled }: { label: string; hint: string; path: string; set: boolean; placeholder: string; disabled: boolean }) => {
@@ -66,6 +66,58 @@ const SecretField = ({ label, hint, path, set, placeholder, disabled }: { label:
                 </div>
             </Labeled>
         </form>
+    );
+};
+
+/**
+ * The build token: whether the hotel has one, and a button that has the hotel make a new one.
+ * The token is shown here once, from the answer, and kept nowhere: leaving the page, or Done,
+ * and it cannot be read again, only replaced.
+ */
+const BuildToken = ({ set, disabled }: { set: boolean; disabled: boolean }) => {
+    const make = useMakeBuildToken();
+    const [ token, setToken ] = useState<string | null>(null);
+
+    const generate = () => make.mutate(undefined, {
+        onSuccess: made => setToken(made.token),
+        onError: toastError,
+    });
+
+    const doGenerate = () => {
+        if (!set) {
+            generate();
+
+            return;
+        }
+
+        ask({
+            title: 'Replace the build token?',
+            body: 'The token in use now stops working at once: client builds fail until their TURBO_BUILD_TOKEN is the new one.',
+            confirm: 'Generate',
+        }, generate);
+    };
+
+    return (
+        <Labeled label="Build token" hint="The client's build sends it as TURBO_BUILD_TOKEN, from its .env. It never goes into the client players download." group>
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={set ? 'green' : 'neutral'}>{set ? 'Set' : 'Not set'}</Badge>
+                    <Button variant="secondary" icon={<KeyRound />} disabled={disabled || make.isPending} onClick={doGenerate}>
+                        {make.isPending ? 'Generating…' : set ? 'Generate a new build token' : 'Generate a build token'}
+                    </Button>
+                </div>
+                {token !== null && (
+                    <>
+                        <WarningNotice>Copy the token now. It is shown this once and cannot be read again, only replaced.</WarningNotice>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Input readOnly value={token} aria-label="The new build token" onFocus={event => event.target.select()} className="min-w-0 flex-1 font-mono" />
+                            <CopyButton text={token}>Copy</CopyButton>
+                            <Button variant="secondary" onClick={() => setToken(null)}>Done</Button>
+                        </div>
+                    </>
+                )}
+            </div>
+        </Labeled>
     );
 };
 
@@ -192,14 +244,7 @@ export const PacketIdsPage = () => {
                                 {status.buildTokenConfigured
                                     ? <SuccessNotice>A client build can fetch the ids from /api/client-build/manifest with the build token.</SuccessNotice>
                                     : <WarningNotice>No build token is set, so no client build can fetch the ids: the client is built with the ids committed in its repository.</WarningNotice>}
-                                <SecretField
-                                    label="Build token"
-                                    hint="The client's build sends it as TURBO_BUILD_TOKEN, from its .env. Long and random; it never goes into the client players download."
-                                    path={CLIENT_UPDATE_SETTINGS.buildToken}
-                                    set={status.buildTokenConfigured}
-                                    placeholder="A long random value"
-                                    disabled={!canManage}
-                                />
+                                <BuildToken set={status.buildTokenConfigured} disabled={!canManage} />
                                 <SecretField
                                     label="Deploy address"
                                     hint="The server calls it to start a client build: a deploy hook of your host. Only the server ever sees it."

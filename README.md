@@ -65,7 +65,8 @@ It has:
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
 - **Packet ids** (under Server): the revision the server speaks, and **Rotate ids** to give every
-  packet a new id. Rotated ids wait: a client build fetches them with the **build token**, reports
+  packet a new id. Rotated ids wait: a client build fetches them with the **build token**
+  (**Generate a build token** makes one and shows it once), reports
   back when it is done, and the server then warns everyone online and changes over. **Start the
   client build** has the server call your host's **deploy address**; **Activate** changes over by
   hand, for a host that does not report back. Seen with `admin.settings.view`, changed with

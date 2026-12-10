@@ -21,7 +21,6 @@ export interface ClientUpdate {
 /** The settings behind this page, saved through the settings API. */
 export const CLIENT_UPDATE_SETTINGS = {
     deployUrl: 'Turbo:ClientUpdate:DeployUrl',
-    buildToken: 'Turbo:ClientUpdate:BuildToken',
 } as const;
 
 const KEY = [ 'client-update' ];
@@ -55,3 +54,9 @@ export const useActivatePacketIds = () => useAct(() => post<ClientUpdate>('/clie
 
 /** Throws the waiting ids away. */
 export const useDiscardPacketIds = () => useAct(() => remove<ClientUpdate>('/client-update/pending'));
+
+/**
+ * Has the hotel make a new build token and save it. The answer is the only time the token is
+ * shown; the one before it stops working at once.
+ */
+export const useMakeBuildToken = () => useAct(() => post<{ token: string }>('/client-update/build-token'));
