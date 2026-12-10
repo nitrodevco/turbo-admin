@@ -105,19 +105,9 @@ export const App = () => (
             <Route path="catalog/vouchers" element={<VouchersPage />} />
             <Route path="catalog/songs" element={<SongsPage />} />
             <Route path="catalog/discounts" element={<DiscountsPage />} />
-            {/* Tabs merged into others keep their old addresses. */}
-            <Route path="gamedata/updates/files" element={<ToTab to="../gamedata" />} />
-            <Route path="gamedata/updates/broken" element={<ToTab to="../checks" />} />
-            <Route path="gamedata/updates/sources" element={<ToTab to="../publish" />} />
             <Route path="gamedata/updates/:tab?" element={<UpdatesPage />} />
             <Route path="gamedata/library/:tab?" element={<LibraryPage />} />
             <Route path="gamedata/media" element={<MediaLibraryPage />} />
-            {/* Publish is a tab of Sync & publish, its own tabs with it (Targets is Publish). */}
-            <Route path="gamedata/publish" element={<ToTab to="../updates/publish" />} />
-            <Route path="gamedata/publish/targets" element={<ToTab to="../../updates/publish" />} />
-            <Route path="gamedata/publish/files" element={<ToTab to="../../updates/gamedata" />} />
-            <Route path="gamedata/publish/checks" element={<ToTab to="../../updates/checks" />} />
-            <Route path="gamedata/publish/broken" element={<ToTab to="../../updates/checks" />} />
             {/* Products, texts and variables: the files the client reads, each by its name. */}
             <Route path="gamedata/:tab" element={<TextsPage />} />
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
