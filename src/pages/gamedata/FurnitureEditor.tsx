@@ -7,6 +7,7 @@ import { ApiError } from '#/api/client';
 import { FURNITURE_KINDS, type FurnitureDefinition, furnitureTag, useFurnitureDefinition, useHandItems, useLogicTypes, useUpdateDefinition } from '#/api/gamedata';
 import { Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
+import { SECTION_GRID, SectionNav } from '#/components/SectionNav';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, Button, CHECK_CLASS, ErrorNotice, FieldLabel, Input, Loading, Segmented, Select, Switch, Textarea, TextButton, TextLink } from '#/components/ui';
 import { cx } from '#/lib/cx';
@@ -481,30 +482,19 @@ const EditorBody = ({ definition, canManage, section, onSection, onUnsaved, save
     return (
         <div className="flex flex-1 flex-col">
             {/* On a phone the bar and the section are two rows: the bar keeps its own height, the section takes the rest. */}
-            <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[12.5rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
-                <nav aria-label="Sections" className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-line bg-surface p-2 sm:static md:flex-col md:overflow-visible md:border-r md:border-b-0 md:bg-canvas/50 md:p-3">
-                    {sections.map(target => (
-                        <button
-                            key={target.id}
-                            type="button"
-                            onClick={(event) => {
-                                setSection(target.id);
-                                // On a phone the bar scrolls sideways: the tab picked stays in sight.
-                                event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                            }}
-                            aria-current={target.id === shown.id}
-                            className={cx(
-                                'flex min-h-9 shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm whitespace-nowrap transition-colors [&>svg]:size-4 [&>svg]:shrink-0',
-                                target.id === shown.id ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:bg-subtle hover:text-ink',
-                            )}
-                        >
-                            {target.icon}
-                            <span className="flex-1">{target.title}</span>
-                            {unsavedIn(target) > 0 && <span className="rounded-full bg-accent-solid px-1.5 text-2xs font-semibold text-on-accent tabular-nums">{unsavedIn(target)}</span>}
-                            {unsavedIn(target) === 0 && differingIn(target) && <span className="size-1.5 rounded-full bg-warn" title="Differs from Habbo" />}
-                        </button>
-                    ))}
-                </nav>
+            <div className={SECTION_GRID}>
+                <SectionNav
+                    value={shown.id}
+                    onChange={setSection}
+                    sections={sections.map(target => ({
+                        id: target.id,
+                        title: target.title,
+                        icon: target.icon,
+                        mark: unsavedIn(target) > 0
+                            ? <span className="rounded-full bg-accent-solid px-1.5 text-2xs font-semibold text-on-accent tabular-nums">{unsavedIn(target)}</span>
+                            : differingIn(target) && <span className="size-1.5 rounded-full bg-warn" title="Differs from Habbo" />,
+                    }))}
+                />
 
                 <div className="min-w-0 p-4 sm:p-5">
                     <h3 className="mb-5 text-base font-semibold">{shown.title}</h3>

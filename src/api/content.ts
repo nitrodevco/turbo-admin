@@ -81,13 +81,15 @@ const useRefreshContent = () => {
     return () => void queryClient.invalidateQueries({ queryKey: [ 'content' ] });
 };
 
-export const useAchievements = () => useQuery({
+export const useAchievements = (enabled = true) => useQuery({
     queryKey: [ 'content', 'achievements' ],
     queryFn: () => api<{ achievements: AchievementItem[]; canManage: boolean }>('/content/achievements'),
+    enabled,
 });
 
 /** Whether the staff member may change the content (`content.manage`): the achievements' answer says. */
-export const useCanManageContent = () => useAchievements().data?.canManage ?? false;
+/** Whether you may change the game's content; `enabled` false (you may not even see it) asks nothing. */
+export const useCanManageContent = (enabled = true) => useAchievements(enabled).data?.canManage ?? false;
 
 export const useAchievementDefinition = (id: number | null) => useQuery({
     queryKey: [ 'content', 'achievements', id ],
@@ -422,9 +424,11 @@ export interface PetLine {
     line: string;
 }
 
-export const usePets = () => useQuery({
+/** Every pet type's palettes and the lines pets say; the library's pet editor shows a type's. */
+export const usePets = (enabled = true) => useQuery({
     queryKey: [ 'content', 'pets' ],
     queryFn: () => api<{ breeds: PetBreed[]; speech: PetLine[] }>('/content/pets'),
+    enabled,
 });
 
 /** Adds (no id) or changes a pet palette or a line pets say. */

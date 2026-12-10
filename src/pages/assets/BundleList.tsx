@@ -108,17 +108,19 @@ const BadgeTile = ({ bundle, pending, onOpen }: { bundle: AssetBundle; pending: 
 /**
  * Every bundle of one kind (or, for a kind kept as plain files, every badge or picture), a page at
  * a time: found by name or id on the server and narrowed to the failed or unused ones; each says
- * when Habbo has a newer revision of it. A bundle opens to its files. Badges are shown as tiles
- * (`BadgeTile`); every other kind as rows.
+ * when Habbo has a newer revision of it. A bundle opens to its files, or, with `onOpen`, to what
+ * the kind's own tab opens for it (a pet's editor). Badges are shown as tiles (`BadgeTile`); every
+ * other kind as rows.
  */
-export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: boolean }) => {
+export const BundleList = ({ kind, canManage, onOpen }: { kind: BundleKind; canManage: boolean; onOpen?: (bundle: AssetBundle) => void }) => {
     const [ params ] = useSearchParams();
     // A check's link opens the list narrowed as it says.
     const [ filter, setFilter ] = useState<BundleStatus>(() => STATUSES.find(x => x.value === params.get('status'))?.value ?? 'all');
     const [ text, setText ] = useState('');
     const q = useDeferredValue(text.trim());
     const [ page, setPage ] = useState(0);
-    const [ open, setOpen ] = useState<{ kind: BundleKind; name: string } | null>(null);
+    const [ shown, setShown ] = useState<{ kind: BundleKind; name: string } | null>(null);
+    const open = onOpen ?? ((bundle: AssetBundle) => setShown({ kind: bundle.kind, name: bundle.name }));
     const { data, error, isFetching } = useBundles(kind, q, filter, page);
     const { data: preview } = useSyncPreview();
     const pending = new Map((preview?.kinds.find(x => x.kind === kind)?.items ?? []).map(x => [ x.name, x ]));
@@ -163,7 +165,7 @@ export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: b
             )}
             {data && data.items.length > 0 && kind === 'badge' && (
                 <ul className={cx('grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1 p-3 transition-opacity', isFetching && 'opacity-70')}>
-                    {data.items.map(bundle => <BadgeTile key={bundle.name} bundle={bundle} pending={pending.get(bundle.name)} onOpen={() => setOpen({ kind: bundle.kind, name: bundle.name })} />)}
+                    {data.items.map(bundle => <BadgeTile key={bundle.name} bundle={bundle} pending={pending.get(bundle.name)} onOpen={() => open(bundle)} />)}
                 </ul>
             )}
             {data && data.items.length > 0 && kind !== 'badge' && (
@@ -181,13 +183,13 @@ export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: b
                     </div>
                     <ul className={cx('divide-y divide-line transition-opacity', isFetching && 'opacity-70')}>
                         {data.items.map(bundle => (
-                            <BundleRow key={`${bundle.kind}/${bundle.name}`} bundle={bundle} pending={pending.get(bundle.name)} showsFile={showsFile} onOpen={() => setOpen({ kind: bundle.kind, name: bundle.name })} />
+                            <BundleRow key={`${bundle.kind}/${bundle.name}`} bundle={bundle} pending={pending.get(bundle.name)} showsFile={showsFile} onOpen={() => open(bundle)} />
                         ))}
                     </ul>
                 </>
             )}
 
-            <BundleDetail bundle={open} canManage={canManage} onClose={() => setOpen(null)} />
+            {!onOpen && <BundleDetail bundle={shown} canManage={canManage} onClose={() => setShown(null)} />}
         </section>
     );
 };

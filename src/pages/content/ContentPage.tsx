@@ -7,7 +7,6 @@ import { BadgesTab } from './BadgesTab';
 import { CurrenciesTab } from './CurrenciesTab';
 import { DailyTasksTab } from './DailyTasksTab';
 import { NavigatorTab } from './NavigatorTab';
-import { PetsTab } from './PetsTab';
 import { PollsTab } from './PollsTab';
 import { QuestsTab } from './QuestsTab';
 import { RoomModelsTab } from './RoomModelsTab';
@@ -17,7 +16,6 @@ const TABS = [
     { value: 'badges', label: 'Badges' },
     { value: 'navigator', label: 'Navigator' },
     { value: 'room-models', label: 'Room models' },
-    { value: 'pets', label: 'Pets' },
     { value: 'currencies', label: 'Currencies' },
     { value: 'chat-styles', label: 'Chat styles' },
     { value: 'daily-tasks', label: 'Daily tasks' },
@@ -27,8 +25,8 @@ const TABS = [
 
 /**
  * The game's content: what players earn, wear, find and meet - achievements, badges, the
- * navigator, the room models rooms are built on, pets, the currencies wallets hold, and the daily tasks, quests and room
- * polls players do.
+ * navigator, the room models rooms are built on, the currencies wallets hold, and the daily tasks, quests and room
+ * polls players do. Pets are in the library, each type with its bundle.
  * Each change is made at once.
  */
 export const ContentPage = () => {
@@ -49,7 +47,6 @@ export const ContentPage = () => {
                 {tab === 'badges' && <BadgesTab canManage={canManage} />}
                 {tab === 'navigator' && <NavigatorTab canManage={canManage} />}
                 {tab === 'room-models' && <RoomModelsTab />}
-                {tab === 'pets' && <PetsTab canManage={canManage} />}
                 {tab === 'currencies' && <CurrenciesTab canManage={canManage} />}
                 {tab === 'chat-styles' && (
                     <Panel title="Chat styles">

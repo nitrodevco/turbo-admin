@@ -442,6 +442,24 @@ export const useBundles = (kind: BundleKind, q: string, status: BundleStatus, pa
     placeholderData: keepPreviousData,
 });
 
+/** Every pet bundle, all pages of them: there is one per pet type, so they are few. */
+export const usePetBundles = (enabled = true) => useQuery({
+    queryKey: [ 'assets', 'bundles', 'pet', 'every' ],
+    queryFn: async () => {
+        const items: AssetBundle[] = [];
+
+        for (let page = 0; ; page++) {
+            const found = await api<{ items: AssetBundle[]; total: number }>(`/assets/bundles?${new URLSearchParams({ kind: 'pet', q: '', status: 'all', page: String(page) })}`);
+
+            items.push(...found.items);
+
+            if (found.items.length === 0 || items.length >= found.total)
+                return items;
+        }
+    },
+    enabled,
+});
+
 /**
  * Each effect's icon by its id, as a PNG data url: the `fx_icon_<id>` bitmaps of the hotel's
  * `habbo-inventory-com` template, as the client's effects view draws them.
