@@ -648,6 +648,16 @@ export const useDeleteChatStyle = () => {
  * Takes in a `habbo-free-flow-chat-com` bundle, a file or the address it is published at: each
  * style's look, and the hotel's say on who may use the ones it has.
  */
+/** Puts every style the client has back to the client's own: its look and who may speak with it. Styles the client lacks are left. */
+export const useResetChatStyles = () => {
+    const refresh = useRefreshContent();
+
+    return useMutation({
+        mutationFn: () => post<ChatStyleImportResult>('/content/chat-styles/reset-client'),
+        onSuccess: refresh,
+    });
+};
+
 export const useImportChatStyles = () => {
     const refresh = useRefreshContent();
 
