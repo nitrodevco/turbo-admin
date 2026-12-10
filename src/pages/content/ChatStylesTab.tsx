@@ -91,6 +91,9 @@ const STAGE_PADDING = 24;
 /** The bitmaps a recolouring changes; the colour layer is tinted anyway, and an icon or emblem is drawn as it is. */
 const RECOLOURED: ChatStyleFile[] = [ 'chat_bubble_base', 'chat_bubble_pointer', 'selector_preview' ];
 
+/** The bitmaps a style has that not every style does, the pointer aside: what its line names. */
+const extrasOf = (style: ChatStyle) => style.bitmaps.filter(x => !RECOLOURED.includes(x));
+
 const flagLabel = (key: keyof Flags) => FLAG_FIELDS.find(x => x.key === key)!.label;
 
 /** Each bitmap of a style as drawn: a picture picked for it, else the style's own from the server. */
@@ -400,7 +403,7 @@ export const ChatStylesTab = ({ canManage }: { canManage: boolean }) => {
                     <Panel
                         title={<StyleTitle style={current} />}
                         description={current.regPoints
-                            ? `${current.regPoints.fontFace ?? DEFAULT_FONT_FACE} ${current.regPoints.fontSize ?? DEFAULT_FONT_SIZE}px words${current.bitmaps.length > 3 ? `, with ${current.bitmaps.filter(x => ![ 'chat_bubble_base', 'chat_bubble_pointer', 'selector_preview' ].includes(x)).join(', ')}` : ''}.`
+                            ? `${current.regPoints.fontFace ?? DEFAULT_FONT_FACE} ${current.regPoints.fontSize ?? DEFAULT_FONT_SIZE}px words${extrasOf(current).length ? `, with ${extrasOf(current).join(', ')}` : ''}${current.bitmaps.includes('chat_bubble_pointer') ? '' : ', no pointer'}.`
                             : 'No reg points: the client cannot draw it until it has a look.'}
                     >
                         <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
