@@ -1,14 +1,16 @@
-import { Braces, Plus, Save, Trash2, Undo2, X } from 'lucide-react';
+import { Braces, ImageOff, Plus, RotateCw, Save, Trash2, Undo2, X } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 
+import { useClientAssets } from '#/api/assets';
 import { FIGURE_KINDS, type FigureEntry, type FigureKindEntry, useDeleteFigure, useFigureKinds, useFigureSearch, usePalettes, useSaveFigure } from '#/api/gamedata';
 import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { OpenRow } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, ValueTag } from '#/components/ui';
+import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, Thumb, ValueTag } from '#/components/ui';
 import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
+import { avatarUrl } from '#/preview/avatar';
 
 import { HabboDiffers } from './parts';
 
@@ -190,8 +192,84 @@ const KindSettings = ({ kind, pieces, canManage, onRemoved }: { kind: FigureEntr
     );
 };
 
-/** A piece in one line: what it is, who may wear it, its parts and colours. */
-const PieceSummary = ({ entry }: { entry: FigureEntry }) => {
+/** What a piece is tried on: Habbo's plain looks, a kind to each part, the piece taking its own kind's place. */
+const PLAIN_LOOKS: Record<'M' | 'F', Record<string, string>> = {
+    M: { hd: 'hd-180-1', hr: 'hr-100-61', ch: 'ch-210-66', lg: 'lg-270-82', sh: 'sh-290-91' },
+    F: { hd: 'hd-600-1', hr: 'hr-515-33', ch: 'ch-635-70', lg: 'lg-716-66', sh: 'sh-735-68' },
+};
+
+/** The kinds worn on the head: drawn as the head alone, where they are large enough to tell apart. */
+const HEAD_KINDS = new Set([ 'hr', 'hd', 'ha', 'he', 'ea', 'fa' ]);
+
+/** A plain look wearing the piece, each of its colour layers in `colour` (its kind's palette's first). */
+const lookWearing = (piece: Piece, colour: number) => {
+    const gender = piece.gender === 'F' ? 'F' : 'M';
+    const layers = Math.max(1, ...piece.parts.map(x => x.colorindex));
+
+    return {
+        gender,
+        figure: Object.values({ ...PLAIN_LOOKS[gender], [piece.type]: [ piece.type, piece.id, ...Array.from({ length: layers }, () => colour) ].join('-') }).join('.'),
+    } as const;
+};
+
+/** The first colour of the palette a kind is coloured from; 1 when it has none. */
+const useFirstColour = (kind: FigureEntry) => {
+    const { data: palettes } = usePalettes();
+    const first = palettes?.find(x => x.id === read<Kind>(kind.data)?.paletteid)?.colors[0];
+
+    return read<{ id?: number }>(first?.data ?? null)?.id ?? 1;
+};
+
+/** A piece's picture before its line in the list: on a plain look's head, or the whole of it for what is worn lower. Nothing without an imager. */
+const PieceThumb = ({ piece, colour }: { piece: Piece; colour: number }) => {
+    const imager = useClientAssets()?.imager;
+    const look = lookWearing(piece, colour);
+    const url = avatarUrl(imager, look.figure, { size: HEAD_KINDS.has(piece.type) ? 'n' : 's', headOnly: HEAD_KINDS.has(piece.type), crop: true, gender: look.gender });
+    const [ failed, setFailed ] = useState<string | null>(null);
+
+    if (!url)
+        return null;
+
+    return (
+        <Thumb className="max-sm:hidden">
+            {failed !== url && <img key={url} src={url} alt="" loading="lazy" className="max-h-full max-w-none [image-rendering:pixelated]" onError={() => setFailed(url)} />}
+        </Thumb>
+    );
+};
+
+/**
+ * A piece as players wear it, beside its fields: a plain look with the piece on, turned by its
+ * button. Drawn by the hotel's imager from the figure data it has, so a change shows once it is
+ * saved and published; without an imager, or for a piece it cannot draw, it says so.
+ */
+const PiecePicture = ({ piece, colour }: { piece: Piece; colour: number }) => {
+    const imager = useClientAssets()?.imager;
+    const [ direction, setDirection ] = useState(2);
+    const look = lookWearing(piece, colour);
+    const url = avatarUrl(imager, look.figure, { size: 'l', direction, headDirection: direction, gender: look.gender });
+    const [ failed, setFailed ] = useState<string | null>(null);
+    const drawn = url !== null && failed !== url;
+
+    return (
+        <figure className="flex shrink-0 flex-col gap-1.5 sm:w-40">
+            <div className="relative grid h-56 place-items-center overflow-hidden rounded-lg border border-line bg-canvas/50">
+                {drawn
+                    ? <img key={url} src={url} alt={`${piece.type}-${piece.id} on a plain look`} className="max-h-full [image-rendering:pixelated]" onError={() => setFailed(url)} />
+                    : (
+                            <span className="flex flex-col items-center gap-2 px-3 text-center text-xs text-muted [&>svg]:size-5">
+                                <ImageOff />
+                                {imager ? 'The imager has no picture of it.' : 'No imager is set (Turbo:Admin:ImagerUrl).'}
+                            </span>
+                        )}
+                {drawn && <IconButton small label="Turn" icon={<RotateCw />} className="absolute right-1 bottom-1" onClick={() => setDirection((direction + 1) % 8)} />}
+            </div>
+            <figcaption className="text-xs text-muted">As saved and published: the imager draws it from the hotel’s figure data.</figcaption>
+        </figure>
+    );
+};
+
+/** A piece in one line: its picture, what it is, who may wear it, its parts and colours. */
+const PieceSummary = ({ entry, colour }: { entry: FigureEntry; colour: number }) => {
     const piece = read<Piece>(entry.data);
     const habbo = read<Piece>(entry.habboData);
 
@@ -202,18 +280,21 @@ const PieceSummary = ({ entry }: { entry: FigureEntry }) => {
     const layers = Math.max(0, ...piece.parts.map(x => x.colorindex));
 
     return (
-        <div className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[7rem_4.5rem_minmax(9rem,1fr)_minmax(8rem,1.2fr)_5.5rem]">
-            <span className="font-mono text-ui font-medium">{entry.group}-{entry.key}</span>
-            <span className="text-xs text-muted">{GENDERS.find(x => x.value === piece.gender)?.label ?? piece.gender}</span>
-            <span className="flex flex-wrap gap-1">
-                {piece.club > 0 && <Badge tone="accent">{piece.club === 2 ? 'vip' : 'club'}</Badge>}
-                {piece.sellable && <Badge tone="amber">sold</Badge>}
-                {!piece.selectable && <Badge>hidden</Badge>}
-                {!entry.fromHabbo && <Badge tone="green">hotel's own</Badge>}
-                {habbo && JSON.stringify(habbo) !== JSON.stringify(piece) && <Badge tone="amber">changed</Badge>}
-            </span>
-            <span className="truncate font-mono text-2xs text-muted max-sm:hidden" title={types.join(' ')}>{types.join(' ')}</span>
-            <span className="font-mono text-2xs text-muted max-sm:hidden">{piece.colorable && layers > 0 ? plural(layers, 'colour') : 'no colour'}</span>
+        <div className="flex items-center gap-3">
+            <PieceThumb piece={piece} colour={colour} />
+            <div className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-1 sm:grid-cols-[7rem_4.5rem_minmax(9rem,1fr)_minmax(8rem,1.2fr)_5.5rem]">
+                <span className="font-mono text-ui font-medium">{entry.group}-{entry.key}</span>
+                <span className="text-xs text-muted">{GENDERS.find(x => x.value === piece.gender)?.label ?? piece.gender}</span>
+                <span className="flex flex-wrap gap-1">
+                    {piece.club > 0 && <Badge tone="accent">{piece.club === 2 ? 'vip' : 'club'}</Badge>}
+                    {piece.sellable && <Badge tone="amber">sold</Badge>}
+                    {!piece.selectable && <Badge>hidden</Badge>}
+                    {!entry.fromHabbo && <Badge tone="green">hotel's own</Badge>}
+                    {habbo && JSON.stringify(habbo) !== JSON.stringify(piece) && <Badge tone="amber">changed</Badge>}
+                </span>
+                <span className="truncate font-mono text-2xs text-muted max-sm:hidden" title={types.join(' ')}>{types.join(' ')}</span>
+                <span className="font-mono text-2xs text-muted max-sm:hidden">{piece.colorable && layers > 0 ? plural(layers, 'colour') : 'no colour'}</span>
+            </div>
         </div>
     );
 };
@@ -231,14 +312,15 @@ const PartField = ({ label, children, className }: { label: string; children: Re
 
 /**
  * A piece's parts, one row each: the asset it draws, on which layer, in which of its colours. A
- * compact grid under column headings from `sm` up; on a phone each part is a small card of its own.
+ * compact grid under column headings from `sm` up, no wider than its fields need (the switches' box
+ * over it is as wide); on a phone each part is a small card of its own.
  */
 const PartsTable = ({ parts, onChange, disabled }: { parts: Part[]; onChange: (parts: Part[]) => void; disabled: boolean }) => {
     const set = (index: number, part: Part) => onChange(parts.map((x, i) => (i === index ? part : x)));
     const removeButton = (index: number) => !disabled && <IconButton label="Remove part" icon={<X />} onClick={() => onChange(parts.filter((_, i) => i !== index))} />;
 
     return (
-        <div className="rounded-lg border border-line">
+        <div className="rounded-lg border border-line xl:max-w-xl">
             <div aria-hidden className={cx('grid gap-x-3 px-4 py-2 text-xs font-medium text-muted max-sm:hidden', PART_COLUMNS)}>
                 <span>Asset id</span>
                 <span>Part</span>
@@ -316,6 +398,10 @@ const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChan
                     {layer}
                 </ValueTag>
             ))}
+            {/* The kinds there are, offered as it is typed; a part type of no kind (hrb) is typed whole. */}
+            <datalist id="clothing-part-types">
+                {Object.entries(KIND_LABELS).filter(([ type ]) => !layers.includes(type)).map(([ type, label ]) => <option key={type} value={type}>{label}</option>)}
+            </datalist>
             {!disabled && (
                 <Input
                     value={text}
@@ -328,7 +414,8 @@ const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChan
                     }}
                     onBlur={add}
                     placeholder="add a part type"
-                    className="w-36 font-mono"
+                    list="clothing-part-types"
+                    className="w-44 font-mono"
                     aria-label="Hide a part type"
                 />
             )}
@@ -337,7 +424,7 @@ const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChan
 };
 
 /** A piece to change - or, with none, one of the hotel's own to add. */
-const PieceEditor = ({ entry, type, nextId, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number; canManage: boolean; onDone: () => void }) => {
+const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number; colour: number; canManage: boolean; onDone: () => void }) => {
     const original = useMemo<Piece>(
         () => (entry && read<Piece>(entry.data)) || { id: nextId, type, gender: 'U', club: 0, colorable: true, selectable: true, preselectable: false, sellable: false, parts: [ { id: nextId, type, colorable: true, index: 0, colorindex: 1 } ], hiddenlayers: [] },
         [ entry, nextId, type ],
@@ -355,26 +442,33 @@ const PieceEditor = ({ entry, type, nextId, canManage, onDone }: { entry: Figure
 
     return (
         <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-                {!entry && (
-                    <Labeled label="Id" hint="Free in every kind.">
-                        <Input value={piece.id} onChange={event => set({ id: Number(event.target.value) || 0 })} inputMode="numeric" className="w-28 font-mono" />
-                    </Labeled>
-                )}
-                <div className="flex flex-col gap-1.5 max-sm:w-full">
-                    <FieldLabel>For</FieldLabel>
-                    <div className="w-full sm:w-60"><Segmented label="For" value={piece.gender} onChange={gender => set({ gender })} options={GENDERS} disabled={disabled} /></div>
+            <div className="flex flex-col gap-5 sm:flex-row">
+                {/* The piece as it was saved: what is being typed is not drawn until it is. */}
+                {entry && <PiecePicture piece={original} colour={colour} />}
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                    <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+                        {!entry && (
+                            <Labeled label="Id" hint="Free in every kind.">
+                                <Input value={piece.id} onChange={event => set({ id: Number(event.target.value) || 0 })} inputMode="numeric" className="w-28 font-mono" />
+                            </Labeled>
+                        )}
+                        <div className="flex flex-col gap-1.5 max-sm:w-full">
+                            <FieldLabel>For</FieldLabel>
+                            <div className="w-full sm:w-60"><Segmented label="For" value={piece.gender} onChange={gender => set({ gender })} options={GENDERS} disabled={disabled} /></div>
+                        </div>
+                        <div className="flex flex-col gap-1.5 max-sm:w-full">
+                            <FieldLabel>Who may wear it</FieldLabel>
+                            <div className="w-full sm:w-60"><Segmented label="Who may wear it" value={String(piece.club)} onChange={club => set({ club: Number(club) })} options={CLUBS} disabled={disabled} /></div>
+                        </div>
+                    </div>
+                    {/* One switch a line, each with what it does under its name, in a box as the parts are: a switch is never far from its words. */}
+                    <div className="divide-y divide-line rounded-lg border border-line px-4 xl:max-w-xl">
+                        <Switch label="Offered in the editor" hint="Off, it is hidden from the avatar editor; it can still be given." checked={piece.selectable} onChange={selectable => set({ selectable })} disabled={disabled} className="py-1.5" />
+                        <Switch label="Given to new looks" hint="A look the hotel makes up may wear it." checked={piece.preselectable} onChange={preselectable => set({ preselectable })} disabled={disabled} className="py-1.5" />
+                        <Switch label="Sold" hint="Worn only by players who own it." checked={piece.sellable} onChange={sellable => set({ sellable })} disabled={disabled} className="py-1.5" />
+                        <Switch label="Takes colours" hint="Its parts are coloured from the kind’s palette." checked={piece.colorable} onChange={colorable => set({ colorable })} disabled={disabled} className="py-1.5" />
+                    </div>
                 </div>
-                <div className="flex flex-col gap-1.5 max-sm:w-full">
-                    <FieldLabel>Who may wear it</FieldLabel>
-                    <div className="w-full sm:w-60"><Segmented label="Who may wear it" value={String(piece.club)} onChange={club => set({ club: Number(club) })} options={CLUBS} disabled={disabled} /></div>
-                </div>
-            </div>
-            <div className="grid gap-x-8 sm:grid-cols-2 lg:max-w-3xl">
-                <Switch label="Offered in the editor" hint="A hidden piece can still be given." checked={piece.selectable} onChange={selectable => set({ selectable })} disabled={disabled} />
-                <Switch label="Sold" hint="Worn only by players who own it." checked={piece.sellable} onChange={sellable => set({ sellable })} disabled={disabled} />
-                <Switch label="Given to new looks" checked={piece.preselectable} onChange={preselectable => set({ preselectable })} disabled={disabled} />
-                <Switch label="Takes colours" checked={piece.colorable} onChange={colorable => set({ colorable })} disabled={disabled} />
             </div>
             <div className="flex flex-col gap-2">
                 <FieldLabel>Parts</FieldLabel>
@@ -437,7 +531,9 @@ const PieceEditor = ({ entry, type, nextId, canManage, onDone }: { entry: Figure
 };
 
 /** A kind's pieces, filtered and a page at a time, each opening in place to change. */
-const Pieces = ({ type, nextId, canManage }: { type: string; nextId: number; canManage: boolean }) => {
+const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number; canManage: boolean }) => {
+    const type = kind.key;
+    const colour = useFirstColour(kind);
     const [ text, setText ] = useState('');
     const [ gender, setGender ] = useState('all');
     const [ access, setAccess ] = useState('all');
@@ -488,7 +584,7 @@ const Pieces = ({ type, nextId, canManage }: { type: string; nextId: number; can
             </ListToolbar>
             {open === '' && (
                 <div className="border-b border-line bg-subtle/40 p-4 sm:pl-11">
-                    <PieceEditor entry={null} type={type} nextId={nextId} canManage={canManage} onDone={() => setOpen(null)} />
+                    <PieceEditor entry={null} type={type} nextId={nextId} colour={colour} canManage={canManage} onDone={() => setOpen(null)} />
                 </div>
             )}
             {error && <div className="p-4"><ErrorNotice error={error} /></div>}
@@ -497,8 +593,8 @@ const Pieces = ({ type, nextId, canManage }: { type: string; nextId: number; can
             {found && found.items.length > 0 && (
                 <ul className={cx('divide-y divide-line transition-opacity', isFetching && 'opacity-60')}>
                     {found.items.map(item => (
-                        <OpenRow key={item.key} open={open === item.key} onToggle={() => setOpen(open === item.key ? null : item.key)} summary={<PieceSummary entry={item} />}>
-                            <PieceEditor key={item.data} entry={item} type={type} nextId={nextId} canManage={canManage} onDone={() => setOpen(null)} />
+                        <OpenRow key={item.key} open={open === item.key} onToggle={() => setOpen(open === item.key ? null : item.key)} summary={<PieceSummary entry={item} colour={colour} />}>
+                            <PieceEditor key={item.data} entry={item} type={type} nextId={nextId} colour={colour} canManage={canManage} onDone={() => setOpen(null)} />
                         </OpenRow>
                     ))}
                 </ul>
@@ -574,7 +670,7 @@ export const ClothingEditor = ({ canManage }: { canManage: boolean }) => {
             {current && (
                 <div className="flex min-w-0 flex-col gap-4">
                     <KindSettings key={`${current.entry.key}:${current.entry.data}`} kind={current.entry} pieces={current.pieces} canManage={canManage} onRemoved={() => setChosen(null)} />
-                    <Pieces key={current.entry.key} type={current.entry.key} nextId={data.nextSetId} canManage={canManage} />
+                    <Pieces key={current.entry.key} kind={current.entry} nextId={data.nextSetId} canManage={canManage} />
                 </div>
             )}
         </div>
