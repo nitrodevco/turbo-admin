@@ -1,11 +1,11 @@
-import { CheckCheck, Copy, Plus, Trash2, Upload } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CheckCheck, ChevronRight, Copy, Plus, Trash2, Upload } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { badgeUrl, useClientAssets } from '#/api/assets';
 import { ACHIEVEMENT_STATES, type AchievementDefinition, type AchievementItem, useAchievementDefinition, useAchievements, useCheckAchievement, usePublishAchievement } from '#/api/content';
+import { Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, EmptyState, ErrorNotice, GroupHeading, IconButton, Input, Labeled, ListPanel, Loading, Panel, Select, SuccessNotice, Textarea, Thumb } from '#/components/ui';
-import { cx, rowFill } from '#/lib/cx';
+import { Badge, Button, EmptyState, ErrorNotice, GroupHeading, IconButton, Input, Labeled, Loading, Select, SuccessNotice, Textarea, Thumb } from '#/components/ui';
 import { plural } from '#/lib/plural';
 import { inputToIso, isoToInput } from '#/lib/time';
 
@@ -28,16 +28,16 @@ const BadgeImage = ({ code }: { code: string | null }) => {
  * badge, score and reward; or the whole of it as JSON. Checked as the catalog checks it, then
  * published as its next revision with a reason.
  */
-const AchievementEditor = ({ item, all, canManage, onPublished }: { item: AchievementItem; all: AchievementItem[]; canManage: boolean; onPublished: (id: number) => void }) => {
+const AchievementEditor = ({ item, all, canManage, onPublished, onUnsaved }: { item: AchievementItem; all: AchievementItem[]; canManage: boolean; onPublished: (id: number) => void; onUnsaved: (unsaved: boolean) => void }) => {
     const { data, error } = useAchievementDefinition(item.id);
 
     if (error) return <ErrorNotice error={error} />;
     if (!data) return <Loading />;
 
-    return <DefinitionForm key={data.definitionJson} initial={JSON.parse(data.definitionJson) as AchievementDefinition} all={all} canManage={canManage} onPublished={onPublished} />;
+    return <DefinitionForm key={data.definitionJson} initial={JSON.parse(data.definitionJson) as AchievementDefinition} all={all} canManage={canManage} onPublished={onPublished} onUnsaved={onUnsaved} />;
 };
 
-const DefinitionForm = ({ initial, all, canManage, onPublished }: { initial: AchievementDefinition; all: AchievementItem[]; canManage: boolean; onPublished: (id: number) => void }) => {
+const DefinitionForm = ({ initial, all, canManage, onPublished, onUnsaved }: { initial: AchievementDefinition; all: AchievementItem[]; canManage: boolean; onPublished: (id: number) => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ definition, setDefinition ] = useState(initial);
     const [ raw, setRaw ] = useState<string | null>(null);
     const check = useCheckAchievement();
@@ -50,6 +50,14 @@ const DefinitionForm = ({ initial, all, canManage, onPublished }: { initial: Ach
     const json = raw ?? JSON.stringify(definition, null, 2);
     const isNew = !all.some(x => x.id === definition.Id);
     const disabled = !canManage;
+    // What closing the popup would lose: told to it, so it asks first.
+    const unsaved = canManage && json !== JSON.stringify(initial, null, 2);
+
+    useEffect(() => {
+        onUnsaved(unsaved);
+
+        return () => onUnsaved(false);
+    }, [ unsaved, onUnsaved ]);
 
     let rawProblem: string | null = null;
 
@@ -194,16 +202,18 @@ const DefinitionForm = ({ initial, all, canManage, onPublished }: { initial: Ach
 
 /**
  * The hotel's achievements, from the achievement catalog: by category, with their state and badges.
- * An edit is checked as the catalog checks it, then published as the next revision, live at once
- * and on record with why.
+ * One opens to its editor over the list, as a furniture does in the library. An edit is checked as
+ * the catalog checks it, then published as the next revision, live at once and on record with why.
  */
 export const AchievementsTab = () => {
     const { data, error } = useAchievements();
     const [ filter, setFilter ] = useState('');
     const [ open, setOpen ] = useState<number | null>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
     const items = useMemo(() => data?.achievements ?? [], [ data ]);
     const words = filter.trim().toLowerCase();
     const shown = items.filter(x => !words || x.key.toLowerCase().includes(words) || x.category.toLowerCase().includes(words) || x.source.toLowerCase().includes(words));
+    // A copy just published is open before the list has it: the popup waits for it.
     const selected = items.find(x => x.id === open) ?? null;
     const categories = [ ...new Set(shown.map(x => x.category)) ];
 
@@ -211,42 +221,58 @@ export const AchievementsTab = () => {
     if (!data) return <Loading />;
 
     return (
-        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-            <ListPanel>
-                <div className="border-b border-line px-4 py-3">
-                    <SearchInput value={filter} onValueChange={setFilter} placeholder="Key, category or source" aria-label="Find achievements" />
-                </div>
-                {shown.length === 0 && <EmptyState>No achievement matches.</EmptyState>}
-                <div className="max-h-[60dvh] min-h-0 overflow-y-auto lg:max-h-none">
-                    {categories.map(category => (
-                        <section key={category}>
-                            <GroupHeading sticky>{category}</GroupHeading>
-                            <ul className="divide-y divide-line">
-                                {shown.filter(x => x.category === category).map(item => (
-                                    <li key={item.id}>
-                                        <button type="button" onClick={() => setOpen(item.id)} className={cx('flex w-full items-center gap-3 px-4 py-2 text-left', rowFill(open === item.id))}>
-                                            <BadgeImage code={item.lastBadge} />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate font-mono text-ui">{item.key}</span>
-                                                <span className="block text-xs text-muted">{plural(item.levels, 'level')} · rev {item.revision}</span>
-                                            </span>
-                                            {item.state !== 1 && <Badge tone={STATE_TONES[item.state] ?? 'neutral'}>{ACHIEVEMENT_STATES[item.state] ?? item.state}</Badge>}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    ))}
-                </div>
-            </ListPanel>
-            {!selected && <EmptyState framed>Pick an achievement.</EmptyState>}
-            {selected && (
-                <Panel key={selected.id} title={<span className="font-mono">{selected.key}</span>} description={`Id ${selected.id}, revision ${selected.revision}, counted from ${selected.source}.`}>
-                    <div className="p-4">
-                        <AchievementEditor item={selected} all={items} canManage={data.canManage} onPublished={setOpen} />
-                    </div>
-                </Panel>
-            )}
-        </div>
+        <section className="card overflow-clip">
+            <div className="border-b border-line px-4 py-3">
+                <SearchInput value={filter} onValueChange={setFilter} placeholder="Key, category or source" aria-label="Find achievements" className="w-full sm:w-72" />
+            </div>
+            {shown.length === 0 && <EmptyState>No achievement matches.</EmptyState>}
+            {categories.map(category => (
+                <section key={category}>
+                    <GroupHeading count={shown.filter(x => x.category === category).length}>{category}</GroupHeading>
+                    <ul className="divide-y divide-line">
+                        {shown.filter(x => x.category === category).map(item => (
+                            <li key={item.id}>
+                                <button
+                                    type="button"
+                                    onClick={() => setOpen(item.id)}
+                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-subtle/60 focus-visible:bg-subtle focus-visible:outline-none sm:px-4"
+                                >
+                                    <BadgeImage code={item.lastBadge} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate font-mono text-ui font-medium">{item.key}</span>
+                                        <span className="block truncate text-xs text-muted">{`${plural(item.levels, 'level')} · rev ${item.revision} · ${item.source}`}</span>
+                                    </span>
+                                    {item.state !== 1 && <Badge tone={STATE_TONES[item.state] ?? 'neutral'}>{ACHIEVEMENT_STATES[item.state] ?? item.state}</Badge>}
+                                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
+
+            <Modal
+                open={open !== null}
+                onClose={() => setOpen(null)}
+                leave={unsaved ? { title: 'Close without publishing?', body: 'What you changed is lost.', confirm: 'Discard', danger: true } : null}
+                className="sm:max-w-5xl"
+                title={selected
+                    ? (
+                            <span className="flex min-w-0 items-center gap-2.5">
+                                <BadgeImage code={selected.lastBadge} />
+                                <span className="min-w-0 truncate font-mono">{selected.key}</span>
+                            </span>
+                        )
+                    : 'Achievement'}
+            >
+                {!selected && <Loading />}
+                {selected && (
+                    <ModalBody>
+                        <p className="text-sm text-muted">{`Id ${selected.id}, revision ${selected.revision}, counted from ${selected.source}.`}</p>
+                        <AchievementEditor key={selected.id} item={selected} all={items} canManage={data.canManage} onPublished={setOpen} onUnsaved={setUnsaved} />
+                    </ModalBody>
+                )}
+            </Modal>
+        </section>
     );
 };
