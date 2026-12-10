@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { FILES, type GamedataStatus, useFigureImport, useFigureImportPreview } from '#/api/gamedata';
@@ -55,8 +54,10 @@ export const HabboFigures = ({ status, defaultOpen }: { status: GamedataStatus; 
  * fitted to these rules; what they may not wear comes off.
  */
 export const FiguresTab = ({ status }: { status: GamedataStatus }) => {
-    const [ params ] = useSearchParams();
-    const [ view, setView ] = useState(() => (VIEWS.some(x => x.value === params.get('view')) ? params.get('view')! : 'clothing'));
+    // The view is in the address (`?view=colours`), so a link or the back button returns to it.
+    const [ params, setParams ] = useSearchParams();
+    const view = VIEWS.some(x => x.value === params.get('view')) ? params.get('view')! : 'clothing';
+    const setView = (next: string) => setParams(next === 'clothing' ? {} : { view: next }, { replace: true });
 
     return (
         <>

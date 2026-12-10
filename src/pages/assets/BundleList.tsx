@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 import { type AssetBundle, type AssetSyncPending, type BundleKind, bundleNoun, type BundleStatus, isBundleKind, useBundles, useSyncPreview } from '#/api/bundles';
 import { ListToolbar } from '#/components/ListToolbar';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, EmptyState, ErrorNotice, Loading, Select } from '#/components/ui';
+import { Ago, Badge, EmptyState, ErrorNotice, Loading, Select } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { formatBytes } from '#/lib/format';
 
@@ -32,10 +32,21 @@ const idsOf = (bundle: AssetBundle) => {
     return `${bundle.ids.length === 1 ? 'id' : 'ids'} ${shown}${bundle.ids.length > 6 ? ` +${bundle.ids.length - 6}` : ''}`;
 };
 
-/** The kinds whose list shows each bundle's revision and size; effects and pets are told apart by their ids alone. */
-const SHOWS_FILE = new Set<BundleKind>([ 'furniture', 'figure' ]);
+/** A bundle's tags: where it came from when not Habbo, whether it failed, is unused, or Habbo has a newer one. */
+const BundleTags = ({ bundle, pending }: { bundle: AssetBundle; pending: AssetSyncPending | undefined }) => (
+    <>
+        {bundle.source === 'upload' && <Badge tone="accent">upload</Badge>}
+        {bundle.error && <Badge tone="red">failed</Badge>}
+        {!bundle.used && <Badge tone="amber">unused</Badge>}
+        {pending && <Badge tone="accent">{pending.reason === 'updated' ? `Habbo has rev ${pending.habboRevision}` : 'Habbo has it'}</Badge>}
+    </>
+);
 
-const BundleRow = ({ bundle, pending, showsFile, onOpen }: { bundle: AssetBundle; pending: AssetSyncPending | undefined; showsFile: boolean; onOpen: () => void }) => {
+/**
+ * A row of the list, with its file's columns from a tablet up: its revision (`showsRevision`, for
+ * a kind that is a bundle: a badge or a picture has none), its size and when it last changed.
+ */
+const BundleRow = ({ bundle, pending, showsRevision, onOpen }: { bundle: AssetBundle; pending: AssetSyncPending | undefined; showsRevision: boolean; onOpen: () => void }) => {
     const ids = idsOf(bundle);
 
     return (
@@ -49,26 +60,20 @@ const BundleRow = ({ bundle, pending, showsFile, onOpen }: { bundle: AssetBundle
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <span className={cx('truncate font-mono text-ui font-medium', !bundle.used && 'text-muted')}>{bundle.name}</span>
-                        {bundle.source === 'upload' && <Badge tone="accent">upload</Badge>}
-                        {bundle.error && <Badge tone="red">failed</Badge>}
-                        {!bundle.used && <Badge tone="amber">unused</Badge>}
-                        {pending && <Badge tone="accent">{pending.reason === 'updated' ? `Habbo has rev ${pending.habboRevision}` : 'Habbo has it'}</Badge>}
+                        <BundleTags bundle={bundle} pending={pending} />
                     </span>
                     {bundle.error
                         ? <span className="truncate text-xs text-bad" title={bundle.error}>{bundle.error}</span>
                         : (
                                 <span className="truncate font-mono text-2xs text-muted">
-                                    <span className="md:hidden">{(showsFile ? [ bundle.revision !== null ? `rev ${bundle.revision}` : null, ids, formatBytes(bundle.size) ] : [ ids ]).filter(Boolean).join(' · ')}</span>
+                                    <span className="md:hidden">{[ bundle.revision !== null ? `rev ${bundle.revision}` : null, ids, formatBytes(bundle.size) ].filter(Boolean).join(' · ')}</span>
                                     <span className="max-md:hidden">{ids ?? (bundle.source === 'upload' ? 'uploaded' : 'from Habbo')}</span>
                                 </span>
                             )}
                 </span>
-                {showsFile && (
-                    <>
-                        <span className="hidden w-24 shrink-0 text-right text-xs text-muted tabular-nums md:block">{bundle.revision ?? '-'}</span>
-                        <span className="hidden w-20 shrink-0 text-right text-xs text-muted tabular-nums md:block">{bundle.error ? '-' : formatBytes(bundle.size)}</span>
-                    </>
-                )}
+                {showsRevision && <span className="hidden w-24 shrink-0 text-right text-xs text-muted tabular-nums md:block">{bundle.revision ?? '-'}</span>}
+                <span className="hidden w-20 shrink-0 text-right text-xs text-muted tabular-nums md:block">{bundle.error ? '-' : formatBytes(bundle.size)}</span>
+                <Ago at={bundle.updatedAt} className="hidden w-28 shrink-0 text-right text-xs text-muted md:block" />
                 <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </button>
         </li>
@@ -76,9 +81,33 @@ const BundleRow = ({ bundle, pending, showsFile, onOpen }: { bundle: AssetBundle
 };
 
 /**
+ * A badge as a tile: its picture large enough to know it by, its code under it, and a mark at its
+ * corner when something is to be said of it. Badges are told apart by sight, so they are a wall of
+ * tiles rather than rows.
+ */
+const BadgeTile = ({ bundle, pending, onOpen }: { bundle: AssetBundle; pending: AssetSyncPending | undefined; onOpen: () => void }) => (
+    <li>
+        <button
+            type="button"
+            onClick={onOpen}
+            title={bundle.error ?? bundle.name}
+            className={cx(
+                'flex h-full w-full flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition-colors hover:bg-subtle',
+                bundle.error ? 'border-bad-line bg-bad-soft/50' : 'border-transparent hover:border-line',
+            )}
+        >
+            <BundleIcon kind={bundle.kind} name={bundle.name} className="size-12" />
+            <span className={cx('w-full truncate font-mono text-xs', !bundle.used && 'text-muted')}>{bundle.name}</span>
+            <span className="flex flex-wrap justify-center gap-1 empty:hidden"><BundleTags bundle={bundle} pending={pending} /></span>
+        </button>
+    </li>
+);
+
+/**
  * Every bundle of one kind (or, for a kind kept as plain files, every badge or picture), a page at
  * a time: found by name or id on the server and narrowed to the failed or unused ones; each says
- * when Habbo has a newer revision of it. A bundle opens to its files.
+ * when Habbo has a newer revision of it. A bundle opens to its files. Badges are shown as tiles
+ * (`BadgeTile`); every other kind as rows.
  */
 export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: boolean }) => {
     const [ params ] = useSearchParams();
@@ -93,7 +122,7 @@ export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: b
     const pending = new Map((preview?.kinds.find(x => x.kind === kind)?.items ?? []).map(x => [ x.name, x ]));
     const pageSize = data?.pageSize ?? 60;
     const noun = bundleNoun(kind);
-    const showsFile = SHOWS_FILE.has(kind);
+    const showsRevision = isBundleKind(kind);
 
     return (
         <section className="card overflow-clip">
@@ -130,22 +159,24 @@ export const BundleList = ({ kind, canManage }: { kind: BundleKind; canManage: b
                     {q ? `No ${noun} matches "${q}".` : filter === 'all' ? `There are no ${noun}s yet. A sync from Habbo takes them, or upload your own.` : `No ${filter} ${noun}s.`}
                 </EmptyState>
             )}
-            {data && data.items.length > 0 && (
+            {data && data.items.length > 0 && kind === 'badge' && (
+                <ul className={cx('grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-1 p-3 transition-opacity', isFetching && 'opacity-70')}>
+                    {data.items.map(bundle => <BadgeTile key={bundle.name} bundle={bundle} pending={pending.get(bundle.name)} onOpen={() => setOpen({ kind: bundle.kind, name: bundle.name })} />)}
+                </ul>
+            )}
+            {data && data.items.length > 0 && kind !== 'badge' && (
                 <>
                     <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs font-medium text-muted md:flex">
                         <span className="w-10 shrink-0" />
                         <span className="flex-1">{isBundleKind(kind) ? 'Bundle' : 'File'}</span>
-                        {showsFile && (
-                            <>
-                                <span className="w-24 shrink-0 text-right">Revision</span>
-                                <span className="w-20 shrink-0 text-right">Size</span>
-                            </>
-                        )}
+                        {showsRevision && <span className="w-24 shrink-0 text-right">Revision</span>}
+                        <span className="w-20 shrink-0 text-right">Size</span>
+                        <span className="w-28 shrink-0 text-right">Updated</span>
                         <span className="w-4 shrink-0" />
                     </div>
                     <ul className={cx('divide-y divide-line transition-opacity', isFetching && 'opacity-70')}>
                         {data.items.map(bundle => (
-                            <BundleRow key={`${bundle.kind}/${bundle.name}`} bundle={bundle} pending={pending.get(bundle.name)} showsFile={showsFile} onOpen={() => setOpen({ kind: bundle.kind, name: bundle.name })} />
+                            <BundleRow key={`${bundle.kind}/${bundle.name}`} bundle={bundle} pending={pending.get(bundle.name)} showsRevision={showsRevision} onOpen={() => setOpen({ kind: bundle.kind, name: bundle.name })} />
                         ))}
                     </ul>
                 </>
