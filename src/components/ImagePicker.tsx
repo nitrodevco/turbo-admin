@@ -84,7 +84,7 @@ export const MediaThumb = ({ url, className, large, onSize }: { url: string | nu
     return (
         <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(var(--color-subtle)_0_25%,transparent_0_50%)] bg-[length:12px_12px]', className)}>
             {src && !broken
-                ? <img src={src} alt="" loading="lazy" onLoad={event => onSize?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} onError={() => setFailed(url)} className={cx('max-h-full max-w-full object-contain [image-rendering:pixelated]', large && 'min-h-8 min-w-8')} />
+                ? <img src={src} alt="" loading="lazy" onLoad={event => onSize?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} onError={() => setFailed(url)} className={cx('picture-zoom max-h-full max-w-full object-contain [image-rendering:pixelated]', large && 'min-h-8 min-w-8')} />
                 : (broken || !url) && <ImageOff className="size-4 text-muted" aria-label={url ? 'The picture could not be loaded' : 'No picture'} />}
         </span>
     );
@@ -410,7 +410,7 @@ const PickerBody = ({ accept, value, onPick, onClose, none }: PickerProps) => {
                                 onClick={() => setPicked(item)}
                                 onDoubleClick={() => choose(item)}
                                 className={cx(
-                                    'flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border p-1.5',
+                                    'group/picture flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border p-1.5',
                                     index === at ? 'border-accent bg-accent-soft' : valueOf(item, accept) === value.trim() ? 'border-accent/40' : 'border-line hover:border-line-strong',
                                 )}
                             >

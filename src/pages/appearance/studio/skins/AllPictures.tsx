@@ -56,11 +56,13 @@ const PictureCard = ({ picture, sheet, replacing, actions }: { picture: Picture;
 
     const card = (
         <span
-            className={cx('group flex h-full flex-col gap-1 rounded-lg border bg-surface p-1.5 text-left transition-colors', over ? 'border-accent ring-2 ring-accent/30' : 'border-line hover:border-accent/50', busy && 'opacity-60')}
+            className={cx('group group/picture flex h-full flex-col gap-1 rounded-lg border bg-surface p-1.5 text-left transition hover:-translate-y-0.5 hover:shadow-pop', over ? 'border-accent ring-2 ring-accent/30' : 'border-line hover:border-accent/50', busy && 'opacity-60')}
             title={`${sprite.sprite}${canManage ? ' - drop an image on it, or click, to replace it' : ''}\nDrawn by ${picture.skins.join(', ')}`}
         >
             <span className={cx('relative grid place-items-center overflow-hidden rounded-md p-1.5', CHECKER)} style={{ height: place.height }}>
-                <SpritePicture sprite={sprite} sheet={sheet} replacement={replacement} fit={{ width: (place.span * COLUMN) - 24, height: place.height - 12 }} />
+                <span className="picture-zoom grid place-items-center">
+                    <SpritePicture sprite={sprite} sheet={sheet} replacement={replacement} fit={{ width: (place.span * COLUMN) - 24, height: place.height - 12 }} />
+                </span>
                 {replacement && <span title="Replaced by the theme" className="absolute top-1 right-1 size-2 rounded-full bg-amber-500" />}
             </span>
             <span className="line-clamp-2 font-mono text-[10.5px] leading-tight break-all">{shortName(sprite.sprite)}</span>

@@ -33,7 +33,7 @@ const ImageTile = ({ image, canManage, removing, onRemove }: { image: PluginImag
     const [ pixels, setPixels ] = useState<string | null>(null);
 
     return (
-        <li className="flex min-w-0 flex-col overflow-clip rounded-lg border border-line bg-surface" data-image={image.path}>
+        <li className="group/picture flex min-w-0 flex-col overflow-clip rounded-lg border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-pop" data-image={image.path}>
             <MediaThumb url={image.url} large className="h-28 w-full rounded-none border-b border-line" onSize={(width, height) => setPixels(`${width}×${height}`)} />
             <div className="flex min-w-0 flex-col px-3 pt-2">
                 <code className="truncate font-mono text-xs" title={image.path}>{fileOf(image.path)}</code>

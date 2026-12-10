@@ -123,11 +123,11 @@ const StyleCard = ({ style, selected, onPick }: { style: ChatStyle; selected: bo
             type="button"
             onClick={onPick}
             aria-pressed={selected}
-            className={cx('group flex min-w-0 flex-col overflow-hidden rounded-lg border text-left transition-colors', selected ? 'border-accent ring-2 ring-accent/25' : 'border-line hover:border-accent')}
+            className={cx('group/picture flex min-w-0 flex-col overflow-hidden rounded-lg border text-left transition hover:-translate-y-0.5 hover:shadow-pop', selected ? 'border-accent ring-2 ring-accent/25' : 'border-line hover:border-accent')}
         >
             <span className={cx('grid h-14 place-items-center bg-gradient-to-br from-[#8c7a58] to-[#6f6046]', !style.drawable && 'opacity-50')}>
                 {picture
-                    ? <img src={picture.src} alt="" className="max-h-9 transition-transform [image-rendering:pixelated] group-hover:scale-110" />
+                    ? <img src={picture.src} alt="" className="picture-zoom max-h-9 [image-rendering:pixelated]" />
                     : <MessageCircle className="size-5 text-white/60" />}
             </span>
             <span className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">

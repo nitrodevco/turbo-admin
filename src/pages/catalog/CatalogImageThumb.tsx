@@ -10,7 +10,8 @@ export const CHECKS = 'bg-[repeating-conic-gradient(var(--color-subtle)_0_25%,tr
 
 /**
  * A catalog picture as this server has it - an upload shows before it is published - on checks,
- * fitted into the box; one that can't be drawn, or none picked, shows a mark instead.
+ * fitted into the box; one that can't be drawn, or none picked, shows a mark instead. On a picture
+ * card (`group/picture`) it grows as the card is hovered.
  */
 export const CatalogImageThumb = ({ image, className }: { image: Pick<CatalogImage, 'name' | 'updatedAtUtc'> | null; className?: string }) => {
     const path = image ? catalogImagePath(image) : null;
@@ -19,7 +20,7 @@ export const CatalogImageThumb = ({ image, className }: { image: Pick<CatalogIma
     return (
         <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line', CHECKS, className)}>
             {picture.data
-                ? <img src={picture.data.src} alt="" className="max-h-full max-w-full object-contain [image-rendering:pixelated]" />
+                ? <img src={picture.data.src} alt="" className="picture-zoom max-h-full max-w-full object-contain [image-rendering:pixelated]" />
                 : image && (!path || picture.isError) && <ImageOff className="size-4 text-muted" aria-label="No picture on the server" />}
         </span>
     );

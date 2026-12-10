@@ -66,7 +66,7 @@ export const OfferTile = ({ offer, tree, selected, flagged, onSelect }: { offer:
                 aria-pressed={selected}
                 aria-label={`Offer ${offer.id}: ${givesOf(offer)}`}
                 className={cx(
-                    'flex w-full flex-col items-center gap-1 rounded-xl border p-1.5 transition-[box-shadow,border-color,transform] select-none',
+                    'group/picture flex w-full flex-col items-center gap-1 rounded-xl border p-1.5 transition-[box-shadow,border-color,translate] select-none',
                     tree.canManage && 'cursor-grab active:cursor-grabbing',
                     isDragging
                         ? 'border-dashed border-accent bg-accent-soft/50 opacity-40'
