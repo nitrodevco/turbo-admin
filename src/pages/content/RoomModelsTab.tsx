@@ -1,13 +1,13 @@
-import { ArrowLeft, LayoutGrid, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, LayoutGrid, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { roomModelCalls, type RoomModelDetail, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
+import { downloadRoomModels, importRoomModels, readRoomModelFile, roomModelCalls, type RoomModelDetail, type RoomModelImportResult, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
 import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { SearchInput } from '#/components/SearchInput';
-import { toast } from '#/components/toast';
-import { Badge, Button, CountInput, EmptyState, ErrorNotice, Field, Labeled, Loading, Panel, Segmented, Select, Switch, Textarea, WarningNotice } from '#/components/ui';
+import { toast, toastError } from '#/components/toast';
+import { Badge, Button, Checkbox, CountInput, EmptyState, ErrorNotice, Field, FileButton, Labeled, Loading, Panel, Segmented, Select, SuccessNotice, Switch, Textarea, WarningNotice } from '#/components/ui';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { plural } from '#/lib/plural';
@@ -152,9 +152,57 @@ const ModelEditor = ({ detail, canManage, onSaved, onDeleted }: { detail: RoomMo
 };
 
 /**
+ * A chosen file on its way in: how many models it holds, whether they replace the ones the hotel
+ * has by the same name, and afterwards what came of it, with each model that was refused and why.
+ */
+const ImportPanel = ({ file, onClose }: { file: { name: string; models: RoomModelInput[] }; onClose: () => void }) => {
+    const [ overwrite, setOverwrite ] = useState(false);
+    const [ result, setResult ] = useState<RoomModelImportResult | null>(null);
+    const run = useRoomModelEdit(importRoomModels);
+
+    return (
+        <Panel title="Import room models" description={`${file.name} · ${plural(file.models.length, 'model')}`}>
+            <div className="flex flex-col gap-3 p-4">
+                {!result && (
+                    <>
+                        <Checkbox
+                            label="Replace the ones this hotel has"
+                            hint="A model whose name the hotel has already takes the file's heightmap and door. Unticked, it is left as it is and only new names are added."
+                            checked={overwrite}
+                            onChange={setOverwrite}
+                            disabled={run.isPending}
+                        />
+                        {run.error && <ErrorNotice error={run.error} />}
+                        <div className="flex flex-wrap gap-2">
+                            <Button icon={<Upload />} disabled={run.isPending} onClick={() => run.mutate([ file.models, overwrite ], { onSuccess: setResult })}>Import</Button>
+                            <Button variant="ghost" disabled={run.isPending} onClick={onClose}>Cancel</Button>
+                        </div>
+                    </>
+                )}
+                {result && (
+                    <>
+                        <SuccessNotice>{plural(result.added, 'model')} added, {result.updated.toLocaleString()} replaced, {result.skipped.toLocaleString()} left as {result.skipped === 1 ? 'it was' : 'they were'}.</SuccessNotice>
+                        {result.refused.length > 0 && (
+                            <WarningNotice>
+                                {plural(result.refused.length, 'model')} left out:
+                                <ul className="mt-1 list-disc pl-4">
+                                    {result.refused.map((x, index) => <li key={index}><span className="font-mono">{x.name || '(no name)'}</span>: {x.reason}</li>)}
+                                </ul>
+                            </WarningNotice>
+                        )}
+                        <div><Button variant="secondary" onClick={onClose}>Done</Button></div>
+                    </>
+                )}
+            </div>
+        </Panel>
+    );
+};
+
+/**
  * The room models: the floor plans rooms are built on. The hotel's are the ones players pick from
  * when they create a room; a room that drew its own floor plan has one to itself, listed under
- * Rooms' own. The list, its search and the open model live in the address. Below the wide layout
+ * Rooms' own. Export saves the hotel's models as one file, and Import takes such a file in. The
+ * list, its search and the open model live in the address. Below the wide layout
  * the list and the model take turns: picking one shows it alone, with a way back.
  */
 export const RoomModelsTab = () => {
@@ -170,6 +218,23 @@ export const RoomModelsTab = () => {
     const model = useRoomModel(typeof selected === 'number' ? selected : null);
     const canManage = models.data?.canManage ?? false;
     const editor = useRef<HTMLDivElement>(null);
+    const [ importing, setImporting ] = useState<{ name: string; models: RoomModelInput[] } | null>(null);
+
+    const chooseFile = async (file: File) => {
+        try {
+            setImporting({ name: file.name, models: readRoomModelFile(await file.text()) });
+        } catch (error) {
+            toastError(error);
+        }
+    };
+
+    const exportAll = async () => {
+        try {
+            toast(`Exported ${plural(await downloadRoomModels(), 'model')}.`);
+        } catch (error) {
+            toastError(error);
+        }
+    };
 
     const go = (next: { q?: string; kind?: RoomModelKind; page?: number; model?: number | 'new' | null }) => {
         const model = next.model === undefined ? selected : next.model;
@@ -193,59 +258,64 @@ export const RoomModelsTab = () => {
     const pageSize = models.data?.pageSize ?? 1;
 
     return (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-6">
-            <Panel className={cx('overflow-clip', selected !== null && 'max-lg:hidden')}>
-                <ListToolbar
-                    watch={[ text, kind, page ]}
-                    page={{ offset: (page - 1) * pageSize, limit: pageSize, total: models.data?.total, onChange: offset => go({ page: Math.floor(offset / pageSize) + 1 }) }}
-                >
-                    <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
-                    <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
-                    {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
-                </ListToolbar>
-                {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
-                {models.isPending && <Loading />}
-                {models.data && (models.data.models.length === 0
-                    ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : 'No room models yet.'}</EmptyState>
-                    : (
-                            <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
-                                {models.data.models.map(x => (
-                                    <li key={x.id}>
-                                        <button type="button" onClick={() => go({ model: x.id })} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', rowFill(selected === x.id))}>
-                                            <LayoutGrid className={cx('size-5 shrink-0', x.error ? 'text-bad' : x.enabled ? 'text-accent' : 'text-muted')} />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate font-mono text-sm">{x.name}</span>
-                                                <span className="block truncate text-xs text-muted">
-                                                    {x.error ? `Left out: ${x.error}` : `${x.width} × ${x.height} · ${plural(x.tiles, 'tile')} · door ${x.doorX}, ${x.doorY}`}
-                                                </span>
-                                            </span>
-                                            {x.error && <Badge tone="red">broken</Badge>}
-                                            {x.custom && kind === 'all' && <Badge>room's own</Badge>}
-                                            {!x.enabled && <Badge tone="amber">not offered</Badge>}
-                                            <span className="shrink-0 text-xs text-muted tabular-nums">{plural(x.rooms, 'room')}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        ))}
-            </Panel>
-            {selected !== null && (
-                <div ref={editor} className="min-w-0 scroll-mt-4">
-                    <Panel
-                        title={selected === 'new' ? 'New model' : model.data?.item.name ?? 'Model'}
-                        description={selected !== 'new' && model.data ? `#${model.data.item.id}` : undefined}
-                        actions={<Button variant="ghost" icon={<ArrowLeft />} onClick={() => go({ model: null })} className="lg:hidden">All models</Button>}
+        <div className="flex flex-col gap-4 lg:gap-6">
+            {importing && <ImportPanel key={importing.name + importing.models.length} file={importing} onClose={() => setImporting(null)} />}
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-6">
+                <Panel className={cx('overflow-clip', selected !== null && 'max-lg:hidden')}>
+                    <ListToolbar
+                        watch={[ text, kind, page ]}
+                        page={{ offset: (page - 1) * pageSize, limit: pageSize, total: models.data?.total, onChange: offset => go({ page: Math.floor(offset / pageSize) + 1 }) }}
                     >
-                        {selected === 'new' && <ModelEditor key="new" detail={null} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
-                        {typeof selected === 'number' && model.isPending && <Loading />}
-                        {typeof selected === 'number' && model.error && <div className="p-4"><ErrorNotice error={model.error} /></div>}
-                        {typeof selected === 'number' && model.data && <ModelEditor key={JSON.stringify(model.data)} detail={model.data} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
-                    </Panel>
-                </div>
-            )}
-            {selected === null && models.data && models.data.models.length > 0 && (
-                <div className="max-lg:hidden"><EmptyState framed>Pick a model to see its plan.</EmptyState></div>
-            )}
+                        <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
+                        <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
+                        {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
+                        <Button variant="secondary" icon={<Download />} title="Save the hotel's models as a JSON file" onClick={() => void exportAll()}>Export</Button>
+                        {canManage && <FileButton accept="application/json,.json" icon={<Upload />} title="Take in a file this page exported" onFile={file => void chooseFile(file)}>Import</FileButton>}
+                    </ListToolbar>
+                    {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
+                    {models.isPending && <Loading />}
+                    {models.data && (models.data.models.length === 0
+                        ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : 'No room models yet.'}</EmptyState>
+                        : (
+                                <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
+                                    {models.data.models.map(x => (
+                                        <li key={x.id}>
+                                            <button type="button" onClick={() => go({ model: x.id })} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', rowFill(selected === x.id))}>
+                                                <LayoutGrid className={cx('size-5 shrink-0', x.error ? 'text-bad' : x.enabled ? 'text-accent' : 'text-muted')} />
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate font-mono text-sm">{x.name}</span>
+                                                    <span className="block truncate text-xs text-muted">
+                                                        {x.error ? `Left out: ${x.error}` : `${x.width} × ${x.height} · ${plural(x.tiles, 'tile')} · door ${x.doorX}, ${x.doorY}`}
+                                                    </span>
+                                                </span>
+                                                {x.error && <Badge tone="red">broken</Badge>}
+                                                {x.custom && kind === 'all' && <Badge>room's own</Badge>}
+                                                {!x.enabled && <Badge tone="amber">not offered</Badge>}
+                                                <span className="shrink-0 text-xs text-muted tabular-nums">{plural(x.rooms, 'room')}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ))}
+                </Panel>
+                {selected !== null && (
+                    <div ref={editor} className="min-w-0 scroll-mt-4">
+                        <Panel
+                            title={selected === 'new' ? 'New model' : model.data?.item.name ?? 'Model'}
+                            description={selected !== 'new' && model.data ? `#${model.data.item.id}` : undefined}
+                            actions={<Button variant="ghost" icon={<ArrowLeft />} onClick={() => go({ model: null })} className="lg:hidden">All models</Button>}
+                        >
+                            {selected === 'new' && <ModelEditor key="new" detail={null} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
+                            {typeof selected === 'number' && model.isPending && <Loading />}
+                            {typeof selected === 'number' && model.error && <div className="p-4"><ErrorNotice error={model.error} /></div>}
+                            {typeof selected === 'number' && model.data && <ModelEditor key={JSON.stringify(model.data)} detail={model.data} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
+                        </Panel>
+                    </div>
+                )}
+                {selected === null && models.data && models.data.models.length > 0 && (
+                    <div className="max-lg:hidden"><EmptyState framed>Pick a model to see its plan.</EmptyState></div>
+                )}
+            </div>
         </div>
     );
 };

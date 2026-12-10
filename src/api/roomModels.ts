@@ -81,3 +81,60 @@ export const roomModelCalls = {
     update: (id: number, input: RoomModelInput) => put<RoomModelDetail>(`/content/room-models/${id}`, input),
     delete: (id: number) => remove<void>(`/content/room-models/${id}`),
 };
+
+/** A model of an imported file that was left out, and why. */
+export interface RoomModelImportRefusal {
+    name: string;
+    reason: string;
+}
+
+/** What an import did: how many models it added, changed and left as they were, and which it refused. */
+export interface RoomModelImportResult {
+    added: number;
+    updated: number;
+    skipped: number;
+    refused: RoomModelImportRefusal[];
+}
+
+/** The hotel's models as one file: what Export saves and Import takes in. */
+export interface RoomModelFile {
+    models: RoomModelInput[];
+}
+
+/** Takes an exported file's models in, by name; `overwrite` changes the ones the hotel has already. */
+export const importRoomModels = (models: RoomModelInput[], overwrite: boolean) =>
+    post<RoomModelImportResult>('/content/room-models/import', { models, overwrite });
+
+/** Saves the hotel's models as a JSON file, handed to the browser as a download. */
+export const downloadRoomModels = async () => {
+    const file = await api<RoomModelFile>('/content/room-models/export');
+    const url = URL.createObjectURL(new Blob([ JSON.stringify(file, null, 2) ], { type: 'application/json' }));
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'room-models.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    return file.models.length;
+};
+
+/** The models a chosen file holds: an exported file, or a bare list of models. Throws when it is neither. */
+export const readRoomModelFile = (text: string): RoomModelInput[] => {
+    let parsed: unknown;
+
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        throw new Error('The file is not JSON. Import takes a file this page exported.');
+    }
+
+    const models = Array.isArray(parsed) ? parsed : (parsed as Partial<RoomModelFile> | null)?.models;
+
+    if (!Array.isArray(models) || models.some(x => typeof x !== 'object' || x === null))
+        throw new Error('The file holds no list of room models. Import takes a file this page exported.');
+
+    return models as RoomModelInput[];
+};
