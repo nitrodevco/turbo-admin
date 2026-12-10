@@ -1,11 +1,12 @@
-import { FileUp, MonitorDown } from 'lucide-react';
+import { FileUp, MonitorDown, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { type ChatStyleClientPreview, type ChatStyleImportResult, useCanManageContent, useChatStyleImportPreview, useImportChatStyles } from '#/api/content';
+import { type ChatStyleClientPreview, type ChatStyleImportResult, useCanManageContent, useChatStyleImportPreview, useImportChatStyles, useResetChatStyles } from '#/api/content';
 import { followedRelease, type HabboClientRelease, useHabboClient } from '#/api/gamedata';
+import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Checkbox, FileButton, Panel } from '#/components/ui';
+import { Button, Checkbox, FileButton, Panel } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 import { HabboWaiting } from './frame';
@@ -31,6 +32,7 @@ const changesOf = (changes: string[]) => changes.map(x => PART_NAMES[x] ?? x).jo
 export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { release: HabboClientRelease; preview: ChatStyleClientPreview | undefined; error: unknown; defaultOpen?: boolean }) => {
     const canManage = useCanManageContent();
     const take = useImportChatStyles();
+    const reset = useResetChatStyles();
     const [ replace, setReplace ] = useState(false);
     const replacing = replace && !!preview && preview.changedHere > 0;
     const waiting = preview ? preview.added + preview.updated + preview.kept : 0;
@@ -91,6 +93,28 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
                             />
                         )}
                     </div>
+                    <Button
+                        variant="ghost"
+                        icon={<RotateCcw />}
+                        disabled={take.isPending || reset.isPending}
+                        title="Every style Habbo's client has, put back to Habbo's own"
+                        onClick={() => ask(
+                            {
+                                title: 'Reset the chat styles to Habbo\'s?',
+                                body: `Every style in Habbo's ${release.version} gets Habbo's look back, and who may speak with it (club, ambassadors, staff, bought) as Habbo has it. Every change made here to those styles is lost. Styles the hotel added itself are left. Players see it once published.`,
+                                confirm: 'Reset',
+                            },
+                            () => reset.mutate(undefined, {
+                                onSuccess: (result) => {
+                                    setReplace(false);
+                                    toast(`Reset ${plural(result.updated, 'chat style')} to Habbo's${result.added ? `, and added ${result.added}` : ''}.`);
+                                },
+                                onError: toastError,
+                            }),
+                        )}
+                    >
+                        Reset to Habbo's
+                    </Button>
                     <FileButton accept=".nitro" icon={<FileUp />} variant="ghost" busy={take.isPending} title="A habbo-free-flow-chat-com bundle: another hotel's, or one built elsewhere" onFile={file => run(file)}>
                         Take in a bundle file
                     </FileButton>
