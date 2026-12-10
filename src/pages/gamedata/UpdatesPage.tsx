@@ -8,7 +8,7 @@ import { useChatStyleImportPreview } from '#/api/content';
 import { followedRelease, type GamedataStatus, useCheckHabbo, useFigureImportPreview, useHabboClient, useHabboVariableUpdate, useImportPreview, useProductImportPreview, useTextImportPreview } from '#/api/gamedata';
 import { useMe } from '#/api/queries';
 import { toast, toastError } from '#/components/toast';
-import { Button, EmptyState, Label, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
+import { Button, EmptyState, Label, Loading, PageBody, PageHeader, Panel, TextButton } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { usePathTab } from '#/lib/tabs';
@@ -180,7 +180,20 @@ const WaitingTab = ({ categories }: { categories: Category[] }) => {
     // Nothing waits and nothing was asked for: say so, once every count is in (a count with a note never comes).
     if (waiting.length === 0 && picked === null && categories.every(x => x.count === 0 || !x.note)) {
         return categories.every(x => x.count === 0)
-            ? <EmptyState framed icon={<CheckCircle2 className="text-good" />}>No updates. The hotel has everything Habbo serves.</EmptyState>
+            ? (
+                    <div className="flex flex-col items-center gap-2">
+                        <div className="w-full"><EmptyState framed icon={<CheckCircle2 className="text-good" />}>No updates. The hotel has everything Habbo serves.</EmptyState></div>
+                        {/* Each category has more than its updates (resetting the chat styles, taking in a bundle file): a way in with nothing waiting. */}
+                        <TextButton
+                            onClick={() => {
+                                setShowAll(true);
+                                setPicked(categories[0]!.id);
+                            }}
+                        >
+                            Show every category
+                        </TextButton>
+                    </div>
+                )
             : <Loading />;
     }
 
