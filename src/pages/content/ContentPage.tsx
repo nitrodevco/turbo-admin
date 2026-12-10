@@ -1,5 +1,5 @@
 import { useCanManageContent } from '#/api/content';
-import { PageBody, PageHeader, Panel, TextLink } from '#/components/ui';
+import { PageBody, PageHeader } from '#/components/ui';
 import { usePathTab } from '#/lib/tabs';
 
 import { AchievementsTab } from './AchievementsTab';
@@ -17,7 +17,6 @@ const TABS = [
     { value: 'navigator', label: 'Navigator' },
     { value: 'room-models', label: 'Room models' },
     { value: 'currencies', label: 'Currencies' },
-    { value: 'chat-styles', label: 'Chat styles' },
     { value: 'daily-tasks', label: 'Daily tasks' },
     { value: 'quests', label: 'Quests' },
     { value: 'polls', label: 'Room polls' },
@@ -26,7 +25,7 @@ const TABS = [
 /**
  * The game's content: what players earn, wear, find and meet - achievements, badges, the
  * navigator, the room models rooms are built on, the currencies wallets hold, and the daily tasks, quests and room
- * polls players do. Pets are in the library, each type with its bundle.
+ * polls players do. Pets are in the library, each type with its bundle; chat styles are under Appearance > Chat bubbles.
  * Each change is made at once.
  */
 export const ContentPage = () => {
@@ -48,15 +47,6 @@ export const ContentPage = () => {
                 {tab === 'navigator' && <NavigatorTab canManage={canManage} />}
                 {tab === 'room-models' && <RoomModelsTab />}
                 {tab === 'currencies' && <CurrenciesTab canManage={canManage} />}
-                {tab === 'chat-styles' && (
-                    <Panel title="Chat styles">
-                        <p className="p-4 text-sm">
-                            {'Edit them, and see each drawn as the game draws it, under '}
-                            <TextLink inline to="/appearance/chat-bubbles">Appearance &gt; Chat bubbles</TextLink>
-                            .
-                        </p>
-                    </Panel>
-                )}
                 {tab === 'daily-tasks' && <DailyTasksTab />}
                 {tab === 'quests' && <QuestsTab />}
                 {tab === 'polls' && <PollsTab />}
