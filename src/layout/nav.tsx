@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, PackagePlus, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, Shuffle, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, PackagePlus, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, Shuffle, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -35,6 +35,8 @@ const PAGES = {
     approvals: { to: '/approvals', label: 'Approvals', icon: <Stamp />, end: false, needs: 'canViewApprovals', words: 'approve deny pending assistant agent mcp ai refund' },
     wordFilter: { to: '/word-filter', label: 'Word filter', icon: <FunnelX />, end: false, needs: 'canHandleReports' },
     rooms: { to: '/rooms', label: 'Rooms', icon: <House />, end: false, key: 'r', needs: 'canViewRooms' },
+    roomModels: { to: '/rooms/models', label: 'Room models', icon: <LayoutGrid />, end: false, needs: 'canViewContent', words: 'floor plans heightmap' },
+    roomPolls: { to: '/rooms/polls', label: 'Room polls', icon: <Vote />, end: false, needs: 'canViewContent', words: 'questions answers survey' },
     groups: { to: '/groups', label: 'Groups', icon: <Shield />, end: false, key: 'b', needs: 'canViewContent', words: 'guilds forums' },
     badgeParts: { to: '/groups/badge-parts', label: 'Badge parts', icon: <Puzzle />, end: false, needs: 'canViewContent' },
     catalog: { to: '/catalog', label: 'Catalog', icon: <Store />, end: false, key: 'c', needs: 'canViewCatalog' },
@@ -46,7 +48,7 @@ const PAGES = {
     rewardTracks: { to: '/reward-tracks', label: 'Reward tracks', icon: <Milestone />, end: false, key: 'w', needs: 'canManageRewardTracks' },
     campaigns: { to: '/campaigns', label: 'Campaigns', icon: <CalendarDays />, end: false, needs: 'canManageCampaigns' },
     onlineRewards: { to: '/online-rewards', label: 'Online rewards', icon: <Timer />, end: false, needs: 'canViewSettings' },
-    content: { to: '/content', label: 'Content', icon: <Puzzle />, end: false, key: 't', needs: 'canViewContent', words: 'achievements badges currencies daily tasks room models floor plans heightmap' },
+    content: { to: '/content', label: 'Content', icon: <Puzzle />, end: false, key: 't', needs: 'canViewContent', words: 'achievements badges navigator currencies daily tasks quests' },
     updates: { to: '/gamedata/updates', label: 'Sync & publish', icon: <ArrowDownUp />, end: false, key: 'g', needs: 'canViewGamedata', words: 'habbo updates sync take in download client files checks broken assets sources history' },
     library: { to: '/gamedata/library', label: 'Library', icon: <Armchair />, end: false, key: 'f', needs: 'canViewGamedata', words: 'furniture definitions furnidata logic bundles clothing figures effects pets palettes breeds pet speech lines hand items vending badges' },
     media: { to: '/gamedata/media', label: 'Media library', icon: <Images />, end: false, needs: 'canViewGamedata', words: 'images pictures upload picker web_promo c_images icons assets photos' },
@@ -104,6 +106,7 @@ export interface NavSection {
 const OVERVIEW: NavEntry = { label: 'Overview', icon: <Gauge />, pages: [ 'dashboard', 'performance', 'clientHealth', 'usage' ], hint: 'The hotel now, how the server and the clients run, and what players use' };
 const LOGS: NavEntry = { label: 'Logs', icon: <ScrollText />, pages: [ 'commandLog', 'chatlog', 'messages', 'currencyLog', 'roomVisits', 'sanctions', 'permissionLog' ], hint: 'Commands run, chat in rooms, private messages, wallet changes, room visits, bans and cautions, permission changes' };
 const MODERATION: NavEntry = { label: 'Moderation', icon: <Flag />, pages: [ 'reports', 'wordFilter' ], hint: 'Calls for help players send, and the word filter' };
+const ROOMS: NavEntry = { label: 'Rooms', icon: <House />, pages: [ 'rooms', 'roomModels', 'roomPolls' ], hint: 'Rooms, who is in them, their settings, the models they are built on and their polls' };
 const GROUPS: NavEntry = { label: 'Groups', icon: <Shield />, pages: [ 'groups', 'badgeParts' ], hint: 'Groups, their members, and badge parts' };
 const PLUGINS: NavEntry = { label: 'Plugins', icon: <Plug />, pages: [ 'plugins', 'pluginSchedule', 'pluginAi' ], hint: 'What the server loaded, turning it off or on, its scheduled tasks and AI' };
 const ACCESS: NavEntry = { label: 'Access', icon: <KeyRound />, pages: [ 'permissions', 'staff' ], hint: 'Groups, nodes and staff passkeys' };
@@ -116,7 +119,7 @@ const SECTIONS: NavSection[] = [
         entries: [
             { label: 'Players', icon: <Users />, pages: [ 'players' ], hint: 'Find a player, act on them' },
             MODERATION,
-            { label: 'Rooms', icon: <House />, pages: [ 'rooms' ], hint: 'Rooms, who is in them, their settings' },
+            ROOMS,
             GROUPS,
         ],
     },
@@ -132,7 +135,7 @@ const SECTIONS: NavSection[] = [
             { label: 'Reward tracks', icon: <Milestone />, pages: [ 'rewardTracks' ], hint: 'Progression tracks: tasks, prizes and premium' },
             { label: 'Campaigns', icon: <CalendarDays />, pages: [ 'campaigns' ], hint: 'Gift calendars: a door a day, each with a gift' },
             { label: 'Online rewards', icon: <Timer />, pages: [ 'onlineRewards' ], hint: 'Currency paid to players for time online' },
-            { label: 'Content', icon: <Puzzle />, pages: [ 'content' ], hint: 'Achievements, badges, room models, currencies' },
+            { label: 'Content', icon: <Puzzle />, pages: [ 'content' ], hint: 'Achievements, badges, the navigator, currencies' },
         ],
     },
     {
@@ -263,10 +266,10 @@ export const useIsActive = () => {
  * The tabs of an entry that holds several pages, for its pages' headers: each a link to its page,
  * the one open now chosen. Only the pages the viewer may open; none at all when that is one.
  */
-export const useHubTabs = (hub: 'overview' | 'logs' | 'groups' | 'moderation' | 'plugins' | 'themes'): { items: TabItem[]; value: string } | undefined => {
+export const useHubTabs = (hub: 'overview' | 'logs' | 'rooms' | 'groups' | 'moderation' | 'plugins' | 'themes'): { items: TabItem[]; value: string } | undefined => {
     const { data: me } = useMe();
     const { pathname } = useLocation();
-    const entry = { overview: OVERVIEW, logs: LOGS, groups: GROUPS, moderation: MODERATION, plugins: PLUGINS, themes: THEMES }[hub];
+    const entry = { overview: OVERVIEW, logs: LOGS, rooms: ROOMS, groups: GROUPS, moderation: MODERATION, plugins: PLUGINS, themes: THEMES }[hub];
     const pages = entry.pages.map(name => PAGES[name] as NavItem).filter(page => allowed(me, page));
 
     if (pages.length < 2)

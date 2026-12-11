@@ -57,8 +57,10 @@ import { WordFilterPage } from '#/pages/reports/WordFilterPage';
 import { RewardTracksPage } from '#/pages/reward-tracks/RewardTracksPage';
 import { RoomBotsPage } from '#/pages/rooms/RoomBotsPage';
 import { RoomFurniturePage } from '#/pages/rooms/RoomFurniturePage';
+import { RoomModelsPage } from '#/pages/rooms/RoomModelsPage';
 import { RoomPage } from '#/pages/rooms/RoomPage';
 import { RoomPetsPage } from '#/pages/rooms/RoomPetsPage';
+import { RoomPollsPage } from '#/pages/rooms/RoomPollsPage';
 import { RoomSettingsPage } from '#/pages/rooms/RoomSettingsPage';
 import { RoomsPage } from '#/pages/rooms/RoomsPage';
 import { RoomVisitsPage } from '#/pages/RoomVisitsPage';
@@ -85,6 +87,8 @@ export const App = () => (
             <Route path="client-health/players/:id" element={<Suspense fallback={<Loading />}><TelemetryPlayerPage /></Suspense>} />
             <Route path="usage" element={<Suspense fallback={<Loading />}><UsagePage /></Suspense>} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="rooms/models" element={<RoomModelsPage />} />
+            <Route path="rooms/polls" element={<RoomPollsPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
             <Route path="rooms/:id/overview" element={<RoomPage />} />
             <Route path="rooms/:id/furniture" element={<RoomFurniturePage />} />
@@ -118,6 +122,9 @@ export const App = () => (
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />
+            {/* Where these two were before they moved under Rooms. */}
+            <Route path="content/room-models" element={<Navigate to="/rooms/models" replace />} />
+            <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />

@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { type PollDetail, type PollInput, type PollQuestion, type PollQuestionResult, type PollQuestionType, usePoll, usePollChange, usePolls } from '#/api/polls';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, Panel, Select, Switch, Textarea } from '#/components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, Switch, Textarea } from '#/components/ui';
+import { useHubTabs } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
 const TYPES: { value: PollQuestionType; label: string }[] = [
@@ -264,7 +265,7 @@ const OpenPoll = ({ id, canManage, onClose }: { id: number; canManage: boolean; 
  * with what players answered beside each question. A poll's questions are kept by their id when
  * it is saved again, so their answers stay; one taken out loses its answers.
  */
-export const PollsTab = () => {
+const Polls = () => {
     const { data, error } = usePolls();
     const [ open, setOpen ] = useState<number | 'new' | null>(null);
 
@@ -307,5 +308,19 @@ export const PollsTab = () => {
                         </ul>
                     )}
         </Panel>
+    );
+};
+
+/** The room polls, beside the rooms they are offered in. */
+export const RoomPollsPage = () => {
+    const tabs = useHubTabs('rooms');
+
+    return (
+        <>
+            <PageHeader title="Room polls" tabs={tabs} />
+            <PageBody>
+                <Polls />
+            </PageBody>
+        </>
     );
 };
