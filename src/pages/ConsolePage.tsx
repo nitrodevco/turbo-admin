@@ -83,7 +83,7 @@ const CommandList = ({ commands, picked, onPick }: { commands: CommandInfo[]; pi
                                 {command.needsRoom && <span className="ml-2 text-xs text-muted">room only, in game</span>}
                                 <span className="block truncate text-xs text-muted">{command.description}</span>
                                 {picked?.name === command.name && command.help.length > 0 && (
-                                    <span className="mt-1 block font-mono text-2xs text-muted">
+                                    <span className="mt-1 block font-mono text-2xs wrap-anywhere text-muted">
                                         {command.help.map((help, index) => <span key={index} className="block">{help}</span>)}
                                     </span>
                                 )}
@@ -202,8 +202,8 @@ export const ConsolePage = () => {
     return (
         <>
             <PageHeader title="Console" description="Operator commands, run as you, with your permissions" />
-            <PageBody className="grid gap-4 lg:gap-6 lg:grid-cols-[18rem_1fr]">
-                <div className="order-2 lg:order-1">
+            <PageBody className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+                <div className="order-2 min-w-0 lg:order-1">
                     {commands.isPending && <Loading />}
                     {commands.error && <ErrorNotice error={commands.error} />}
                     {commands.data && <CommandList commands={commands.data} picked={picked} onPick={pick} />}
@@ -232,18 +232,18 @@ export const ConsolePage = () => {
                                 return (
                                     <div key={entry.id} className="mb-4">
                                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                            <span className="text-muted">
+                                            <span className="min-w-0 wrap-anywhere text-muted">
                                                 &gt;
                                                 {' '}
                                                 <span className="text-ink">{entry.line}</span>
                                             </span>
                                             <span className={`font-sans text-xs ${outcome.tone}`}>{outcome.label}</span>
                                         </div>
-                                        {entry.error && <p className="mt-1 text-bad">{entry.error}</p>}
+                                        {entry.error && <p className="mt-1 wrap-anywhere text-bad">{entry.error}</p>}
                                         {entry.response?.lines.map((output, index) => (
                                             <p
                                                 key={index}
-                                                className={`mt-1 whitespace-pre-wrap ${output.kind === 'reply' ? 'text-muted' : 'text-ink'}`}
+                                                className={`mt-1 wrap-anywhere whitespace-pre-wrap ${output.kind === 'reply' ? 'text-muted' : 'text-ink'}`}
                                             >
                                                 {output.text}
                                             </p>
@@ -265,7 +265,7 @@ export const ConsolePage = () => {
                                 <span className="font-mono font-semibold">{picked.name}</span>
                                 {picked.description && ` · ${picked.description}`}
                             </div>
-                            {picked.help.map((help, index) => <div key={index} className="mt-0.5 font-mono">{help}</div>)}
+                            {picked.help.map((help, index) => <div key={index} className="mt-0.5 font-mono wrap-anywhere">{help}</div>)}
                         </div>
                     )}
                     <form onSubmit={handleSubmit} className="flex gap-2">
