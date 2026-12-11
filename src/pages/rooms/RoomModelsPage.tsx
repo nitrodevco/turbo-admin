@@ -1,10 +1,12 @@
-import { ArrowLeft, Download, LayoutGrid, Plus, Save, Trash2, Upload } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, LayoutGrid, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { downloadRoomModels, importRoomModels, readRoomModelFile, roomModelCalls, type RoomModelDetail, type RoomModelImportResult, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
-import { ask } from '#/components/confirm';
+import { ask, type Question } from '#/components/confirm';
+import { closeOrAsk } from '#/components/dialog';
 import { ListToolbar } from '#/components/ListToolbar';
+import { Modal, ModalActions, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, Checkbox, CountInput, EmptyState, ErrorNotice, Field, FileButton, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, SuccessNotice, Switch, Textarea, WarningNotice } from '#/components/ui';
@@ -63,9 +65,13 @@ const PlanView = ({ plan, doorX, doorY, onPick }: { plan: Plan; doorX: number; d
     </div>
 );
 
+/** What closing the dialog asks while the model in it has changes not saved. */
+const LEAVE: Question = { title: 'Close without saving?', body: 'What you changed is lost.', confirm: 'Discard', danger: true };
+
 /** One model's fields: its name, its heightmap with the plan it draws, where people come in, and whether rooms may be created on it. */
-const ModelEditor = ({ detail, canManage, onSaved, onDeleted }: { detail: RoomModelDetail | null; canManage: boolean; onSaved: (id: number) => void; onDeleted: () => void }) => {
-    const [ draft, setDraft ] = useState(() => inputOf(detail));
+const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detail: RoomModelDetail | null; canManage: boolean; onSaved: (id: number) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
+    const [ start ] = useState(() => inputOf(detail));
+    const [ draft, setDraft ] = useState(start);
     const save = useRoomModelEdit(detail ? (input: RoomModelInput) => roomModelCalls.update(detail.item.id, input) : roomModelCalls.create);
     const remove = useRoomModelEdit(roomModelCalls.delete);
     const plan = useMemo(() => readPlan(draft.model), [ draft.model ]);
@@ -74,6 +80,15 @@ const ModelEditor = ({ detail, canManage, onSaved, onDeleted }: { detail: RoomMo
     const editable = canManage && !item?.custom;
     const doorOk = doorIsOnATile(plan, draft.doorX, draft.doorY);
     const set = <K extends keyof RoomModelInput>(key: K, value: RoomModelInput[K]) => setDraft({ ...draft, [key]: value });
+
+    const unsaved = JSON.stringify(draft) !== JSON.stringify(start);
+
+    // The dialog asks before it closes on changes not saved; none are left once this is gone.
+    useEffect(() => {
+        onUnsaved(unsaved);
+
+        return () => onUnsaved(false);
+    }, [ unsaved, onUnsaved ]);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -86,7 +101,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onDeleted }: { detail: RoomMo
     };
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-3 p-4">
+        <ModalBody onSubmit={submit}>
             {item?.error && <WarningNotice>The hotel leaves this model out, and rooms on it don't open: {item.error}.</WarningNotice>}
             {item?.custom && <p className="text-sm text-muted">This is the floor plan a room drew for itself. Change it in the room, with the floor plan editor; it can be deleted here once no room is on it.</p>}
             <Field
@@ -126,29 +141,28 @@ const ModelEditor = ({ detail, canManage, onSaved, onDeleted }: { detail: RoomMo
                 <p className="text-xs text-muted">{plural(item.rooms, 'room')} {item.rooms === 1 ? 'is' : 'are'} built on it. A room that is open now keeps the plan it opened with, and takes a change the next time it loads.</p>
             )}
             {(save.error ?? remove.error) && <ErrorNotice error={save.error ?? remove.error} />}
-            {canManage && (
-                <div className="flex flex-wrap items-center gap-2">
-                    {editable && <Button type="submit" icon={<Save />} disabled={save.isPending || plan.unknown > 0 || !doorOk}>{detail ? 'Save model' : 'Add model'}</Button>}
-                    {item && item.rooms > 0 && <span className="ml-auto text-xs text-muted">{plural(item.rooms, 'room')} on it, so it can't be deleted.</span>}
-                    {item && (
-                        <Button
-                            variant="danger-ghost"
-                            icon={<Trash2 />}
-                            className={item.rooms === 0 ? 'ml-auto' : undefined}
-                            disabled={remove.isPending || item.rooms > 0}
-                            onClick={() => ask({ title: `Delete ${item.name}?`, confirm: 'Delete' }, () => remove.mutate([ item.id ], {
-                                onSuccess: () => {
-                                    toast(`Deleted ${item.name}.`);
-                                    onDeleted();
-                                },
-                            }))}
-                        >
-                            Delete
-                        </Button>
-                    )}
-                </div>
-            )}
-        </form>
+            <ModalActions>
+                {item && canManage && (
+                    <Button
+                        variant="danger-ghost"
+                        icon={<Trash2 />}
+                        disabled={remove.isPending || item.rooms > 0}
+                        onClick={() => ask({ title: `Delete ${item.name}?`, confirm: 'Delete' }, () => remove.mutate([ item.id ], {
+                            onSuccess: () => {
+                                toast(`Deleted ${item.name}.`);
+                                onClose();
+                            },
+                        }))}
+                    >
+                        Delete
+                    </Button>
+                )}
+                {item && canManage && item.rooms > 0 && <span className="text-xs text-muted">{plural(item.rooms, 'room')} on it, so it can't be deleted.</span>}
+                <span className="flex-1" />
+                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE : null)}>{editable ? 'Cancel' : 'Close'}</Button>
+                {editable && <Button type="submit" icon={<Save />} disabled={save.isPending || plan.unknown > 0 || !doorOk}>{detail ? 'Save model' : 'Add model'}</Button>}
+            </ModalActions>
+        </ModalBody>
     );
 };
 
@@ -203,8 +217,8 @@ const ImportPanel = ({ file, onClose }: { file: { name: string; models: RoomMode
  * The room models: the floor plans rooms are built on. The hotel's are the ones players pick from
  * when they create a room; a room that drew its own floor plan has one to itself, listed under
  * Rooms' own, beside the rooms built on them. Export saves the hotel's models as one file, and Import takes such a file in. The
- * list, its search and the open model live in the address. Below the wide layout
- * the list and the model take turns: picking one shows it alone, with a way back.
+ * list, its search and the open model live in the address. Picking a model opens it in a dialog
+ * over the list.
  */
 export const RoomModelsPage = () => {
     const tabs = useHubTabs('rooms');
@@ -219,7 +233,7 @@ export const RoomModelsPage = () => {
     const models = useRoomModels(text, kind, page, null);
     const model = useRoomModel(typeof selected === 'number' ? selected : null);
     const canManage = models.data?.canManage ?? false;
-    const editor = useRef<HTMLDivElement>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
     const [ importing, setImporting ] = useState<{ name: string; models: RoomModelInput[] } | null>(null);
 
     const chooseFile = async (file: File) => {
@@ -251,12 +265,6 @@ export const RoomModelsPage = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ typed ]);
 
-    // The page scrolls inside the shell: a model picked far down the list is brought to its top.
-    useEffect(() => {
-        if (selected !== null && !window.matchMedia('(min-width: 64rem)').matches)
-            editor.current?.scrollIntoView({ block: 'start' });
-    }, [ selected ]);
-
     const pageSize = models.data?.pageSize ?? 1;
 
     return (
@@ -265,63 +273,62 @@ export const RoomModelsPage = () => {
             <PageBody>
                 <div className="flex flex-col gap-4 lg:gap-6">
                     {importing && <ImportPanel key={importing.name + importing.models.length} file={importing} onClose={() => setImporting(null)} />}
-                    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-6">
-                        <Panel className={cx('overflow-clip', selected !== null && 'max-lg:hidden')}>
-                            <ListToolbar
-                                watch={[ text, kind, page ]}
-                                page={{ offset: (page - 1) * pageSize, limit: pageSize, total: models.data?.total, onChange: offset => go({ page: Math.floor(offset / pageSize) + 1 }) }}
-                            >
-                                <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
-                                <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
-                                {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
-                                <Button variant="secondary" icon={<Download />} title="Save the hotel's models as a JSON file" onClick={() => void exportAll()}>Export</Button>
-                                {canManage && <FileButton accept="application/json,.json" icon={<Upload />} title="Take in a file this page exported" onFile={file => void chooseFile(file)}>Import</FileButton>}
-                            </ListToolbar>
-                            {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
-                            {models.isPending && <Loading />}
-                            {models.data && (models.data.models.length === 0
-                                ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : 'No room models yet.'}</EmptyState>
-                                : (
-                                        <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
-                                            {models.data.models.map(x => (
-                                                <li key={x.id}>
-                                                    <button type="button" onClick={() => go({ model: x.id })} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', rowFill(selected === x.id))}>
-                                                        <LayoutGrid className={cx('size-5 shrink-0', x.error ? 'text-bad' : x.enabled ? 'text-accent' : 'text-muted')} />
-                                                        <span className="min-w-0 flex-1">
-                                                            <span className="block truncate font-mono text-sm">{x.name}</span>
-                                                            <span className="block truncate text-xs text-muted">
-                                                                {x.error ? `Left out: ${x.error}` : `${x.width} × ${x.height} · ${plural(x.tiles, 'tile')} · door ${x.doorX}, ${x.doorY}`}
-                                                            </span>
+                    <Panel className="overflow-clip">
+                        <ListToolbar
+                            watch={[ text, kind, page ]}
+                            page={{ offset: (page - 1) * pageSize, limit: pageSize, total: models.data?.total, onChange: offset => go({ page: Math.floor(offset / pageSize) + 1 }) }}
+                        >
+                            <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
+                            <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
+                            {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
+                            <Button variant="secondary" icon={<Download />} title="Save the hotel's models as a JSON file" onClick={() => void exportAll()}>Export</Button>
+                            {canManage && <FileButton accept="application/json,.json" icon={<Upload />} title="Take in a file this page exported" onFile={file => void chooseFile(file)}>Import</FileButton>}
+                        </ListToolbar>
+                        {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
+                        {models.isPending && <Loading />}
+                        {models.data && (models.data.models.length === 0
+                            ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : 'No room models yet.'}</EmptyState>
+                            : (
+                                    <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
+                                        {models.data.models.map(x => (
+                                            <li key={x.id}>
+                                                <button type="button" onClick={() => go({ model: x.id })} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left', rowFill(selected === x.id))}>
+                                                    <LayoutGrid className={cx('size-5 shrink-0', x.error ? 'text-bad' : x.enabled ? 'text-accent' : 'text-muted')} />
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block truncate font-mono text-sm">{x.name}</span>
+                                                        <span className="block truncate text-xs text-muted">
+                                                            {x.error ? `Left out: ${x.error}` : `${x.width} × ${x.height} · ${plural(x.tiles, 'tile')} · door ${x.doorX}, ${x.doorY}`}
                                                         </span>
-                                                        {x.error && <Badge tone="red">broken</Badge>}
-                                                        {x.custom && kind === 'all' && <Badge>room's own</Badge>}
-                                                        {!x.enabled && <Badge tone="amber">not offered</Badge>}
-                                                        <span className="shrink-0 text-xs text-muted tabular-nums">{plural(x.rooms, 'room')}</span>
-                                                    </button>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ))}
-                        </Panel>
-                        {selected !== null && (
-                            <div ref={editor} className="min-w-0 scroll-mt-4">
-                                <Panel
-                                    title={selected === 'new' ? 'New model' : model.data?.item.name ?? 'Model'}
-                                    description={selected !== 'new' && model.data ? `#${model.data.item.id}` : undefined}
-                                    actions={<Button variant="ghost" icon={<ArrowLeft />} onClick={() => go({ model: null })} className="lg:hidden">All models</Button>}
-                                >
-                                    {selected === 'new' && <ModelEditor key="new" detail={null} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
-                                    {typeof selected === 'number' && model.isPending && <Loading />}
-                                    {typeof selected === 'number' && model.error && <div className="p-4"><ErrorNotice error={model.error} /></div>}
-                                    {typeof selected === 'number' && model.data && <ModelEditor key={JSON.stringify(model.data)} detail={model.data} canManage={canManage} onSaved={id => go({ model: id })} onDeleted={() => go({ model: null })} />}
-                                </Panel>
-                            </div>
-                        )}
-                        {selected === null && models.data && models.data.models.length > 0 && (
-                            <div className="max-lg:hidden"><EmptyState framed>Pick a model to see its plan.</EmptyState></div>
-                        )}
-                    </div>
+                                                    </span>
+                                                    {x.error && <Badge tone="red">broken</Badge>}
+                                                    {x.custom && kind === 'all' && <Badge>room's own</Badge>}
+                                                    {!x.enabled && <Badge tone="amber">not offered</Badge>}
+                                                    <span className="shrink-0 text-xs text-muted tabular-nums">{plural(x.rooms, 'room')}</span>
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ))}
+                    </Panel>
                 </div>
+                <Modal
+                    open={selected !== null}
+                    onClose={() => go({ model: null })}
+                    leave={unsaved ? LEAVE : null}
+                    title={selected === 'new'
+                        ? 'New model'
+                        : (
+                                <span className="flex min-w-0 items-baseline gap-2">
+                                    <span className="min-w-0 truncate font-mono">{model.data?.item.name ?? 'Model'}</span>
+                                    {model.data && <span className="shrink-0 text-sm font-normal text-muted">#{model.data.item.id}</span>}
+                                </span>
+                            )}
+                >
+                    {selected === 'new' && <ModelEditor key="new" detail={null} canManage={canManage} onSaved={id => go({ model: id })} onClose={() => go({ model: null })} onUnsaved={setUnsaved} />}
+                    {typeof selected === 'number' && model.isPending && <Loading />}
+                    {typeof selected === 'number' && model.error && <ModalBody><ErrorNotice error={model.error} /></ModalBody>}
+                    {typeof selected === 'number' && model.data && <ModelEditor key={JSON.stringify(model.data)} detail={model.data} canManage={canManage} onSaved={id => go({ model: id })} onClose={() => go({ model: null })} onUnsaved={setUnsaved} />}
+                </Modal>
             </PageBody>
         </>
     );
