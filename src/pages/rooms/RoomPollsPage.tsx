@@ -1,12 +1,15 @@
-import { ArrowDown, ArrowUp, ChevronLeft, Plus, Trash2, Vote, X } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Save, Trash2, Vote, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { type PollDetail, type PollInput, type PollQuestion, type PollQuestionResult, type PollQuestionType, usePoll, usePollChange, usePolls } from '#/api/polls';
-import { ask } from '#/components/confirm';
+import { ask, LEAVE_UNSAVED } from '#/components/confirm';
+import { closeOrAsk } from '#/components/dialog';
+import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, Switch, Textarea } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
+import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 
 const TYPES: { value: PollQuestionType; label: string }[] = [
@@ -71,7 +74,7 @@ const QuestionCard = ({ index, question, questions, npsPoll, result, onChange, o
     const set = (change: Partial<PollQuestion>) => onChange({ ...question, ...change });
 
     return (
-        <li className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <li className="grid gap-4 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-muted">{index + 1}</span>
@@ -119,7 +122,8 @@ const QuestionCard = ({ index, question, questions, npsPoll, result, onChange, o
     );
 };
 
-const PollEditor = ({ start, id, canManage, onClose }: { start: PollInput | PollDetail; id: number | null; canManage: boolean; onClose: () => void }) => {
+/** One poll's fields and questions, as its dialog's form, with what players answered beside each question. */
+const PollEditor = ({ start, id, canManage, onClose, onUnsaved }: { start: PollInput | PollDetail; id: number | null; canManage: boolean; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ draft, setDraft ] = useState<PollInput>(start);
     const { save, drop } = usePollChange();
     const detail = id !== null ? (start as PollDetail) : null;
@@ -159,6 +163,15 @@ const PollEditor = ({ start, id, canManage, onClose }: { start: PollInput | Poll
             go();
     };
 
+    const unsaved = draft !== start;
+
+    // The dialog asks before it closes on changes not saved; none are left once this is gone.
+    useEffect(() => {
+        onUnsaved(unsaved);
+
+        return () => onUnsaved(false);
+    }, [ unsaved, onUnsaved ]);
+
     const store = () => save.mutate({ id, input: draft }, {
         onSuccess: () => {
             toast(id === null ? 'Added the poll. Players entering the room are offered it.' : 'Saved the poll.');
@@ -168,158 +181,148 @@ const PollEditor = ({ start, id, canManage, onClose }: { start: PollInput | Poll
     });
 
     return (
-        <Panel
-            title={id === null ? 'New poll' : draft.headline || 'Poll'}
-            description={detail && `${detail.roomName ?? `Room ${detail.roomId}`} · ${detail.finished} finished, ${detail.started} started, ${detail.rejected} said no`}
-            actions={<Button variant="ghost" icon={<ChevronLeft />} onClick={onClose}>All polls</Button>}
-            className="overflow-clip"
+        <form
+            onSubmit={(event) => {
+                event.preventDefault();
+                store();
+            }}
         >
-            <form
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    store();
-                }}
-            >
-                <fieldset disabled={!canManage} className="flex flex-col gap-3 border-t border-line px-4 py-4">
-                    <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
-                        <Labeled label="Room id">
-                            <Input value={draft.roomId || ''} onChange={event => set({ roomId: Number(event.target.value.replace(/\D/g, '')) })} inputMode="numeric" className="w-full font-mono" required />
-                        </Labeled>
-                        <Labeled label="Headline">
-                            <Input value={draft.headline} onChange={event => set({ headline: event.target.value })} className="w-full" required />
-                        </Labeled>
-                    </div>
-                    <Labeled label="Summary">
-                        <Textarea rows={2} value={draft.summary} onChange={event => set({ summary: event.target.value })} required />
+            {detail && <p className="border-b border-line px-4 py-2.5 text-xs text-muted sm:px-5">{detail.roomName ?? `Room ${detail.roomId}`} · {detail.finished.toLocaleString()} finished, {detail.started.toLocaleString()} started, {detail.rejected.toLocaleString()} said no</p>}
+            <fieldset disabled={!canManage} className="flex flex-col gap-3 p-4 sm:p-5">
+                <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                    <Labeled label="Room id">
+                        <Input value={draft.roomId || ''} onChange={event => set({ roomId: Number(event.target.value.replace(/\D/g, '')) })} inputMode="numeric" className="w-full font-mono" required />
                     </Labeled>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <Labeled label="Start message">
-                            <Input value={draft.startMessage} onChange={event => set({ startMessage: event.target.value })} className="w-full" />
-                        </Labeled>
-                        <Labeled label="End message">
-                            <Input value={draft.endMessage} onChange={event => set({ endMessage: event.target.value })} className="w-full" />
-                        </Labeled>
-                    </div>
-                    <div className="flex flex-wrap gap-x-6 gap-y-2">
-                        <Switch label="On" checked={draft.enabled} onChange={enabled => set({ enabled })} />
-                        <Switch label="Score poll" hint="A choice decides which follow-up comes next." checked={draft.npsPoll} onChange={npsPoll => set({ npsPoll, questions: npsPoll ? draft.questions : draft.questions.map(x => ({ ...x, parent: null })) })} />
-                    </div>
-                </fieldset>
-                <fieldset disabled={!canManage}>
-                    <ul className="divide-y divide-line border-t border-line">
-                        {draft.questions.map((question, index) => (
-                            <QuestionCard
-                                key={question.id ?? `new-${index}`}
-                                index={index}
-                                question={question}
-                                questions={draft.questions}
-                                npsPoll={draft.npsPoll}
-                                result={detail?.results.find(x => x.questionId === question.id)}
-                                onChange={next => setQuestion(index, next)}
-                                onRemove={() => removeAt(index)}
-                                onMove={by => move(index, by)}
-                            />
-                        ))}
-                    </ul>
-                </fieldset>
-                {canManage && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-                        <Button variant="secondary" icon={<Plus />} onClick={() => set({ questions: [ ...draft.questions, blankQuestion(draft.questions.length) ] })}>Add question</Button>
-                        <span className="flex-1" />
-                        {id !== null && (
-                            <Button
-                                variant="danger"
-                                icon={<Trash2 />}
-                                disabled={drop.isPending}
-                                onClick={() => ask({ title: `Delete the poll ${draft.headline}?`, body: 'Its answers go with it. Turning it off keeps them.', confirm: 'Delete' }, () => drop.mutate(id, {
-                                    onSuccess: () => {
-                                        toast('Deleted the poll.');
-                                        onClose();
-                                    },
-                                    onError: toastError,
-                                }))}
-                            >
-                                Delete
-                            </Button>
-                        )}
-                        <Button type="submit" disabled={save.isPending}>Save</Button>
-                    </div>
+                    <Labeled label="Headline">
+                        <Input value={draft.headline} onChange={event => set({ headline: event.target.value })} className="w-full" required />
+                    </Labeled>
+                </div>
+                <Labeled label="Summary">
+                    <Textarea rows={2} value={draft.summary} onChange={event => set({ summary: event.target.value })} required />
+                </Labeled>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <Labeled label="Start message">
+                        <Input value={draft.startMessage} onChange={event => set({ startMessage: event.target.value })} className="w-full" />
+                    </Labeled>
+                    <Labeled label="End message">
+                        <Input value={draft.endMessage} onChange={event => set({ endMessage: event.target.value })} className="w-full" />
+                    </Labeled>
+                </div>
+                <div className="flex flex-wrap gap-x-6 gap-y-2">
+                    <Switch label="On" checked={draft.enabled} onChange={enabled => set({ enabled })} />
+                    <Switch label="Score poll" hint="A choice decides which follow-up comes next." checked={draft.npsPoll} onChange={npsPoll => set({ npsPoll, questions: npsPoll ? draft.questions : draft.questions.map(x => ({ ...x, parent: null })) })} />
+                </div>
+            </fieldset>
+            <fieldset disabled={!canManage}>
+                <ul className="divide-y divide-line border-t border-line">
+                    {draft.questions.map((question, index) => (
+                        <QuestionCard
+                            key={question.id ?? `new-${index}`}
+                            index={index}
+                            question={question}
+                            questions={draft.questions}
+                            npsPoll={draft.npsPoll}
+                            result={detail?.results.find(x => x.questionId === question.id)}
+                            onChange={next => setQuestion(index, next)}
+                            onRemove={() => removeAt(index)}
+                            onMove={by => move(index, by)}
+                        />
+                    ))}
+                </ul>
+            </fieldset>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 sm:px-5">
+                {canManage && <Button variant="secondary" icon={<Plus />} onClick={() => set({ questions: [ ...draft.questions, blankQuestion(draft.questions.length) ] })}>Add question</Button>}
+                {canManage && id !== null && (
+                    <Button
+                        variant="danger-ghost"
+                        icon={<Trash2 />}
+                        disabled={drop.isPending}
+                        onClick={() => ask({ title: `Delete the poll ${draft.headline}?`, body: 'Its answers go with it. Turning it off keeps them.', confirm: 'Delete' }, () => drop.mutate(id, {
+                            onSuccess: () => {
+                                toast('Deleted the poll.');
+                                onClose();
+                            },
+                            onError: toastError,
+                        }))}
+                    >
+                        Delete
+                    </Button>
                 )}
-            </form>
-        </Panel>
+                <span className="flex-1" />
+                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE_UNSAVED : null)}>{canManage ? 'Cancel' : 'Close'}</Button>
+                {canManage && <Button type="submit" icon={<Save />} disabled={save.isPending}>{id === null ? 'Add poll' : 'Save poll'}</Button>}
+            </div>
+        </form>
     );
 };
 
 /** A poll opened, read in full first. */
-const OpenPoll = ({ id, canManage, onClose }: { id: number; canManage: boolean; onClose: () => void }) => {
+const OpenPoll = ({ id, canManage, onClose, onUnsaved }: { id: number; canManage: boolean; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const { data, error } = usePoll(id);
 
-    if (error) return <ErrorNotice error={error} />;
+    if (error) return <ModalBody><ErrorNotice error={error} /></ModalBody>;
     if (!data) return <Loading />;
 
-    return <PollEditor key={id} start={data} id={id} canManage={canManage} onClose={onClose} />;
+    return <PollEditor key={id} start={data} id={id} canManage={canManage} onClose={onClose} onUnsaved={onUnsaved} />;
 };
 
 /**
- * The room polls: each offered to everyone entering its room until they finish it or say no,
- * with what players answered beside each question. A poll's questions are kept by their id when
- * it is saved again, so their answers stay; one taken out loses its answers.
+ * The room polls, beside the rooms they are offered in: each offered to everyone entering its room
+ * until they finish it or say no, with what players answered beside each question. Picking a poll
+ * opens it in a dialog over the list. A poll's questions are kept by their id when it is saved
+ * again, so their answers stay; one taken out loses its answers.
  */
-const Polls = () => {
-    const { data, error } = usePolls();
-    const [ open, setOpen ] = useState<number | 'new' | null>(null);
-
-    if (error) return <ErrorNotice error={error} />;
-    if (!data) return <Loading />;
-
-    if (open === 'new')
-        return <PollEditor start={BLANK} id={null} canManage={data.canManage} onClose={() => setOpen(null)} />;
-
-    if (open !== null)
-        return <OpenPoll id={open} canManage={data.canManage} onClose={() => setOpen(null)} />;
-
-    return (
-        <Panel
-            title="Room polls"
-            actions={data.canManage && <Button icon={<Plus />} onClick={() => setOpen('new')}>Add poll</Button>}
-            className="overflow-clip"
-        >
-            {data.polls.length === 0
-                ? <EmptyState>No polls yet.</EmptyState>
-                : (
-                        <ul className="divide-y divide-line border-t border-line">
-                            {data.polls.map(poll => (
-                                <li key={poll.id}>
-                                    <button type="button" onClick={() => setOpen(poll.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-left hover:bg-subtle/60">
-                                        <IconTile tone={poll.enabled ? 'accent' : 'muted'}><Vote /></IconTile>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="flex flex-wrap items-center gap-2">
-                                                <span className="text-sm font-medium">{poll.headline}</span>
-                                                {poll.npsPoll && <Badge>score</Badge>}
-                                                {!poll.enabled && <Badge>off</Badge>}
-                                            </span>
-                                            <span className="block truncate text-xs text-muted">
-                                                {poll.roomName ?? `Room ${poll.roomId}`} · {plural(poll.questions, 'question')} · {poll.finished.toLocaleString()} finished, {poll.started.toLocaleString()} started, {poll.rejected.toLocaleString()} said no
-                                            </span>
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-        </Panel>
-    );
-};
-
-/** The room polls, beside the rooms they are offered in. */
 export const RoomPollsPage = () => {
     const tabs = useHubTabs('rooms');
+    const { data, error, isPending } = usePolls();
+    const [ open, setOpen ] = useState<number | 'new' | null>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
+    const canManage = data?.canManage ?? false;
+    const opened = typeof open === 'number' ? data?.polls.find(x => x.id === open) : undefined;
 
     return (
         <>
-            <PageHeader title="Room polls" tabs={tabs} />
+            <PageHeader title="Room polls" tabs={tabs} description={data && plural(data.polls.length, 'poll')}>
+                {canManage && <Button icon={<Plus />} onClick={() => setOpen('new')}>New poll</Button>}
+            </PageHeader>
             <PageBody>
-                <Polls />
+                <Panel className="overflow-clip">
+                    {error && <div className="p-4"><ErrorNotice error={error} /></div>}
+                    {isPending && <Loading />}
+                    {data && (data.polls.length === 0
+                        ? <EmptyState>No polls yet.</EmptyState>
+                        : (
+                                <ul className="divide-y divide-line">
+                                    {data.polls.map(poll => (
+                                        <li key={poll.id}>
+                                            <button type="button" onClick={() => setOpen(poll.id)} className={cx('flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-left', rowFill(open === poll.id))}>
+                                                <IconTile tone={poll.enabled ? 'accent' : 'muted'}><Vote /></IconTile>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="flex flex-wrap items-center gap-2">
+                                                        <span className="text-sm font-medium">{poll.headline}</span>
+                                                        {poll.npsPoll && <Badge>score</Badge>}
+                                                        {!poll.enabled && <Badge tone="amber">off</Badge>}
+                                                    </span>
+                                                    <span className="block truncate text-xs text-muted">
+                                                        {poll.roomName ?? `Room ${poll.roomId}`} · {plural(poll.questions, 'question')} · {poll.finished.toLocaleString()} finished, {poll.started.toLocaleString()} started, {poll.rejected.toLocaleString()} said no
+                                                    </span>
+                                                </span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ))}
+                </Panel>
+                <Modal
+                    open={open !== null}
+                    onClose={() => setOpen(null)}
+                    leave={unsaved ? LEAVE_UNSAVED : null}
+                    className="sm:max-w-5xl"
+                    title={open === 'new' ? 'New poll' : opened?.headline || 'Poll'}
+                >
+                    {open === 'new' && <PollEditor start={BLANK} id={null} canManage={canManage} onClose={() => setOpen(null)} onUnsaved={setUnsaved} />}
+                    {typeof open === 'number' && <OpenPoll id={open} canManage={canManage} onClose={() => setOpen(null)} onUnsaved={setUnsaved} />}
+                </Modal>
             </PageBody>
         </>
     );

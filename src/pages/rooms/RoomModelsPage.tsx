@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { downloadRoomModels, importRoomModels, readRoomModelFile, roomModelCalls, type RoomModelDetail, type RoomModelImportResult, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
-import { ask, type Question } from '#/components/confirm';
+import { ask, LEAVE_UNSAVED } from '#/components/confirm';
 import { closeOrAsk } from '#/components/dialog';
 import { ListToolbar } from '#/components/ListToolbar';
 import { Modal, ModalActions, ModalBody } from '#/components/Modal';
@@ -64,9 +64,6 @@ const PlanView = ({ plan, doorX, doorY, onPick }: { plan: Plan; doorX: number; d
         </div>
     </div>
 );
-
-/** What closing the dialog asks while the model in it has changes not saved. */
-const LEAVE: Question = { title: 'Close without saving?', body: 'What you changed is lost.', confirm: 'Discard', danger: true };
 
 /** One model's fields: its name, its heightmap with the plan it draws, where people come in, and whether rooms may be created on it. */
 const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detail: RoomModelDetail | null; canManage: boolean; onSaved: (id: number) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
@@ -159,7 +156,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
                 )}
                 {item && canManage && item.rooms > 0 && <span className="text-xs text-muted">{plural(item.rooms, 'room')} on it, so it can't be deleted.</span>}
                 <span className="flex-1" />
-                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE : null)}>{editable ? 'Cancel' : 'Close'}</Button>
+                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE_UNSAVED : null)}>{editable ? 'Cancel' : 'Close'}</Button>
                 {editable && <Button type="submit" icon={<Save />} disabled={save.isPending || plan.unknown > 0 || !doorOk}>{detail ? 'Save model' : 'Add model'}</Button>}
             </ModalActions>
         </ModalBody>
@@ -314,7 +311,7 @@ export const RoomModelsPage = () => {
                 <Modal
                     open={selected !== null}
                     onClose={() => go({ model: null })}
-                    leave={unsaved ? LEAVE : null}
+                    leave={unsaved ? LEAVE_UNSAVED : null}
                     title={selected === 'new'
                         ? 'New model'
                         : (

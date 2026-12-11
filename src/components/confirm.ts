@@ -62,3 +62,6 @@ export const confirmAsync = (question: string | Question) => new Promise<boolean
 export const ask = (question: string | Question, then: () => void) => {
     void confirmAsync(question).then(yes => yes && then());
 };
+
+/** What closing an editor's dialog asks while it holds changes not saved (`Modal`'s `leave`). */
+export const LEAVE_UNSAVED: Question = { title: 'Close without saving?', body: 'What you changed is lost.', confirm: 'Discard', danger: true };
