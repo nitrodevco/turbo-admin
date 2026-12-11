@@ -1,8 +1,10 @@
-import { Coins, Gem, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Coins, Gem, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { type Currency, type CurrencyInput, type CurrencyKind, useCurrencies, useDeleteCurrency, useSaveCurrency } from '#/api/content';
-import { ask } from '#/components/confirm';
+import { ask, LEAVE_UNSAVED } from '#/components/confirm';
+import { useReportUnsaved } from '#/components/dialog';
+import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, Panel, Select, Switch } from '#/components/ui';
 import { plural } from '#/lib/plural';
@@ -44,16 +46,18 @@ const usesOf = (currency: Currency) => [
 ].filter((x): x is string => !!x);
 
 /**
- * A currency to add or change. A currency in use keeps its kind: balances, prices and vouchers are
+ * A currency to add or change, as its dialog's form. A currency in use keeps its kind: balances, prices and vouchers are
  * kept in it, so only its name and whether it is on can change.
  */
-const CurrencyForm = ({ start, locked, busy, onSave, onCancel }: { start: CurrencyInput; locked: boolean; busy: boolean; onSave: (input: CurrencyInput) => void; onCancel: () => void }) => {
+const CurrencyForm = ({ start, locked, busy, onSave, onClose, onUnsaved }: { start: CurrencyInput; locked: boolean; busy: boolean; onSave: (input: CurrencyInput) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ draft, setDraft ] = useState(start);
     const points = draft.type === 'activity_points';
+    const unsaved = draft !== start;
+
+    useReportUnsaved(unsaved, onUnsaved);
 
     return (
-        <form
-            className="flex flex-col gap-3 border-t border-line bg-subtle/40 px-4 py-4"
+        <ModalBody
             onSubmit={(event) => {
                 event.preventDefault();
                 onSave({ ...draft, name: draft.name.trim().toLowerCase(), activityPointType: points ? draft.activityPointType : null });
@@ -98,27 +102,18 @@ const CurrencyForm = ({ start, locked, busy, onSave, onCancel }: { start: Curren
                 disabled={draft.type === 'credits'}
                 className="sm:max-w-md"
             />
-            <div className="flex flex-wrap gap-2 max-sm:flex-col-reverse">
-                <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-                <Button type="submit" disabled={busy || draft.name.trim() === ''}>Save</Button>
-            </div>
-        </form>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={<Button type="submit" icon={<Save />} disabled={busy || draft.name.trim() === ''}>Save</Button>} />
+        </ModalBody>
     );
 };
 
-const CurrencyRow = ({ currency, canManage, editing, onEdit, onDone }: { currency: Currency; canManage: boolean; editing: boolean; onEdit: () => void; onDone: () => void }) => {
+const CurrencyRow = ({ currency, canManage, onEdit }: { currency: Currency; canManage: boolean; onEdit: () => void }) => {
     const save = useSaveCurrency();
     const remove = useDeleteCurrency();
     const uses = usesOf(currency);
     const credits = currency.type === 'credits';
 
-    const store = (input: CurrencyInput) => save.mutate({ id: currency.id, input }, {
-        onSuccess: () => {
-            toast(`Saved ${input.name}.`);
-            onDone();
-        },
-        onError: toastError,
-    });
+    const store = (input: CurrencyInput) => save.mutate({ id: currency.id, input }, { onSuccess: () => toast(`Saved ${input.name}.`), onError: toastError });
 
     return (
         <li>
@@ -160,15 +155,6 @@ const CurrencyRow = ({ currency, canManage, editing, onEdit, onDone }: { currenc
                     </div>
                 )}
             </div>
-            {editing && (
-                <CurrencyForm
-                    start={{ name: currency.name, type: currency.type, activityPointType: currency.activityPointType, enabled: currency.enabled }}
-                    locked={uses.length > 0}
-                    busy={save.isPending}
-                    onSave={store}
-                    onCancel={onDone}
-                />
-            )}
         </li>
     );
 };
@@ -177,40 +163,56 @@ const CurrencyRow = ({ currency, canManage, editing, onEdit, onDone }: { currenc
  * The hotel's currencies: credits, and each kind of activity points the client shows by its
  * number (duckets, diamonds, a seasonal one). Added, renamed and turned on or off here; the
  * server's wallets, vouchers and :give use a change at once. One in use keeps its kind and can
- * only be turned off, never deleted.
+ * only be turned off, never deleted. One opens in a dialog over the list to add or change.
  */
 export const CurrenciesTab = ({ canManage }: { canManage: boolean }) => {
     const { data, error } = useCurrencies();
     const save = useSaveCurrency();
     const [ editing, setEditing ] = useState<number | 'new' | null>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
 
     if (error) return <ErrorNotice error={error} />;
     if (!data) return <Loading />;
 
     const next = Math.max(100, ...data.items.map(x => x.activityPointType ?? 0)) + 1;
+    const open = typeof editing === 'number' ? data.items.find(x => x.id === editing) : undefined;
+    const close = () => setEditing(null);
+
+    const store = (input: CurrencyInput) => save.mutate({ id: open?.id ?? null, input }, {
+        onSuccess: () => {
+            toast(`${open ? 'Saved' : 'Added'} ${input.name}.`);
+            close();
+        },
+        onError: toastError,
+    });
 
     return (
         <Panel
             title="Currencies"
             description="A currency in use keeps its kind; turn it off instead of deleting it."
-            actions={canManage && editing !== 'new' && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add currency</Button>}
+            actions={canManage && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add currency</Button>}
             className="overflow-clip"
         >
-            {editing === 'new' && (
-                <CurrencyForm
-                    start={{ name: '', type: 'activity_points', activityPointType: next, enabled: true }}
-                    locked={false}
-                    busy={save.isPending}
-                    onSave={input => save.mutate({ id: null, input }, {
-                        onSuccess: () => {
-                            toast(`Added ${input.name}.`);
-                            setEditing(null);
-                        },
-                        onError: toastError,
-                    })}
-                    onCancel={() => setEditing(null)}
-                />
-            )}
+            <Modal
+                open={editing === 'new' || !!open}
+                onClose={close}
+                leave={unsaved ? LEAVE_UNSAVED : null}
+                className="sm:max-w-2xl"
+                title={open ? <span className="font-mono">{open.name}</span> : 'New currency'}
+            >
+                {editing === 'new' && <CurrencyForm key="new" start={{ name: '', type: 'activity_points', activityPointType: next, enabled: true }} locked={false} busy={save.isPending} onSave={store} onClose={close} onUnsaved={setUnsaved} />}
+                {open && (
+                    <CurrencyForm
+                        key={open.id}
+                        start={{ name: open.name, type: open.type, activityPointType: open.activityPointType, enabled: open.enabled }}
+                        locked={usesOf(open).length > 0}
+                        busy={save.isPending}
+                        onSave={store}
+                        onClose={close}
+                        onUnsaved={setUnsaved}
+                    />
+                )}
+            </Modal>
             {data.items.length === 0
                 ? <EmptyState>No currencies.</EmptyState>
                 : (
@@ -220,9 +222,7 @@ export const CurrenciesTab = ({ canManage }: { canManage: boolean }) => {
                                     key={currency.id}
                                     currency={currency}
                                     canManage={canManage}
-                                    editing={editing === currency.id}
-                                    onEdit={() => setEditing(editing === currency.id ? null : currency.id)}
-                                    onDone={() => setEditing(null)}
+                                    onEdit={() => setEditing(currency.id)}
                                 />
                             ))}
                         </ul>

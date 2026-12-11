@@ -1,12 +1,12 @@
 import { Disc3, Plus, Save, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useCatalogTree } from '#/api/catalog';
 import { songCalls, type SongDetail, type SongInput, useSong, useSongEdit, useSongs } from '#/api/songs';
 import { ask, LEAVE_UNSAVED } from '#/components/confirm';
-import { closeOrAsk } from '#/components/dialog';
-import { Modal, ModalActions, ModalBody } from '#/components/Modal';
+import { useReportUnsaved } from '#/components/dialog';
+import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Switch, Textarea } from '#/components/ui';
 import { cx, rowFill } from '#/lib/cx';
@@ -48,12 +48,7 @@ const SongEditor = ({ song, canManage, onSaved, onClose, onUnsaved }: { song: So
 
     const unsaved = length !== startLength || JSON.stringify(draft) !== JSON.stringify(start);
 
-    // The dialog asks before it closes on changes not saved; none are left once this is gone.
-    useEffect(() => {
-        onUnsaved(unsaved);
-
-        return () => onUnsaved(false);
-    }, [ unsaved, onUnsaved ]);
+    useReportUnsaved(unsaved, onUnsaved);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -99,7 +94,7 @@ const SongEditor = ({ song, canManage, onSaved, onClose, onUnsaved }: { song: So
             </Labeled>
             <Switch label="Official" hint="Only official songs are sold on song discs." checked={draft.official} onChange={value => set('official', value)} disabled={!canManage} />
             {(save.error ?? remove.error) && <ErrorNotice error={save.error ?? remove.error} />}
-            <ModalActions>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={canManage && <Button type="submit" icon={<Save />} disabled={save.isPending}>{song ? 'Save song' : 'Add song'}</Button>}>
                 {song && canManage && (
                     <Button
                         variant="danger-ghost"
@@ -116,10 +111,7 @@ const SongEditor = ({ song, canManage, onSaved, onClose, onUnsaved }: { song: So
                     </Button>
                 )}
                 {song && canManage && song.discs > 0 && <span className="text-xs text-muted">{song.discs} disc{song.discs === 1 ? ' carries' : 's carry'} it, so it can't be deleted.</span>}
-                <span className="flex-1" />
-                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE_UNSAVED : null)}>{canManage ? 'Cancel' : 'Close'}</Button>
-                {canManage && <Button type="submit" icon={<Save />} disabled={save.isPending}>{song ? 'Save song' : 'Add song'}</Button>}
-            </ModalActions>
+            </EditorActions>
         </ModalBody>
     );
 };

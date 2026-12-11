@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, Plus, Save, Trash2, Vote, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { type PollDetail, type PollInput, type PollQuestion, type PollQuestionResult, type PollQuestionType, usePoll, usePollChange, usePolls } from '#/api/polls';
 import { ask, LEAVE_UNSAVED } from '#/components/confirm';
-import { closeOrAsk } from '#/components/dialog';
+import { closeOrAsk, useReportUnsaved } from '#/components/dialog';
 import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, Switch, Textarea } from '#/components/ui';
@@ -165,12 +165,7 @@ const PollEditor = ({ start, id, canManage, onClose, onUnsaved }: { start: PollI
 
     const unsaved = draft !== start;
 
-    // The dialog asks before it closes on changes not saved; none are left once this is gone.
-    useEffect(() => {
-        onUnsaved(unsaved);
-
-        return () => onUnsaved(false);
-    }, [ unsaved, onUnsaved ]);
+    useReportUnsaved(unsaved, onUnsaved);
 
     const store = () => save.mutate({ id, input: draft }, {
         onSuccess: () => {

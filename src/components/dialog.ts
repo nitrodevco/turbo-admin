@@ -63,3 +63,15 @@ export const useModalDialog = (open: boolean, onClose: () => void, leave?: Quest
 
 /** Closes, or first asks `leave` when there is one. */
 export const closeOrAsk = (onClose: () => void, leave?: Question | null) => (leave ? ask(leave, onClose) : onClose());
+
+/**
+ * Tells the page that holds an editor's dialog whether the editor has changes not saved, so the
+ * dialog's `leave` asks before it closes; none are left once the editor is gone.
+ */
+export const useReportUnsaved = (unsaved: boolean, onUnsaved: (unsaved: boolean) => void) => {
+    useEffect(() => {
+        onUnsaved(unsaved);
+
+        return () => onUnsaved(false);
+    }, [ unsaved, onUnsaved ]);
+};

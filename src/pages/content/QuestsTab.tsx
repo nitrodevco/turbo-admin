@@ -1,19 +1,24 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { type QuestCampaign, type QuestCampaignInput, type QuestInput, type QuestItem, useCampaignChange, useQuestItemChange, useQuests } from '#/api/quests';
-import { ask } from '#/components/confirm';
+import { ask, LEAVE_UNSAVED } from '#/components/confirm';
+import { useReportUnsaved } from '#/components/dialog';
+import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, Panel, Switch } from '#/components/ui';
 import { plural } from '#/lib/plural';
 import { formatDateTime, inputToIso, isoToInput } from '#/lib/time';
 
-const CampaignForm = ({ start, busy, onSave, onCancel }: { start: QuestCampaignInput; busy: boolean; onSave: (input: QuestCampaignInput) => void; onCancel: () => void }) => {
+/** A quest campaign to add or change, as its dialog's form. */
+const CampaignForm = ({ start, busy, onSave, onClose, onUnsaved }: { start: QuestCampaignInput; busy: boolean; onSave: (input: QuestCampaignInput) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ draft, setDraft ] = useState(start);
+    const unsaved = draft !== start;
+
+    useReportUnsaved(unsaved, onUnsaved);
 
     return (
-        <form
-            className="flex flex-col gap-3 border-t border-line bg-subtle/40 px-4 py-4"
+        <ModalBody
             onSubmit={(event) => {
                 event.preventDefault();
                 onSave({ ...draft, code: draft.code.trim() });
@@ -31,21 +36,21 @@ const CampaignForm = ({ start, busy, onSave, onCancel }: { start: QuestCampaignI
                 </Labeled>
             </div>
             <Switch label="On" checked={draft.enabled} onChange={enabled => setDraft({ ...draft, enabled })} />
-            <div className="flex flex-wrap gap-2 max-sm:flex-col-reverse">
-                <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-                <Button type="submit" disabled={busy || draft.code.trim() === ''}>Save</Button>
-            </div>
-        </form>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={<Button type="submit" icon={<Save />} disabled={busy || draft.code.trim() === ''}>Save</Button>} />
+        </ModalBody>
     );
 };
 
-const QuestForm = ({ start, counted, busy, onSave, onCancel }: { start: QuestInput; counted: string[]; busy: boolean; onSave: (input: QuestInput) => void; onCancel: () => void }) => {
+/** A quest to add or change, as its dialog's form. */
+const QuestForm = ({ start, counted, busy, onSave, onClose, onUnsaved }: { start: QuestInput; counted: string[]; busy: boolean; onSave: (input: QuestInput) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ draft, setDraft ] = useState(start);
     const set = (change: Partial<QuestInput>) => setDraft({ ...draft, ...change });
+    const unsaved = draft !== start;
+
+    useReportUnsaved(unsaved, onUnsaved);
 
     return (
-        <form
-            className="flex flex-col gap-3 border-t border-line bg-subtle/40 px-4 py-4"
+        <ModalBody
             onSubmit={(event) => {
                 event.preventDefault();
                 onSave({ ...draft, localizationCode: draft.localizationCode.trim(), type: draft.type.trim() });
@@ -85,16 +90,13 @@ const QuestForm = ({ start, counted, busy, onSave, onCancel }: { start: QuestInp
             </div>
             <datalist id="quest-types">{counted.map(x => <option key={x} value={x} />)}</datalist>
             <Switch label="Easy" hint="The daily quest widget's easy one." checked={draft.easy} onChange={easy => set({ easy })} />
-            <div className="flex flex-wrap gap-2 max-sm:flex-col-reverse">
-                <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-                <Button type="submit" disabled={busy || draft.localizationCode.trim() === '' || draft.type.trim() === ''}>Save</Button>
-            </div>
-        </form>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={<Button type="submit" icon={<Save />} disabled={busy || draft.localizationCode.trim() === '' || draft.type.trim() === ''}>Save</Button>} />
+        </ModalBody>
     );
 };
 
-const QuestRow = ({ quest, counted, canManage, editing, onEdit, onDone }: { quest: QuestItem; counted: string[]; canManage: boolean; editing: boolean; onEdit: () => void; onDone: () => void }) => {
-    const { save, drop } = useQuestItemChange();
+const QuestRow = ({ quest, canManage, onEdit }: { quest: QuestItem; canManage: boolean; onEdit: () => void }) => {
+    const { drop } = useQuestItemChange();
 
     return (
         <li>
@@ -132,21 +134,6 @@ const QuestRow = ({ quest, counted, canManage, editing, onEdit, onDone }: { ques
                     </div>
                 )}
             </div>
-            {editing && (
-                <QuestForm
-                    start={quest}
-                    counted={counted}
-                    busy={save.isPending}
-                    onSave={input => save.mutate({ id: quest.id, input }, {
-                        onSuccess: () => {
-                            toast(`Saved ${input.localizationCode}.`);
-                            onDone();
-                        },
-                        onError: toastError,
-                    })}
-                    onCancel={onDone}
-                />
-            )}
         </li>
     );
 };
@@ -155,7 +142,18 @@ const CampaignPanel = ({ campaign, counted, canManage }: { campaign: QuestCampai
     const campaigns = useCampaignChange();
     const quests = useQuestItemChange();
     const [ editing, setEditing ] = useState<number | 'campaign' | 'new' | null>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
     const last = campaign.quests[campaign.quests.length - 1];
+    const open = typeof editing === 'number' ? campaign.quests.find(x => x.id === editing) : undefined;
+    const close = () => setEditing(null);
+
+    const storeQuest = (input: QuestInput) => quests.save.mutate({ id: open?.id ?? null, input }, {
+        onSuccess: () => {
+            toast(`${open ? 'Saved' : 'Added'} ${input.localizationCode}.`);
+            close();
+        },
+        onError: toastError,
+    });
 
     return (
         <Panel
@@ -169,7 +167,7 @@ const CampaignPanel = ({ campaign, counted, canManage }: { campaign: QuestCampai
             actions={canManage && (
                 <div className="flex items-center gap-1">
                     <Button variant="secondary" icon={<Plus />} onClick={() => setEditing('new')}>Add quest</Button>
-                    <IconButton label={`Edit ${campaign.code}`} icon={<Pencil />} onClick={() => setEditing(editing === 'campaign' ? null : 'campaign')} />
+                    <IconButton label={`Edit ${campaign.code}`} icon={<Pencil />} onClick={() => setEditing('campaign')} />
                     <IconButton
                         label={`Delete ${campaign.code}`}
                         icon={<Trash2 />}
@@ -182,35 +180,43 @@ const CampaignPanel = ({ campaign, counted, canManage }: { campaign: QuestCampai
                 </div>
             )}
         >
-            {editing === 'campaign' && (
-                <CampaignForm
-                    start={campaign}
-                    busy={campaigns.save.isPending}
-                    onSave={input => campaigns.save.mutate({ id: campaign.id, input }, {
-                        onSuccess: () => {
-                            toast(`Saved ${input.code}.`);
-                            setEditing(null);
-                        },
-                        onError: toastError,
-                    })}
-                    onCancel={() => setEditing(null)}
-                />
-            )}
-            {editing === 'new' && (
-                <QuestForm
-                    start={{ campaignId: campaign.id, localizationCode: '', type: counted[0] ?? '', target: '', totalSteps: 1, activityPointType: 0, rewardAmount: 0, sortOrder: (last?.sortOrder ?? 0) + 1, imageVersion: '', catalogPageName: '', chainCode: '', easy: false }}
-                    counted={counted}
-                    busy={quests.save.isPending}
-                    onSave={input => quests.save.mutate({ id: null, input }, {
-                        onSuccess: () => {
-                            toast(`Added ${input.localizationCode}.`);
-                            setEditing(null);
-                        },
-                        onError: toastError,
-                    })}
-                    onCancel={() => setEditing(null)}
-                />
-            )}
+            <Modal
+                open={editing === 'campaign' || editing === 'new' || !!open}
+                onClose={close}
+                leave={unsaved ? LEAVE_UNSAVED : null}
+                className={editing === 'campaign' ? undefined : 'sm:max-w-4xl'}
+                title={editing === 'campaign'
+                    ? <span className="font-mono">{campaign.code}</span>
+                    : open ? <span className="font-mono">{open.localizationCode}</span> : `New quest in ${campaign.code}`}
+            >
+                {editing === 'campaign' && (
+                    <CampaignForm
+                        start={campaign}
+                        busy={campaigns.save.isPending}
+                        onSave={input => campaigns.save.mutate({ id: campaign.id, input }, {
+                            onSuccess: () => {
+                                toast(`Saved ${input.code}.`);
+                                close();
+                            },
+                            onError: toastError,
+                        })}
+                        onClose={close}
+                        onUnsaved={setUnsaved}
+                    />
+                )}
+                {editing === 'new' && (
+                    <QuestForm
+                        key="new"
+                        start={{ campaignId: campaign.id, localizationCode: '', type: counted[0] ?? '', target: '', totalSteps: 1, activityPointType: 0, rewardAmount: 0, sortOrder: (last?.sortOrder ?? 0) + 1, imageVersion: '', catalogPageName: '', chainCode: '', easy: false }}
+                        counted={counted}
+                        busy={quests.save.isPending}
+                        onSave={storeQuest}
+                        onClose={close}
+                        onUnsaved={setUnsaved}
+                    />
+                )}
+                {open && <QuestForm key={open.id} start={open} counted={counted} busy={quests.save.isPending} onSave={storeQuest} onClose={close} onUnsaved={setUnsaved} />}
+            </Modal>
             {campaign.quests.length === 0
                 ? <EmptyState>No quests in it yet.</EmptyState>
                 : (
@@ -219,11 +225,8 @@ const CampaignPanel = ({ campaign, counted, canManage }: { campaign: QuestCampai
                                 <QuestRow
                                     key={quest.id}
                                     quest={quest}
-                                    counted={counted}
                                     canManage={canManage}
-                                    editing={editing === quest.id}
-                                    onEdit={() => setEditing(editing === quest.id ? null : quest.id)}
-                                    onDone={() => setEditing(null)}
+                                    onEdit={() => setEditing(quest.id)}
                                 />
                             ))}
                         </ul>
@@ -236,12 +239,13 @@ const CampaignPanel = ({ campaign, counted, canManage }: { campaign: QuestCampai
  * The quest campaigns and their quests, done in order, one at a time. The server counts only
  * some types (wearing a badge, feeding a pet, sending friend requests); a quest of another type
  * is marked, as players can take it but it never moves. Quests are read on every use, so a change
- * reaches players at once.
+ * reaches players at once. A campaign or a quest opens in a dialog over the list to add or change.
  */
 export const QuestsTab = () => {
     const { data, error } = useQuests();
     const { save } = useCampaignChange();
     const [ adding, setAdding ] = useState(false);
+    const [ unsaved, setUnsaved ] = useState(false);
 
     if (error) return <ErrorNotice error={error} />;
     if (!data) return <Loading />;
@@ -251,23 +255,26 @@ export const QuestsTab = () => {
             <Panel
                 title="Quest campaigns"
                 description={`The server counts ${data.countedTypes.join(', ')}.`}
-                actions={data.canManage && !adding && <Button icon={<Plus />} onClick={() => setAdding(true)}>Add campaign</Button>}
+                actions={data.canManage && <Button icon={<Plus />} onClick={() => setAdding(true)}>Add campaign</Button>}
                 className="overflow-clip"
             >
-                {adding && (
-                    <CampaignForm
-                        start={{ code: '', sortOrder: data.campaigns.length, enabled: true, endsAtUtc: null }}
-                        busy={save.isPending}
-                        onSave={input => save.mutate({ id: null, input }, {
-                            onSuccess: () => {
-                                toast(`Added ${input.code}.`);
-                                setAdding(false);
-                            },
-                            onError: toastError,
-                        })}
-                        onCancel={() => setAdding(false)}
-                    />
-                )}
+                <Modal open={adding} onClose={() => setAdding(false)} leave={unsaved ? LEAVE_UNSAVED : null} title="New campaign">
+                    {adding && (
+                        <CampaignForm
+                            start={{ code: '', sortOrder: data.campaigns.length, enabled: true, endsAtUtc: null }}
+                            busy={save.isPending}
+                            onSave={input => save.mutate({ id: null, input }, {
+                                onSuccess: () => {
+                                    toast(`Added ${input.code}.`);
+                                    setAdding(false);
+                                },
+                                onError: toastError,
+                            })}
+                            onClose={() => setAdding(false)}
+                            onUnsaved={setUnsaved}
+                        />
+                    )}
+                </Modal>
                 {data.campaigns.length === 0 && <EmptyState>No campaigns.</EmptyState>}
             </Panel>
             {data.campaigns.map(campaign => <CampaignPanel key={campaign.id} campaign={campaign} counted={data.countedTypes} canManage={data.canManage} />)}

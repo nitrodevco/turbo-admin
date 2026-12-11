@@ -1,8 +1,10 @@
-import { CalendarCheck, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarCheck, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { type DailyTask, type DailyTaskInput, useDailyTaskChange, useDailyTasks } from '#/api/quests';
-import { ask } from '#/components/confirm';
+import { ask, LEAVE_UNSAVED } from '#/components/confirm';
+import { useReportUnsaved } from '#/components/dialog';
+import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, Panel, Select, Switch, WarningNotice } from '#/components/ui';
 import { plural } from '#/lib/plural';
@@ -38,13 +40,16 @@ const summaryOf = (task: DailyTaskInput) => {
     return `${asks} · ${gives}`;
 };
 
-const DailyTaskForm = ({ start, busy, onSave, onCancel }: { start: DailyTaskInput; busy: boolean; onSave: (input: DailyTaskInput) => void; onCancel: () => void }) => {
+/** A daily task to add or change, as its dialog's form. */
+const DailyTaskForm = ({ start, busy, onSave, onClose, onUnsaved }: { start: DailyTaskInput; busy: boolean; onSave: (input: DailyTaskInput) => void; onClose: () => void; onUnsaved: (unsaved: boolean) => void }) => {
     const [ draft, setDraft ] = useState(start);
     const set = (change: Partial<DailyTaskInput>) => setDraft({ ...draft, ...change });
+    const unsaved = draft !== start;
+
+    useReportUnsaved(unsaved, onUnsaved);
 
     return (
-        <form
-            className="flex flex-col gap-3 border-t border-line bg-subtle/40 px-4 py-4"
+        <ModalBody
             onSubmit={(event) => {
                 event.preventDefault();
                 onSave({ ...draft, code: draft.code.trim(), target: draft.target.trim() });
@@ -90,24 +95,15 @@ const DailyTaskForm = ({ start, busy, onSave, onCancel }: { start: DailyTaskInpu
                 <Switch label="On" checked={draft.enabled} onChange={enabled => set({ enabled })} />
                 <Switch label="Bonus" hint="Given once the day's other tasks are done." checked={draft.isBonus} onChange={isBonus => set({ isBonus })} />
             </div>
-            <div className="flex flex-wrap gap-2 max-sm:flex-col-reverse">
-                <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-                <Button type="submit" disabled={busy || draft.code.trim() === ''}>Save</Button>
-            </div>
-        </form>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={<Button type="submit" icon={<Save />} disabled={busy || draft.code.trim() === ''}>Save</Button>} />
+        </ModalBody>
     );
 };
 
-const DailyTaskRow = ({ task, canManage, editing, onEdit, onDone }: { task: DailyTask; canManage: boolean; editing: boolean; onEdit: () => void; onDone: () => void }) => {
+const DailyTaskRow = ({ task, canManage, onEdit }: { task: DailyTask; canManage: boolean; onEdit: () => void }) => {
     const { save, drop } = useDailyTaskChange();
 
-    const store = (input: DailyTaskInput) => save.mutate({ id: task.id, input }, {
-        onSuccess: () => {
-            toast(`Saved ${input.code}. Players online get it with their next task.`);
-            onDone();
-        },
-        onError: toastError,
-    });
+    const store = (input: DailyTaskInput) => save.mutate({ id: task.id, input }, { onSuccess: () => toast(`Saved ${input.code}. Players online get it with their next task.`), onError: toastError });
 
     return (
         <li>
@@ -140,7 +136,6 @@ const DailyTaskRow = ({ task, canManage, editing, onEdit, onDone }: { task: Dail
                     </div>
                 )}
             </div>
-            {editing && <DailyTaskForm start={task} busy={save.isPending} onSave={store} onCancel={onDone} />}
         </li>
     );
 };
@@ -148,40 +143,47 @@ const DailyTaskRow = ({ task, canManage, editing, onEdit, onDone }: { task: Dail
 /**
  * The daily tasks: each day a player is given a few at random, and the bonus ones once those
  * are done. Each is checked as the hotel checks it before giving it; one it would skip is marked
- * with why, and can only be saved off. A change reaches players online with their next task.
+ * with why, and can only be saved off. A change reaches players online with their next task. One
+ * opens in a dialog over the list to add or change.
  */
 export const DailyTasksTab = () => {
     const { data, error } = useDailyTasks();
     const { save } = useDailyTaskChange();
     const [ editing, setEditing ] = useState<number | 'new' | null>(null);
+    const [ unsaved, setUnsaved ] = useState(false);
 
     if (error) return <ErrorNotice error={error} />;
     if (!data) return <Loading />;
 
     const skipped = data.tasks.filter(x => x.enabled && x.problem).length;
+    const open = typeof editing === 'number' ? data.tasks.find(x => x.id === editing) : undefined;
+    const close = () => setEditing(null);
+
+    const store = (input: DailyTaskInput) => save.mutate({ id: open?.id ?? null, input }, {
+        onSuccess: () => {
+            toast(open ? `Saved ${input.code}. Players online get it with their next task.` : `Added ${input.code}.`);
+            close();
+        },
+        onError: toastError,
+    });
 
     return (
         <>
             {skipped > 0 && <WarningNotice>{plural(skipped, 'task is', 'tasks are')} on but can't be given; the hotel skips {skipped === 1 ? 'it' : 'them'}. Each says why.</WarningNotice>}
             <Panel
                 title="Daily tasks"
-                actions={data.canManage && editing !== 'new' && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add task</Button>}
+                actions={data.canManage && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add task</Button>}
                 className="overflow-clip"
             >
-                {editing === 'new' && (
-                    <DailyTaskForm
-                        start={BLANK}
-                        busy={save.isPending}
-                        onSave={input => save.mutate({ id: null, input }, {
-                            onSuccess: () => {
-                                toast(`Added ${input.code}.`);
-                                setEditing(null);
-                            },
-                            onError: toastError,
-                        })}
-                        onCancel={() => setEditing(null)}
-                    />
-                )}
+                <Modal
+                    open={editing === 'new' || !!open}
+                    onClose={close}
+                    leave={unsaved ? LEAVE_UNSAVED : null}
+                    title={open ? <span className="font-mono">{open.code}</span> : 'New daily task'}
+                >
+                    {editing === 'new' && <DailyTaskForm key="new" start={BLANK} busy={save.isPending} onSave={store} onClose={close} onUnsaved={setUnsaved} />}
+                    {open && <DailyTaskForm key={open.id} start={open} busy={save.isPending} onSave={store} onClose={close} onUnsaved={setUnsaved} />}
+                </Modal>
                 {data.tasks.length === 0
                     ? <EmptyState>No daily tasks.</EmptyState>
                     : (
@@ -191,9 +193,7 @@ export const DailyTasksTab = () => {
                                         key={task.id}
                                         task={task}
                                         canManage={data.canManage}
-                                        editing={editing === task.id}
-                                        onEdit={() => setEditing(editing === task.id ? null : task.id)}
-                                        onDone={() => setEditing(null)}
+                                        onEdit={() => setEditing(task.id)}
                                     />
                                 ))}
                             </ul>

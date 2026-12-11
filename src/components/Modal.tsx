@@ -3,8 +3,9 @@ import type { FormEventHandler, ReactNode } from 'react';
 
 import { cx } from '#/lib/cx';
 
-import type { Question } from './confirm';
+import { LEAVE_UNSAVED, type Question } from './confirm';
 import { closeOrAsk, useModalDialog } from './dialog';
+import { Button } from './ui';
 
 /**
  * A wide dialog over the page, for picking from many or editing one thing at length: on a phone
@@ -59,4 +60,19 @@ export const ModalBody = ({ onSubmit, children, 'data-testid': testId }: { onSub
  */
 export const ModalActions = ({ children }: { children: ReactNode }) => (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">{children}</div>
+);
+
+/**
+ * The foot of an editor in a dialog, the same on every page: what takes the thing away (a
+ * danger-ghost Delete, and why it can't be) to the left as `children`, then Cancel, which asks
+ * first when there are changes not saved, and `save`, the form's submit button, to the right.
+ * Without `save` the viewer can only read it, and Cancel reads Close.
+ */
+export const EditorActions = ({ children, save, unsaved, onClose }: { children?: ReactNode; save?: ReactNode; unsaved: boolean; onClose: () => void }) => (
+    <ModalActions>
+        {children}
+        <span className="flex-1" />
+        <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE_UNSAVED : null)}>{save ? 'Cancel' : 'Close'}</Button>
+        {save}
+    </ModalActions>
 );

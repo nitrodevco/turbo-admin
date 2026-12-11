@@ -4,9 +4,9 @@ import { useSearchParams } from 'react-router';
 
 import { downloadRoomModels, importRoomModels, readRoomModelFile, roomModelCalls, type RoomModelDetail, type RoomModelImportResult, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
 import { ask, LEAVE_UNSAVED } from '#/components/confirm';
-import { closeOrAsk } from '#/components/dialog';
+import { useReportUnsaved } from '#/components/dialog';
 import { ListToolbar } from '#/components/ListToolbar';
-import { Modal, ModalActions, ModalBody } from '#/components/Modal';
+import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, Checkbox, CountInput, EmptyState, ErrorNotice, Field, FileButton, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, SuccessNotice, Switch, Textarea, WarningNotice } from '#/components/ui';
@@ -80,12 +80,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
 
     const unsaved = JSON.stringify(draft) !== JSON.stringify(start);
 
-    // The dialog asks before it closes on changes not saved; none are left once this is gone.
-    useEffect(() => {
-        onUnsaved(unsaved);
-
-        return () => onUnsaved(false);
-    }, [ unsaved, onUnsaved ]);
+    useReportUnsaved(unsaved, onUnsaved);
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -138,7 +133,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
                 <p className="text-xs text-muted">{plural(item.rooms, 'room')} {item.rooms === 1 ? 'is' : 'are'} built on it. A room that is open now keeps the plan it opened with, and takes a change the next time it loads.</p>
             )}
             {(save.error ?? remove.error) && <ErrorNotice error={save.error ?? remove.error} />}
-            <ModalActions>
+            <EditorActions unsaved={unsaved} onClose={onClose} save={editable && <Button type="submit" icon={<Save />} disabled={save.isPending || plan.unknown > 0 || !doorOk}>{detail ? 'Save model' : 'Add model'}</Button>}>
                 {item && canManage && (
                     <Button
                         variant="danger-ghost"
@@ -155,10 +150,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
                     </Button>
                 )}
                 {item && canManage && item.rooms > 0 && <span className="text-xs text-muted">{plural(item.rooms, 'room')} on it, so it can't be deleted.</span>}
-                <span className="flex-1" />
-                <Button variant="ghost" onClick={() => closeOrAsk(onClose, unsaved ? LEAVE_UNSAVED : null)}>{editable ? 'Cancel' : 'Close'}</Button>
-                {editable && <Button type="submit" icon={<Save />} disabled={save.isPending || plan.unknown > 0 || !doorOk}>{detail ? 'Save model' : 'Add model'}</Button>}
-            </ModalActions>
+            </EditorActions>
         </ModalBody>
     );
 };
