@@ -1,11 +1,14 @@
 import { useSession } from '#/auth/session';
 
 /**
- * The admin API. Empty means the panel's own origin, which is how it is deployed (the panel's
- * site proxies `/api` to Turbo) and how it runs in development (Vite proxies it the same way).
- * Set `VITE_API_URL` only when the API lives somewhere else.
+ * Where Turbo's web host is. Empty means the panel's own origin, which is how it is deployed (the
+ * panel's site proxies `/api/admin` to Turbo) and how it runs in development (Vite proxies it the
+ * same way). Set `VITE_API_URL` only when the host lives somewhere else.
  */
-export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
+/** The admin API on that host: every path the panel calls is under it. */
+export const ADMIN_API = `${API_URL}/api/admin`;
 
 export class ApiError extends Error {
     readonly status: number;
@@ -24,7 +27,7 @@ export const MESSAGES: Record<number, string> = {
     401: 'Your session has ended. Sign in again.',
     403: 'You do not have access to the admin panel.',
     // An upload over its limit says which; a bare 413 is most often the site's nginx, set lower than that.
-    413: 'That is too large to send. If the site\'s nginx refused it, raise client_max_body_size in its /api/ block, as scripts/ploi/nginx.conf has it.',
+    413: 'That is too large to send. If the site\'s nginx refused it, raise client_max_body_size in its /api/admin/ block, as scripts/ploi/nginx.conf has it.',
     429: 'Too many attempts. Wait a minute and try again.',
     500: 'The server ran into a problem. It is in the server log.',
 };
@@ -58,7 +61,7 @@ export const api = async <T>(path: string, init: RequestInit = {}): Promise<T> =
     let response: Response;
 
     try {
-        response = await fetch(`${API_URL}/api${path}`, { ...init, headers });
+        response = await fetch(`${ADMIN_API}${path}`, { ...init, headers });
     } catch {
         throw new ApiError(0, 'Cannot reach the admin API. Is the server running with Turbo:Admin:Enabled?');
     }
@@ -140,7 +143,7 @@ export const apiBlob = async (path: string, body?: unknown): Promise<Blob> => {
 
     try {
         // With a body, it is POSTed as JSON: a file the server makes from what is asked (a plugin package).
-        response = await fetch(`${API_URL}/api${path}`, {
+        response = await fetch(`${ADMIN_API}${path}`, {
             ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
             headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         });

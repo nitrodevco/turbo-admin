@@ -128,7 +128,8 @@ only add more while signed in.
    }
    ```
 
-   It listens on `http://127.0.0.1:8090`. Its `PanelUrl` defaults to `http://localhost:5173`, the
+   Turbo's web host listens on `http://127.0.0.1:8090` (`Turbo:WebApi:Url`) and serves the admin
+   API under `/api/admin`. `PanelUrl` defaults to `http://localhost:5173`, the
    address the panel's dev server runs at.
 
 2. **Give yourself access** at the server console, then start Turbo:
@@ -148,7 +149,7 @@ only add more while signed in.
    yarn dev
    ```
 
-   The dev server proxies `/api` to Turbo, just as the deployed site does.
+   The dev server proxies `/api` to Turbo; the deployed site passes on `/api/admin` only.
 
 4. **Open the setup link** from step 2 (`http://localhost:5173/setup#token=...`) and make your
    passkey. Passkeys work on `localhost` without HTTPS.
@@ -156,7 +157,7 @@ only add more while signed in.
 ## Deploying on its own subdomain (Ploi)
 
 The panel is a static site on its own subdomain, for example `admin.example.com`. Its nginx
-serves the built files and proxies `/api` to Turbo, so the browser only ever talks to that one
+serves the built files and proxies `/api/admin` to Turbo, so the browser only ever talks to that one
 address. That means no cross-origin requests, and passkeys are bound to that domain.
 
 1. **Create the site** in Ploi for `admin.example.com`, from this repository, and issue a
@@ -174,7 +175,7 @@ address. That means no cross-origin requests, and passkeys are bound to that dom
 
 3. **nginx** (Site > Manage > Edit NGINX configuration): copy in
    [`scripts/ploi/nginx.conf`](scripts/ploi/nginx.conf). Set `root` to the site's `dist`
-   folder, and the `/api/` proxy to where Turbo listens. Behind Cloudflare, also restore the
+   folder, and the `/api/admin/` proxy to where Turbo listens. Behind Cloudflare, also restore the
    real client address as that file shows, or every staff member shares one rate limit.
 
 4. **The Turbo site's Environment tab:**
@@ -202,7 +203,8 @@ address. That means no cross-origin requests, and passkeys are bound to that dom
 **Changing the panel's domain** later means everyone needs a new passkey, because each passkey
 belongs to one domain. Send setup links for that.
 
-To serve the API from a different origin instead, build with `VITE_API_URL` set to it (see
+To serve the API from a different origin instead, build with `VITE_API_URL` set to that origin
+(the panel adds `/api/admin` itself; see
 `.env.example`), and keep `TURBO_ADMIN_PANEL_URL` pointing at the panel.
 
 ## Scripts

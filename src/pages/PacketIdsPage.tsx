@@ -242,7 +242,7 @@ export const PacketIdsPage = () => {
                         >
                             <div className="flex flex-col gap-4 p-4">
                                 {status.buildTokenConfigured
-                                    ? <SuccessNotice>A client build can fetch the ids from /api/client-build/manifest with the build token.</SuccessNotice>
+                                    ? <SuccessNotice>A client build can fetch the ids from /api/admin/client-build/manifest with the build token.</SuccessNotice>
                                     : <WarningNotice>No build token is set, so no client build can fetch the ids: the client is built with the ids committed in its repository.</WarningNotice>}
                                 <BuildToken set={status.buildTokenConfigured} disabled={!canManage} />
                                 <SecretField

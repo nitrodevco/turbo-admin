@@ -4,7 +4,7 @@ import { create } from 'zustand';
 
 import { useSession } from '#/auth/session';
 
-import { API_URL } from './client';
+import { ADMIN_API } from './client';
 import type { MeResponse } from './types';
 
 /** How often a page asks again while the live stream is up: for what no change is sent about. */
@@ -154,7 +154,7 @@ export const useLiveUpdates = () => {
 
             while (!stop.signal.aborted) {
                 try {
-                    const response = await fetch(`${API_URL}/api/live`, {
+                    const response = await fetch(`${ADMIN_API}/live`, {
                         headers: { Authorization: `Bearer ${token}` },
                         signal: stop.signal,
                     });

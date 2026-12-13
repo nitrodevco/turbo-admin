@@ -55,7 +55,7 @@ const KINDS: Record<SearchKind, { label: string; many: string; icon: ReactNode; 
 /**
  * The search, opened with Ctrl K (Cmd K), `/` or a page header's search button. Before anything is
  * typed: the players and rooms opened lately, and every page. Then the pages by name, an id as
- * that room or player, what the server finds (`/api/search`: players, rooms, catalog pages,
+ * that room or player, what the server finds (`/api/admin/search`: players, rooms, catalog pages,
  * furniture, texts and product data, each only for those who may open it) and the console's
  * commands. The arrow keys pick a hit and Enter opens it.
  */

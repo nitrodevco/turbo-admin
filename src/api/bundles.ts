@@ -2,7 +2,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 
 import { useSession } from '#/auth/session';
 
-import { api, API_URL, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
+import { ADMIN_API, api, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
 import { useMe } from './queries';
 
 /**
@@ -530,7 +530,7 @@ const send = async (path: string, init: RequestInit) => {
     let response: Response;
 
     try {
-        response = await fetch(`${API_URL}/api${path}`, { ...init, headers });
+        response = await fetch(`${ADMIN_API}${path}`, { ...init, headers });
     } catch {
         throw new ApiError(0, 'Cannot reach the admin API. Is the server running with Turbo:Admin:Enabled?');
     }
