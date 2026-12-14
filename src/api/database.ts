@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveFile } from '#/lib/download';
+
 import { api, apiBlob, post, remove } from './client';
 
 /** A table of the database to back up. */
@@ -59,18 +61,6 @@ export const useDeleteDatabaseBackup = () => {
     });
 };
 
-/**
- * Saves a backup's SQL file. The file needs the session's header, which a plain link can't
- * carry, so it is fetched and handed to the browser as a download.
- */
-export const downloadDatabaseBackup = async (backup: DatabaseBackup) => {
-    const url = URL.createObjectURL(await apiBlob(`/database/backups/${encodeURIComponent(backup.id)}/file`));
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = backup.fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+/** Saves a backup's SQL file. */
+export const downloadDatabaseBackup = async (backup: DatabaseBackup) =>
+    saveFile(await apiBlob(`/database/backups/${encodeURIComponent(backup.id)}/file`), backup.fileName);

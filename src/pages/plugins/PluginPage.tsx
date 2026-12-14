@@ -8,6 +8,7 @@ import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, Button, Checkbox, EmptyState, ErrorNotice, Input, Kv, Labeled, Loading, PageBody, PageHeader, Panel, Select, Stat, Table, Td, Textarea, TextLink, Th, WarningNotice } from '#/components/ui';
+import { saveFile } from '#/lib/download';
 
 type Item = Record<string, unknown>;
 
@@ -141,15 +142,7 @@ const TableBlock = ({ block, context }: { block: PluginBlock; context: Context }
 };
 
 /** A file of the plugin's, saved as the browser saves a download. */
-const save = async (key: string, endpoint: string, name: string) => {
-    const url = URL.createObjectURL(await pluginBlob(key, endpoint));
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
-};
+const save = async (key: string, endpoint: string, name: string) => saveFile(await pluginBlob(key, endpoint), name);
 
 const PluginImage = ({ pluginKey, endpoint }: { pluginKey: string; endpoint: string }) => {
     const [ url, setUrl ] = useState<string | null>(null);

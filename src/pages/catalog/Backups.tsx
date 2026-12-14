@@ -1,16 +1,16 @@
-import { ArchiveRestore, DatabaseBackup, Eraser, Save, Trash2 } from 'lucide-react';
+import { ArchiveRestore, DatabaseBackup, Download, Eraser, FileUp, Save, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 
-import { type CatalogBackup, catalogCalls, type CatalogTree, useCatalogBackups, useCatalogEdit } from '#/api/catalog';
+import { type CatalogBackup, catalogCalls, type CatalogTree, downloadCatalogBackup, useCatalogBackups, useCatalogEdit } from '#/api/catalog';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, Checkbox, EmptyState, ErrorNotice, IconButton, Input, Loading } from '#/components/ui';
+import { Badge, Button, Checkbox, EmptyState, ErrorNotice, FileButton, IconButton, Input, Loading } from '#/components/ui';
 import { formatDateTime } from '#/lib/time';
 
 /** The longest name a backup takes, as the server holds it. */
 const NAME_MAX_LENGTH = 100;
 
-const BackupRow = ({ backup, canManage, busy, onRollback, onDelete }: { backup: CatalogBackup; canManage: boolean; busy: boolean; onRollback: () => void; onDelete: () => void }) => (
+const BackupRow = ({ backup, canManage, busy, downloading, onDownload, onRollback, onDelete }: { backup: CatalogBackup; canManage: boolean; busy: boolean; downloading: boolean; onDownload: () => void; onRollback: () => void; onDelete: () => void }) => (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">
@@ -26,14 +26,19 @@ const BackupRow = ({ backup, canManage, busy, onRollback, onDelete }: { backup: 
         <div className="text-xs text-muted tabular-nums">
             {backup.pages.toLocaleString()} pages · {backup.offers.toLocaleString()} offers · {backup.featuredItems} featured
         </div>
-        {canManage && (
-            <div className="flex items-center gap-1.5">
-                <Button variant="secondary" icon={<ArchiveRestore />} disabled={busy} onClick={onRollback} title="Put the catalog back as this backup has it">
-                    Roll back
-                </Button>
-                <IconButton label={`Delete the backup ${backup.name}`} icon={<Trash2 />} tone="bad" disabled={busy} onClick={onDelete} />
-            </div>
-        )}
+        <div className="flex items-center gap-1.5">
+            <Button variant="secondary" icon={<Download />} disabled={downloading} onClick={onDownload} title={`Save ${backup.fileName}: every row it keeps, as gzipped JSON`}>
+                Download
+            </Button>
+            {canManage && (
+                <>
+                    <Button variant="secondary" icon={<ArchiveRestore />} disabled={busy} onClick={onRollback} title="Put the catalog back as this backup has it">
+                        Roll back
+                    </Button>
+                    <IconButton label={`Delete the backup ${backup.name}`} icon={<Trash2 />} tone="bad" disabled={busy} onClick={onDelete} />
+                </>
+            )}
+        </div>
     </li>
 );
 
@@ -42,7 +47,10 @@ const BackupRow = ({ backup, canManage, busy, onRollback, onDelete }: { backup: 
  * saved when taken. Rolling back puts the catalog back as one is, ids included, as one change that
  * can be undone and goes live when published; what it replaces is backed up first, so a rollback
  * can itself be rolled back after a publish. Limited series stay as they are. Resetting empties
- * the catalog to its root, backed up first in the same way.
+ * the catalog to its root, backed up first in the same way. Restoring from a file does what a
+ * rollback does with a file from this computer: an SQL backup of the catalog's tables or a
+ * backup's downloaded file, whose rows the server reads without running any of it. Anyone who can
+ * see the catalog can download a backup's file, to keep a copy off the server.
  */
 export const Backups = ({ tree }: { tree: CatalogTree }) => {
     const backups = useCatalogBackups();
@@ -50,9 +58,11 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
     const rollback = useCatalogEdit(catalogCalls.rollback);
     const remove = useCatalogEdit(catalogCalls.deleteBackup);
     const reset = useCatalogEdit(catalogCalls.reset);
+    const restore = useCatalogEdit(catalogCalls.restoreFile);
     const [ name, setName ] = useState('');
     const [ removeLimited, setRemoveLimited ] = useState(false);
-    const busy = take.isPending || rollback.isPending || remove.isPending || reset.isPending;
+    const [ downloading, setDownloading ] = useState(false);
+    const busy = take.isPending || rollback.isPending || remove.isPending || reset.isPending || restore.isPending;
     const items = backups.data?.items ?? [];
 
     const doTake = () => take.mutate([ name ], {
@@ -76,6 +86,19 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
         });
     };
 
+    const doRestore = (file: File) => {
+        ask({
+            title: `Restore the catalog from "${file.name}"?`,
+            body: 'Every page, offer and featured item goes back as the file has them; a table it leaves out stays as it is. What is there now is backed up first, and you can undo it. Players get it when you publish.',
+            confirm: 'Restore',
+        }, () => {
+            restore.mutate([ file ], {
+                onSuccess: () => toast(`Restored the catalog from "${file.name}". Publish to put it in front of players.`),
+                onError: toastError,
+            });
+        });
+    };
+
     const doReset = () => {
         ask({
             title: 'Reset the catalog?',
@@ -89,6 +112,11 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
                 onError: toastError,
             });
         });
+    };
+
+    const doDownload = (backup: CatalogBackup) => {
+        setDownloading(true);
+        downloadCatalogBackup(backup).catch(toastError).finally(() => setDownloading(false));
     };
 
     const doDelete = (backup: CatalogBackup) => {
@@ -124,6 +152,23 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
                 </form>
             )}
 
+            {tree.canManage && (
+                <div className="card flex flex-wrap items-center gap-3 p-3">
+                    <div className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                            <FileUp className="size-4 text-accent" />
+                            Restore from a file
+                        </span>
+                        <p className="text-xs text-muted">
+                            An SQL backup from this computer (the Database page's, mysqldump's or phpMyAdmin's, gzipped or not), or a backup's downloaded file. Only the rows of the catalog's tables are read, and none of the file is run. It is one change you can undo, and goes live when you publish.
+                        </p>
+                    </div>
+                    <FileButton accept=".sql,.gz,application/sql,application/gzip" icon={<Upload />} busy={busy} title="Choose an .sql, .sql.gz or .json.gz file" onFile={doRestore}>
+                        {restore.isPending ? 'Restoring…' : 'Choose a file'}
+                    </FileButton>
+                </div>
+            )}
+
             {backups.error && <ErrorNotice error={backups.error} />}
             {backups.isPending && <Loading />}
             {backups.data && items.length === 0 && (
@@ -137,6 +182,8 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
                             backup={backup}
                             canManage={tree.canManage}
                             busy={busy}
+                            downloading={downloading}
+                            onDownload={() => doDownload(backup)}
                             onRollback={() => doRollback(backup)}
                             onDelete={() => doDelete(backup)}
                         />

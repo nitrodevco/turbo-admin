@@ -1,5 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveFile } from '#/lib/download';
+
 import { type AssetJob, postForm } from './bundles';
 import { api, apiBlob, post, put, remove } from './client';
 
@@ -222,21 +224,9 @@ export const usePluginUninstallPlan = (key: string) => useQuery({
 export const useUninstallPlugin = () => usePluginAction(({ key, mode, confirm }: { key: string; mode: PluginUninstallMode; confirm: string }) =>
     post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/uninstall`, { mode, confirm }));
 
-/**
- * Saves the plugin's tables as SQL. The file needs the session's header, which a plain link can't
- * carry, so it is fetched and handed to the browser as a download.
- */
-export const downloadPluginData = async (key: string) => {
-    const url = URL.createObjectURL(await apiBlob(`/plugins/${encodeURIComponent(key)}/export`));
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `${key}-tables.sql`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+/** Saves the plugin's tables as SQL. */
+export const downloadPluginData = async (key: string) =>
+    saveFile(await apiBlob(`/plugins/${encodeURIComponent(key)}/export`), `${key}-tables.sql`);
 
 /** A link action; the list (and the job it started) is read again whatever came of it. */
 const useSourceAction = <T>(run: (input: T) => Promise<PluginSourceActionResponse>) => {

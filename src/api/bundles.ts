@@ -1,8 +1,9 @@
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession } from '#/auth/session';
+import { saveFile } from '#/lib/download';
 
-import { ADMIN_API, api, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
+import { ADMIN_API, answerFrom, api, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
 import { useMe } from './queries';
 
 /**
@@ -541,12 +542,13 @@ const send = async (path: string, init: RequestInit) => {
     return response;
 };
 
-/** Sends a form with files as the signed-in player; the browser sets its boundary. A 204 answers nothing. */
-export const postForm = async <T>(path: string, form: FormData) => {
-    const response = await send(path, { method: 'POST', body: form });
-
-    return (response.status === 204 ? undefined : await response.json()) as T;
-};
+/**
+ * Sends a form with files as the signed-in player; the browser sets its boundary. It answers as
+ * `api` does: nothing for a 204, and for work that outlasts the request, the job's answer once it
+ * is done.
+ */
+export const postForm = async <T>(path: string, form: FormData) =>
+    answerFrom<T>(await send(path, { method: 'POST', body: form }));
 
 /** A gamedata file an upload was found to be, by what it holds. */
 export type GamedataFileKind = 'furnidata' | 'productdata' | 'figuredata' | 'figuremap' | 'effectmap' | 'texts' | 'variables';
@@ -663,21 +665,11 @@ export const useRelist = () => {
     });
 };
 
-/**
- * Saves a bundle's `.nitro` file. The file needs the session's header, which a plain link can't
- * carry, so it is fetched and handed to the browser as a download.
- */
+/** Saves a bundle's `.nitro` file. */
 export const downloadBundle = async (kind: BundleKind, name: string) => {
     const response = await send(bundleFilePath(kind, name), {});
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
 
-    link.href = url;
-    link.download = isBundleKind(kind) ? `${name}.nitro` : name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(await response.blob(), isBundleKind(kind) ? `${name}.nitro` : name);
 };
 
 const TARGETS_KEY = [ 'assets', 'targets' ];

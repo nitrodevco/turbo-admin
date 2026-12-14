@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveFile } from '#/lib/download';
+
 import { postForm } from './bundles';
-import { api, post, put, remove } from './client';
+import { api, apiBlob, post, put, remove } from './client';
 
 /**
  * Which catalogs show a page. Both catalogs are cut from the one tree: a page shown in one brings
@@ -601,6 +603,8 @@ export interface CatalogBackup {
     offers: number;
     products: number;
     featuredItems: number;
+    /** What its file downloads as: gzipped JSON of every row it keeps. */
+    fileName: string;
 }
 
 /** The layout of the page the catalogue opens on. */
@@ -616,6 +620,10 @@ export const useCatalogBackups = () => useQuery({
     queryKey: [ 'catalog', 'backups' ],
     queryFn: () => api<{ items: CatalogBackup[] }>('/catalog/backups'),
 });
+
+/** Saves a backup's file, to keep a copy off the server. */
+export const downloadCatalogBackup = async (backup: CatalogBackup) =>
+    saveFile(await apiBlob(`/catalog/backups/${backup.id}/file`), backup.fileName);
 
 export const useUnoffered = (query: UnofferedQuery) => useQuery({
     queryKey: [ 'catalog', 'audit', 'unoffered', query ],
@@ -691,6 +699,14 @@ export const catalogCalls = {
     backup: (name: string) => post<Saved>('/catalog/backups', { name }),
     rollback: (backupId: number) => post<CatalogHistory>(`/catalog/backups/${backupId}/rollback`),
     deleteBackup: (backupId: number) => remove<Saved>(`/catalog/backups/${backupId}`),
+    /** Puts the catalog back as a file from this computer has it: an SQL backup, or a backup's downloaded file. */
+    restoreFile: (file: File) => {
+        const form = new FormData();
+
+        form.append('file', file);
+
+        return postForm<CatalogHistory>('/catalog/backups/restore', form);
+    },
     reset: (removeLimited: boolean) => post<CatalogHistory>('/catalog/reset', { removeLimited }),
     previewGenerate: (request: GenerateRequest) => post<GeneratePlan>('/catalog/generate/preview', request),
     generate: (request: GenerateRequest) => post<GenerateResult>('/catalog/generate', request),

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveFile } from '#/lib/download';
+
 import { postForm } from './bundles';
 import { api, apiBlob, post, put, remove } from './client';
 import type { VariableSearchResult } from './gamedata';
@@ -223,17 +225,8 @@ export interface PluginPackageRequest {
 }
 
 /** Makes a data plugin of `key` as this hotel has it, and hands the zip to the browser. */
-export const downloadPluginPackage = async (key: string, request: PluginPackageRequest) => {
-    const url = URL.createObjectURL(await apiBlob(`/plugins/${encodeURIComponent(key)}/package`, request));
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `${request.key}-${request.version}.zip`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+export const downloadPluginPackage = async (key: string, request: PluginPackageRequest) =>
+    saveFile(await apiBlob(`/plugins/${encodeURIComponent(key)}/package`, request), `${request.key}-${request.version}.zip`);
 
 /**
  * A skin set: many library bitmaps replaced (a url each) or given back (null) in one change, for the

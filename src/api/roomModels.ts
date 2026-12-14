@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { saveFile } from '#/lib/download';
 import { type ListOrder, orderParams } from '#/lib/sort';
 
 import { api, post, put, remove } from './client';
@@ -108,15 +109,8 @@ export const importRoomModels = (models: RoomModelInput[], overwrite: boolean) =
 /** Saves the hotel's models as a JSON file, handed to the browser as a download. */
 export const downloadRoomModels = async () => {
     const file = await api<RoomModelFile>('/content/room-models/export');
-    const url = URL.createObjectURL(new Blob([ JSON.stringify(file, null, 2) ], { type: 'application/json' }));
-    const link = document.createElement('a');
 
-    link.href = url;
-    link.download = 'room-models.json';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(new Blob([ JSON.stringify(file, null, 2) ], { type: 'application/json' }), 'room-models.json');
 
     return file.models.length;
 };

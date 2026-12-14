@@ -11,6 +11,7 @@ import { SearchInput } from '#/components/SearchInput';
 import { Badge, Button, CopyButton, EmptyState, ErrorNotice, FieldLabel, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, SuccessNotice, Switch, Textarea, Thumb } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
+import { saveFile } from '#/lib/download';
 import { plural } from '#/lib/plural';
 import { formatUtc, inputToIso, isoTime, isoToInput } from '#/lib/time';
 
@@ -200,14 +201,7 @@ const Generator = ({ onDone }: { onDone: () => void }) => {
         if (name !== undefined) setFurnitureName(name);
     };
 
-    const download = () => {
-        const link = document.createElement('a');
-
-        link.href = URL.createObjectURL(new Blob([ `${codes}\n` ], { type: 'text/plain' }));
-        link.download = `vouchers-${prefix.toLowerCase() || 'batch'}.txt`;
-        link.click();
-        URL.revokeObjectURL(link.href);
-    };
+    const download = () => saveFile(new Blob([ `${codes}\n` ], { type: 'text/plain' }), `vouchers-${prefix.toLowerCase() || 'batch'}.txt`);
 
     if (generate.data)
         return (

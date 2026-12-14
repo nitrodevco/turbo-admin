@@ -75,6 +75,14 @@ export const api = async <T>(path: string, init: RequestInit = {}): Promise<T> =
         throw new ApiError(response.status, answer.message ?? MESSAGES[response.status] ?? `The server answered ${response.status}.`, answer.body);
     }
 
+    return answerFrom<T>(response);
+};
+
+/**
+ * What an admin API response that succeeded answers: nothing for a 204; for a 202, work that
+ * outlasted its request, what the job answers once it is done; otherwise its JSON.
+ */
+export const answerFrom = async <T>(response: Response): Promise<T> => {
     if (response.status === 204)
         return undefined as T;
 
