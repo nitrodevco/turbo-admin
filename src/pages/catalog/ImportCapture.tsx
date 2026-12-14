@@ -2,13 +2,14 @@ import { useMutation } from '@tanstack/react-query';
 import { Download, FileUp, Hammer, ImageOff, Layers, Sparkles, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
-import { catalogCalls, type CatalogTree, type ImportPageChange, type ImportPlan, type LogImportPlan, useCatalogEdit } from '#/api/catalog';
+import { catalogCalls, type CatalogTree, type ImportFeatured, type ImportPageChange, type ImportPlan, type ImportPlans, useCatalogEdit } from '#/api/catalog';
 import { useFetchCatalogPictures } from '#/api/catalogImages';
 import { ask } from '#/components/confirm';
 import { celebrate, toast, toastError } from '#/components/toast';
 import { Button, EmptyState, ErrorNotice, IconTile, Label, Segmented, Stat, Switch } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
+import { formatDateTime } from '#/lib/time';
 
 const ACTIONS: Record<ImportPageChange['action'], { label: string; tone: string }> = {
     add: { label: 'add', tone: 'bg-accent-soft text-accent' },
@@ -33,10 +34,7 @@ const LOG_ACCEPT = '.txt,.log,text/plain';
 
 const FILE_INPUT = 'text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-1.5 file:text-xs';
 
-/** A JSON capture is of the Builders Club alone. */
-const asLogPlan = (plan: ImportPlan): LogImportPlan => ({ normal: null, buildersClub: plan, changes: plan.changes });
-
-const plansOf = (data: LogImportPlan) => [ data.normal, data.buildersClub ].filter((x): x is ImportPlan => x !== null);
+const plansOf = (data: ImportPlans) => [ data.normal, data.buildersClub ].filter((x): x is ImportPlan => x !== null);
 
 /** A page of the plan, indented by how deep it sits under the tree the catalogue is taken into. */
 const PageRow = ({ page, top }: { page: ImportPageChange; top: number }) => {
@@ -48,11 +46,11 @@ const PageRow = ({ page, top }: { page: ImportPageChange; top: number }) => {
             <span className={cx('w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-medium', action.tone)}>{action.label}</span>
             <span className="min-w-0 flex-1 truncate">{page.title}<span className="ml-2 font-mono text-2xs text-muted">{page.name}</span></span>
             {page.fields.length > 0 && <span className="font-mono text-2xs text-muted">{page.fields.join(', ')}</span>}
-            {(page.offersAdded > 0 || page.offersChanged > 0) && (
-                <span className="text-2xs text-muted tabular-nums">
-                    {page.offersAdded > 0 && `+${page.offersAdded}`}
-                    {page.offersAdded > 0 && page.offersChanged > 0 && ' '}
-                    {page.offersChanged > 0 && `~${page.offersChanged}`}
+            {(page.offersAdded > 0 || page.offersChanged > 0 || page.offersMoved > 0) && (
+                <span className="flex gap-1.5 text-2xs text-muted tabular-nums">
+                    {page.offersAdded > 0 && <span title="Offers added">+{page.offersAdded}</span>}
+                    {page.offersChanged > 0 && <span title="Offers changed">~{page.offersChanged}</span>}
+                    {page.offersMoved > 0 && <span title="Offers moved here from another page">→{page.offersMoved}</span>}
                 </span>
             )}
         </li>
@@ -104,12 +102,13 @@ const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean })
     return (
         <section className="flex min-w-0 flex-col gap-3">
             <h3 className="text-sm font-semibold">{CATALOGS[plan.catalog]}</h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">
                 {[
                     { label: 'Pages added', value: added },
                     { label: 'Pages changed', value: updated },
                     { label: 'Offers added', value: plan.offersAdded },
                     { label: 'Offers changed', value: plan.offersChanged },
+                    { label: 'Offers moved', value: plan.offersMoved },
                     { label: 'Left out', value: plan.skipped.length },
                 ].map(x => <Stat key={x.label} label={x.label} value={x.value.toLocaleString()} compact />)}
             </div>
@@ -156,6 +155,45 @@ const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean })
     );
 };
 
+/** Habbo's featured items as they replace this hotel's: each with what it opens and when it ends, and what was left out and why. */
+const FeaturedView = ({ featured }: { featured: ImportFeatured }) => (
+    <section className="flex min-w-0 flex-col gap-3">
+        <h3 className="text-sm font-semibold">Front page</h3>
+        <p className="text-xs text-muted">
+            {featured.items.length === 0
+                ? 'None of Habbo\'s featured items can be taken in, so this hotel\'s stay as they are.'
+                : featured.changes
+                    ? `Habbo's ${plural(featured.items.length, 'featured item')} replace this hotel's, each ending when Habbo's does.`
+                    : 'The featured items here are Habbo\'s already.'}
+        </p>
+        {featured.items.length > 0 && (
+            <ul className="card flex flex-col p-1.5">
+                {featured.items.map(x => (
+                    <li key={x.position} className="flex min-h-8 flex-wrap items-center gap-x-2 rounded-lg px-2 py-1 text-ui hover:bg-subtle">
+                        <span className="w-5 shrink-0 text-xs text-muted tabular-nums">{x.position}</span>
+                        <span className="min-w-0 flex-1 truncate">{x.title}<span className="ml-2 font-mono text-2xs text-muted">{x.type} {x.value}</span></span>
+                        <span className="text-2xs text-muted">{x.expiresAtUtc ? `until ${formatDateTime(x.expiresAtUtc)}` : 'no end'}</span>
+                        {x.note && <span className="basis-full pl-7 text-2xs text-muted">{x.note}</span>}
+                    </li>
+                ))}
+            </ul>
+        )}
+        {featured.skipped.length > 0 && (
+            <details className="card">
+                <summary className="cursor-pointer px-3 py-2 text-xs text-muted">Left out: {featured.skipped.length.toLocaleString()}</summary>
+                <ul className="px-3 pb-2 text-xs">
+                    {featured.skipped.map(x => (
+                        <li key={`${x.what}-${x.reason}`} className="flex gap-2 py-0.5">
+                            <span className="min-w-0 flex-1 truncate">{x.what}</span>
+                            <span className="text-muted">{x.reason}</span>
+                        </li>
+                    ))}
+                </ul>
+            </details>
+        )}
+    </section>
+);
+
 const LogInput = ({ label, file, onPick }: { label: string; file: File | null; onPick: (file: File | null) => void }) => (
     <section className="flex flex-col gap-1.5">
         <Label as="h3">{label}</Label>
@@ -167,8 +205,9 @@ const LogInput = ({ label, file, onPick }: { label: string; file: File | null; o
 /**
  * Taking Habbo's catalogues in from what its client was sent: packet logs of the normal
  * catalogue, the Builders Club, or both (its index and each page opened), or a JSON capture of
- * the Builders Club. Planned first - the pages and offers to add and bring in line, and what is
- * left out and why - and nothing changes until it is imported, as one step to undo.
+ * either or both. Planned first - the pages and offers to add, bring in line and move, the
+ * featured items, and what is left out and why - and nothing changes until it is imported, as
+ * one step to undo. Nothing is deleted.
  */
 export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
     const [ source, setSource ] = useState<Source>('logs');
@@ -179,7 +218,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
     const [ takeOthersOut, setTakeOthersOut ] = useState(false);
     const [ publish, setPublish ] = useState(true);
 
-    const call = async (logs: boolean, apply: boolean): Promise<LogImportPlan> => {
+    const call = (logs: boolean, apply: boolean): Promise<ImportPlans> => {
         if (logs) {
             const request = { normal: normalLog, buildersClub: buildersLog, takeOthersOut, publish };
 
@@ -188,7 +227,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
 
         const request = { capture: capture?.json ?? null, takeOthersOut, publish };
 
-        return asLogPlan(await (apply ? catalogCalls.importCapture(request) : catalogCalls.previewImport(request)));
+        return apply ? catalogCalls.importCapture(request) : catalogCalls.previewImport(request);
     };
 
     const plan = useMutation({ mutationFn: () => call(source === 'logs', false) });
@@ -230,16 +269,18 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
         const plans = data ? plansOf(data) : [];
         const offersAdded = plans.reduce((sum, x) => sum + x.offersAdded, 0);
         const offersChanged = plans.reduce((sum, x) => sum + x.offersChanged, 0);
+        const offersMoved = plans.reduce((sum, x) => sum + x.offersMoved, 0);
+        const featured = data?.featured?.changes ? ` The front page's featured items become Habbo's ${data.featured.items.length}.` : '';
 
         ask({
             title: plans.length > 1 ? 'Import both catalogues?' : `Import the ${plans[0]?.catalog === 'NORMAL' ? 'normal' : 'Builders Club'} catalogue?`,
-            body: `${offersAdded.toLocaleString()} offers added and ${offersChanged.toLocaleString()} changed, as one step to undo.${publish ? ' It goes live as soon as it is saved.' : ' Nothing goes live until you publish.'}`,
+            body: `${offersAdded.toLocaleString()} offers added, ${offersChanged.toLocaleString()} changed and ${offersMoved.toLocaleString()} moved, as one step to undo; nothing is deleted.${featured}${publish ? ' It goes live as soon as it is saved.' : ' Nothing goes live until you publish.'}`,
             confirm: 'Import',
         }, () => {
             run.mutate([], {
                 onSuccess: (result) => {
                     const done = plansOf(result);
-                    const saved = done.some(x => x.saved);
+                    const saved = done.some(x => x.saved) || !!result.featured?.changes;
                     const pages = done.reduce((sum, x) => sum + x.pages.filter(p => p.action === 'add').length, 0);
                     const offers = done.reduce((sum, x) => sum + x.offersAdded, 0);
 
@@ -277,14 +318,15 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
 
                 {source === 'capture' && (
                     <section className="flex flex-col gap-1.5">
-                        <Label as="h3">Builders Club capture</Label>
+                        <Label as="h3">Capture</Label>
+                        <p className="text-xs leading-relaxed text-muted">A JSON capture of Habbo's normal catalogue, its Builders Club, or both, as QX's Catalog Capture script writes it.</p>
                         <input type="file" accept=".json,application/json" aria-label="Capture file" onChange={event => void pickCapture(event.target.files?.[0])} className={FILE_INPUT} />
                         {capture && <span className="font-mono text-2xs text-muted">{capture.name}</span>}
                         {readError && <span className="text-xs text-warn">{readError}</span>}
                     </section>
                 )}
 
-                <Switch label="Take the other pages out" hint="Pages here the capture doesn't have leave its catalogue: out of the Builders Club, or hidden in the normal one. Off, they stay." checked={takeOthersOut} onChange={changeTakeOthersOut} />
+                <Switch label="Take the other pages out" hint="Pages here the capture doesn't have leave its catalogue: out of the Builders Club, or hidden in the normal one, and what the capture sells elsewhere moves off them. Off, they stay. Nothing is deleted either way." checked={takeOthersOut} onChange={changeTakeOthersOut} />
                 <Switch label="Publish when imported" hint="Reloads the catalogue and tells every client online." checked={publish} onChange={setPublish} />
 
                 {plan.error && <ErrorNotice error={plan.error} />}
@@ -300,6 +342,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                     </EmptyState>
                 )}
                 {data && plansOf(data).map(x => <PlanView key={x.catalog} plan={x} canManage={tree.canManage} />)}
+                {data?.featured && <FeaturedView featured={data.featured} />}
                 {data && tree.canManage && data.changes && (
                     <div className="save-bar flex flex-wrap items-center gap-3 p-3">
                         <span className="mr-auto text-xs text-muted">{publish ? 'Live as soon as it is saved.' : 'Nothing goes live until you publish.'}</span>

@@ -528,7 +528,7 @@ export interface GenerateResult {
     unpublishedChanges: number;
 }
 
-/** A Builders Club catalogue to take in from a capture of Habbo's: its index and every page, as its client was sent them. */
+/** Habbo's catalogues to take in from a JSON capture of its client: the normal catalogue's index and pages, the Builders Club's, or both. */
 export interface ImportRequest {
     capture: unknown;
     takeOthersOut: boolean;
@@ -543,11 +543,34 @@ export interface LogImportRequest {
     publish: boolean;
 }
 
-/** What importing the packet logs would do, or did; null for a catalogue no log was given for. */
-export interface LogImportPlan {
+/**
+ * What importing a capture or the packet logs would do, or did, to each catalogue: null for one
+ * it had nothing of. `featured` is the front page's featured items as Habbo's replace them, null
+ * when it brought none (this hotel's stay).
+ */
+export interface ImportPlans {
     normal: ImportPlan | null;
     buildersClub: ImportPlan | null;
+    featured: ImportFeatured | null;
     changes: boolean;
+}
+
+/** Habbo's featured items as they replace this hotel's, what was left out and why, and whether they differ from the ones saved now. */
+export interface ImportFeatured {
+    items: ImportFeaturedItem[];
+    skipped: ImportSkip[];
+    changes: boolean;
+}
+
+/** A featured item to save; `note` says how a link to one of Habbo's offers became this one. */
+export interface ImportFeaturedItem {
+    position: number;
+    title: string;
+    image: string;
+    type: FeaturedLinkType;
+    value: string;
+    expiresAtUtc: string | null;
+    note: string | null;
 }
 
 /** A page of the capture and what happens to it; `out` is a page here taken out of that catalogue. */
@@ -560,6 +583,8 @@ export interface ImportPageChange {
     fields: string[];
     offersAdded: number;
     offersChanged: number;
+    /** Offers of another page here moved onto it, where the capture has them now. */
+    offersMoved: number;
 }
 
 /** Part of the capture left out, and why. */
@@ -577,6 +602,7 @@ export interface ImportPlan {
     pagesTakenOut: ImportPageChange[];
     offersAdded: number;
     offersChanged: number;
+    offersMoved: number;
     offersKept: number;
     offersUnchanged: number;
     skipped: ImportSkip[];
@@ -710,17 +736,20 @@ export const catalogCalls = {
     reset: (removeLimited: boolean) => post<CatalogHistory>('/catalog/reset', { removeLimited }),
     previewGenerate: (request: GenerateRequest) => post<GeneratePlan>('/catalog/generate/preview', request),
     generate: (request: GenerateRequest) => post<GenerateResult>('/catalog/generate', request),
-    previewImport: (request: ImportRequest) => post<ImportPlan>('/catalog/import/preview', request),
-    importCapture: (request: ImportRequest) => post<ImportPlan>('/catalog/import', request),
-    previewLogImport: (request: LogImportRequest) => postForm<LogImportPlan>('/catalog/import/logs/preview', logForm(request)),
-    importLogs: (request: LogImportRequest) => postForm<LogImportPlan>('/catalog/import/logs', logForm(request)),
+    previewImport: (request: ImportRequest) => post<ImportPlans>('/catalog/import/preview', request),
+    importCapture: (request: ImportRequest) => post<ImportPlans>('/catalog/import', request),
+    previewLogImport: (request: LogImportRequest) => postForm<ImportPlans>('/catalog/import/logs/preview', logForm(request)),
+    importLogs: (request: LogImportRequest) => postForm<ImportPlans>('/catalog/import/logs', logForm(request)),
 };
 
 const logForm = (request: LogImportRequest) => {
     const form = new FormData();
 
-    if (request.normal)
+    if (request.normal) {
         form.append('normal', request.normal);
+        // A log says nothing of when its packets came: a featured item's end is counted from when it was saved.
+        form.append('normalSavedAt', String(request.normal.lastModified));
+    }
 
     if (request.buildersClub)
         form.append('buildersClub', request.buildersClub);
