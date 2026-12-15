@@ -475,59 +475,6 @@ export interface BulkResult {
     failures: { key: string; error: string }[];
 }
 
-/** The tabs a generated catalog can have. */
-export type GenerateSection = 'front' | 'club' | 'furni' | 'wired' | 'pets' | 'extras' | 'rares' | 'groups' | 'builders';
-
-export type GenerateMode = 'replace' | 'alongside';
-
-export interface GeneratePageEdit {
-    key: string;
-    title: string | null;
-    icon: number | null;
-    skip: boolean;
-}
-
-export interface GenerateRequest {
-    mode: GenerateMode;
-    sections: GenerateSection[];
-    reuseOffers: boolean;
-    maxPerPage: number;
-    costCredits: number;
-    costCurrency: number;
-    currencyTypeId: number | null;
-    edits: GeneratePageEdit[];
-}
-
-export interface GeneratedPage {
-    key: string;
-    section: GenerateSection;
-    title: string;
-    name: string | null;
-    icon: number;
-    layout: string;
-    display: PageDisplay;
-    newOffers: number;
-    movedOffers: number;
-    children: GeneratedPage[];
-}
-
-export interface GeneratePlan {
-    tabs: GeneratedPage[];
-    warnings: string[];
-    pages: number;
-    newOffers: number;
-    movedOffers: number;
-    archivedTabs: number;
-}
-
-export interface GenerateResult {
-    pages: number;
-    offersCreated: number;
-    offersMoved: number;
-    pagesMoved: number;
-    unpublishedChanges: number;
-}
-
 /** Habbo's catalogues to take in from a JSON capture of its client: the normal catalogue's index and pages, the Builders Club's, or both. */
 export interface ImportRequest {
     capture: unknown;
@@ -535,16 +482,8 @@ export interface ImportRequest {
     publish: boolean;
 }
 
-/** Habbo's catalogues to take in from packet logs of its client: the normal catalogue's, the Builders Club's, or both. */
-export interface LogImportRequest {
-    normal: File | null;
-    buildersClub: File | null;
-    takeOthersOut: boolean;
-    publish: boolean;
-}
-
 /**
- * What importing a capture or the packet logs would do, or did, to each catalogue: null for one
+ * What importing a capture would do, or did, to each catalogue: null for one
  * it had nothing of. `featured` is the front page's featured items as Habbo's replace them, null
  * when it brought none (this hotel's stay).
  */
@@ -725,7 +664,7 @@ export const catalogCalls = {
     backup: (name: string) => post<Saved>('/catalog/backups', { name }),
     rollback: (backupId: number) => post<CatalogHistory>(`/catalog/backups/${backupId}/rollback`),
     deleteBackup: (backupId: number) => remove<Saved>(`/catalog/backups/${backupId}`),
-    /** Puts the catalog back as a file from this computer has it: an SQL backup, or a backup's downloaded file. */
+    /** Puts the catalog back as a file from this computer has it: a backup's downloaded file. */
     restoreFile: (file: File) => {
         const form = new FormData();
 
@@ -734,30 +673,8 @@ export const catalogCalls = {
         return postForm<CatalogHistory>('/catalog/backups/restore', form);
     },
     reset: (removeLimited: boolean) => post<CatalogHistory>('/catalog/reset', { removeLimited }),
-    previewGenerate: (request: GenerateRequest) => post<GeneratePlan>('/catalog/generate/preview', request),
-    generate: (request: GenerateRequest) => post<GenerateResult>('/catalog/generate', request),
     previewImport: (request: ImportRequest) => post<ImportPlans>('/catalog/import/preview', request),
     importCapture: (request: ImportRequest) => post<ImportPlans>('/catalog/import', request),
-    previewLogImport: (request: LogImportRequest) => postForm<ImportPlans>('/catalog/import/logs/preview', logForm(request)),
-    importLogs: (request: LogImportRequest) => postForm<ImportPlans>('/catalog/import/logs', logForm(request)),
-};
-
-const logForm = (request: LogImportRequest) => {
-    const form = new FormData();
-
-    if (request.normal) {
-        form.append('normal', request.normal);
-        // A log says nothing of when its packets came: a featured item's end is counted from when it was saved.
-        form.append('normalSavedAt', String(request.normal.lastModified));
-    }
-
-    if (request.buildersClub)
-        form.append('buildersClub', request.buildersClub);
-
-    form.append('takeOthersOut', String(request.takeOthersOut));
-    form.append('publish', String(request.publish));
-
-    return form;
 };
 
 /** A catalog edit; the tree and pages are read again once it lands, saved or not. */

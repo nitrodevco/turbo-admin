@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, Copy, EyeOff, PackageSearch, Star, Wand2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, Copy, EyeOff, PackageSearch, Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { type CatalogTree, FRONT_PAGE_LAYOUT, useDuplicates, useUnoffered } from '#/api/catalog';
@@ -36,13 +36,13 @@ interface CatalogHomeProps {
     /** The phone's version: the numbers in one row and the home's cards as a short list of links. */
     compact?: boolean;
     onOpenPage: (id: number) => void;
-    onView: (view: 'missing' | 'duplicates' | 'generate') => void;
+    onView: (view: 'missing' | 'duplicates') => void;
     onCreateFrontPage: () => void;
 }
 
 /**
  * The editor before a page is picked: the catalog at a glance - the front page (or making one), the
- * furni it doesn't sell and the furni it sells twice - and generating a whole new catalog. The tabs
+ * furni it doesn't sell and the furni it sells twice. The tabs
  * are the page tree's, beside it. On a phone it is a short summary above the page tree.
  */
 export const CatalogHome = ({ tree, busy, compact, onOpenPage, onView, onCreateFrontPage }: CatalogHomeProps) => {
@@ -89,7 +89,6 @@ export const CatalogHome = ({ tree, busy, compact, onOpenPage, onView, onCreateF
                         tone={shownDuplicates ? 'warn' : undefined}
                         onClick={() => onView('duplicates')}
                     />
-                    <Shortcut icon={<Wand2 />} label="Generate a catalog" onClick={() => onView('generate')} />
                 </ul>
             </section>
         );
@@ -101,7 +100,7 @@ export const CatalogHome = ({ tree, busy, compact, onOpenPage, onView, onCreateF
                 {stats.map(x => <Stat key={x.label} label={x.label} icon={x.icon} value={x.value.toLocaleString()} compact />)}
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 <Card
                     icon={<Star />}
                     title="Front page"
@@ -126,12 +125,6 @@ export const CatalogHome = ({ tree, busy, compact, onOpenPage, onView, onCreateF
                     tone={shownDuplicates ? 'warn' : undefined}
                     blurb={shownDuplicates ? `${shownDuplicates} of them players can see on more than one page.` : 'Furni sold alone by more than one offer.'}
                     action={<Button variant="secondary" icon={<ArrowRight />} onClick={() => onView('duplicates')}>Look at them</Button>}
-                />
-                <Card
-                    icon={<Wand2 />}
-                    title="Generate a catalog"
-                    blurb="A whole catalog from the hotel's furni, pets, effects and songs."
-                    action={<Button variant="secondary" icon={<ArrowRight />} onClick={() => onView('generate')}>Plan one</Button>}
                 />
             </div>
         </div>

@@ -6,7 +6,7 @@ import { catalogCalls, type CatalogTree, type ImportFeatured, type ImportPageCha
 import { useFetchCatalogPictures } from '#/api/catalogImages';
 import { ask } from '#/components/confirm';
 import { celebrate, toast, toastError } from '#/components/toast';
-import { Button, EmptyState, ErrorNotice, IconTile, Label, Segmented, Stat, Switch } from '#/components/ui';
+import { Button, EmptyState, ErrorNotice, IconTile, Label, Stat, Switch } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { formatDateTime } from '#/lib/time';
@@ -22,15 +22,6 @@ const CATALOGS: Record<ImportPlan['catalog'], string> = {
     NORMAL: 'Normal catalogue',
     BUILDERS_CLUB: 'Builders Club',
 };
-
-type Source = 'logs' | 'capture';
-
-const SOURCES: { value: Source; label: string }[] = [
-    { value: 'logs', label: 'Packet logs' },
-    { value: 'capture', label: 'JSON capture' },
-];
-
-const LOG_ACCEPT = '.txt,.log,text/plain';
 
 const FILE_INPUT = 'text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-1.5 file:text-xs';
 
@@ -194,56 +185,22 @@ const FeaturedView = ({ featured }: { featured: ImportFeatured }) => (
     </section>
 );
 
-const LogInput = ({ label, file, onPick }: { label: string; file: File | null; onPick: (file: File | null) => void }) => (
-    <section className="flex flex-col gap-1.5">
-        <Label as="h3">{label}</Label>
-        <input type="file" accept={LOG_ACCEPT} aria-label={label} onChange={event => onPick(event.target.files?.[0] ?? null)} className={FILE_INPUT} />
-        {file && <span className="font-mono text-2xs text-muted">{file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB</span>}
-    </section>
-);
-
 /**
- * Taking Habbo's catalogues in from what its client was sent: packet logs of the normal
- * catalogue, the Builders Club, or both (its index and each page opened), or a JSON capture of
- * either or both. Planned first - the pages and offers to add, bring in line and move, the
+ * Taking Habbo's catalogues in from what its client was sent: a JSON capture of the normal
+ * catalogue, the Builders Club, or both. Planned first - the pages and offers to add, bring in line and move, the
  * featured items, and what is left out and why - and nothing changes until it is imported, as
  * one step to undo. Nothing is deleted.
  */
 export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
-    const [ source, setSource ] = useState<Source>('logs');
-    const [ normalLog, setNormalLog ] = useState<File | null>(null);
-    const [ buildersLog, setBuildersLog ] = useState<File | null>(null);
     const [ capture, setCapture ] = useState<{ name: string; json: unknown } | null>(null);
     const [ readError, setReadError ] = useState<string | null>(null);
     const [ takeOthersOut, setTakeOthersOut ] = useState(false);
     const [ publish, setPublish ] = useState(true);
 
-    const call = (logs: boolean, apply: boolean): Promise<ImportPlans> => {
-        if (logs) {
-            const request = { normal: normalLog, buildersClub: buildersLog, takeOthersOut, publish };
-
-            return apply ? catalogCalls.importLogs(request) : catalogCalls.previewLogImport(request);
-        }
-
-        const request = { capture: capture?.json ?? null, takeOthersOut, publish };
-
-        return apply ? catalogCalls.importCapture(request) : catalogCalls.previewImport(request);
-    };
-
-    const plan = useMutation({ mutationFn: () => call(source === 'logs', false) });
-    const run = useCatalogEdit(() => call(source === 'logs', true));
+    const request = () => ({ capture: capture?.json ?? null, takeOthersOut, publish });
+    const plan = useMutation({ mutationFn: () => catalogCalls.previewImport(request()) });
+    const run = useCatalogEdit(() => catalogCalls.importCapture(request()));
     const data = plan.data;
-    const ready = source === 'logs' ? !!(normalLog || buildersLog) : !!capture;
-
-    const changeSource = (value: string) => {
-        setSource(value as Source);
-        plan.reset();
-    };
-
-    const pickLog = (set: (file: File | null) => void) => (file: File | null) => {
-        plan.reset();
-        set(file);
-    };
 
     const pickCapture = async (file: File | undefined) => {
         plan.reset();
@@ -306,31 +263,19 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                     </div>
                 </div>
 
-                <Segmented label="Source" value={source} onChange={changeSource} options={SOURCES} />
-
-                {source === 'logs' && (
-                    <>
-                        <p className="text-xs leading-relaxed text-muted">From a packet logger: open the catalogue, then each page to take in, and save the log. Give either catalogue's log, or both; the normal catalogue is made first.</p>
-                        <LogInput label="Normal catalogue log" file={normalLog} onPick={pickLog(setNormalLog)} />
-                        <LogInput label="Builders Club log" file={buildersLog} onPick={pickLog(setBuildersLog)} />
-                    </>
-                )}
-
-                {source === 'capture' && (
-                    <section className="flex flex-col gap-1.5">
-                        <Label as="h3">Capture</Label>
-                        <p className="text-xs leading-relaxed text-muted">A JSON capture of Habbo's normal catalogue, its Builders Club, or both, as QX's Catalog Capture script writes it.</p>
-                        <input type="file" accept=".json,application/json" aria-label="Capture file" onChange={event => void pickCapture(event.target.files?.[0])} className={FILE_INPUT} />
-                        {capture && <span className="font-mono text-2xs text-muted">{capture.name}</span>}
-                        {readError && <span className="text-xs text-warn">{readError}</span>}
-                    </section>
-                )}
+                <section className="flex flex-col gap-1.5">
+                    <Label as="h3">Capture</Label>
+                    <p className="text-xs leading-relaxed text-muted">A JSON capture of Habbo's normal catalogue, its Builders Club, or both, as QX's Catalog Capture script writes it.</p>
+                    <input type="file" accept=".json,application/json" aria-label="Capture file" onChange={event => void pickCapture(event.target.files?.[0])} className={FILE_INPUT} />
+                    {capture && <span className="font-mono text-2xs text-muted">{capture.name}</span>}
+                    {readError && <span className="text-xs text-warn">{readError}</span>}
+                </section>
 
                 <Switch label="Take the other pages out" hint="Pages here the capture doesn't have leave its catalogue: out of the Builders Club, or hidden in the normal one, and what the capture sells elsewhere moves off them. Off, they stay. Nothing is deleted either way." checked={takeOthersOut} onChange={changeTakeOthersOut} />
                 <Switch label="Publish when imported" hint="Reloads the catalogue and tells every client online." checked={publish} onChange={setPublish} />
 
                 {plan.error && <ErrorNotice error={plan.error} />}
-                <Button icon={<Sparkles />} disabled={!ready || plan.isPending} onClick={() => plan.mutate()}>
+                <Button icon={<Sparkles />} disabled={!capture || plan.isPending} onClick={() => plan.mutate()}>
                     {plan.isPending ? 'Planning…' : data ? 'Plan again' : 'Plan it'}
                 </Button>
             </div>
@@ -338,7 +283,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
             <div className="flex min-w-0 flex-col gap-6">
                 {!data && (
                     <EmptyState framed icon={<Layers className="text-accent" />}>
-                        Pick a log or a capture and plan it. Every page shows here with what happens to it, and what is left out and why, before anything is made.
+                        Pick a capture and plan it. Every page shows here with what happens to it, and what is left out and why, before anything is made.
                     </EmptyState>
                 )}
                 {data && plansOf(data).map(x => <PlanView key={x.catalog} plan={x} canManage={tree.canManage} />)}

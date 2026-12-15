@@ -27,7 +27,7 @@ const BackupRow = ({ backup, canManage, busy, downloading, onDownload, onRollbac
             {backup.pages.toLocaleString()} pages · {backup.offers.toLocaleString()} offers · {backup.featuredItems} featured
         </div>
         <div className="flex items-center gap-1.5">
-            <Button variant="secondary" icon={<Download />} disabled={downloading} onClick={onDownload} title={`Save ${backup.fileName}: every row it keeps, as gzipped JSON`}>
+            <Button variant="secondary" icon={<Download />} disabled={downloading} onClick={onDownload} title={`Save ${backup.fileName}: every row it keeps, as JSON`}>
                 Download
             </Button>
             {canManage && (
@@ -48,9 +48,9 @@ const BackupRow = ({ backup, canManage, busy, downloading, onDownload, onRollbac
  * can be undone and goes live when published; what it replaces is backed up first, so a rollback
  * can itself be rolled back after a publish. Limited series stay as they are. Resetting empties
  * the catalog to its root, backed up first in the same way. Restoring from a file does what a
- * rollback does with a file from this computer: an SQL backup of the catalog's tables or a
- * backup's downloaded file, whose rows the server reads without running any of it. Anyone who can
- * see the catalog can download a backup's file, to keep a copy off the server.
+ * rollback does with a file from this computer: a backup's downloaded file, JSON laid out as a
+ * capture of Habbo's catalogue is but with every column of every row. Anyone who can see the
+ * catalog can download a backup's file, to keep a copy off the server.
  */
 export const Backups = ({ tree }: { tree: CatalogTree }) => {
     const backups = useCatalogBackups();
@@ -89,7 +89,7 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
     const doRestore = (file: File) => {
         ask({
             title: `Restore the catalog from "${file.name}"?`,
-            body: 'Every page, offer and featured item goes back as the file has them; a table it leaves out stays as it is. What is there now is backed up first, and you can undo it. Players get it when you publish.',
+            body: 'Every page, offer and featured item goes back as the file has them. What is there now is backed up first, and you can undo it. Players get it when you publish.',
             confirm: 'Restore',
         }, () => {
             restore.mutate([ file ], {
@@ -160,10 +160,10 @@ export const Backups = ({ tree }: { tree: CatalogTree }) => {
                             Restore from a file
                         </span>
                         <p className="text-xs text-muted">
-                            An SQL backup from this computer (the Database page's, mysqldump's or phpMyAdmin's, gzipped or not), or a backup's downloaded file. Only the rows of the catalog's tables are read, and none of the file is run. It is one change you can undo, and goes live when you publish.
+                            A backup's downloaded file from this computer: JSON with the pages as a tree, each with its offers and products, gzipped or not. It is one change you can undo, and goes live when you publish.
                         </p>
                     </div>
-                    <FileButton accept=".sql,.gz,application/sql,application/gzip" icon={<Upload />} busy={busy} title="Choose an .sql, .sql.gz or .json.gz file" onFile={doRestore}>
+                    <FileButton accept=".json,.gz,application/json,application/gzip" icon={<Upload />} busy={busy} title="Choose a .json or .json.gz file" onFile={doRestore}>
                         {restore.isPending ? 'Restoring…' : 'Choose a file'}
                     </FileButton>
                 </div>
