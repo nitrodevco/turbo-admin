@@ -18,7 +18,7 @@ import { HabboDiffers, HabboUpdate, ReviewItem } from './parts';
 /** Habbo's newest texts: what taking them in would change. */
 export const HabboTexts = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
     const version = status.latestTexts;
-    const { data: preview, error } = useTextImportPreview(version !== null);
+    const { data: preview, error } = useTextImportPreview(version?.id ?? null);
     const take = useTextImport();
 
     return (

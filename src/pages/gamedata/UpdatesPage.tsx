@@ -38,11 +38,11 @@ import { type Category, CATEGORY_GROUPS, LIBRARY_CATEGORIES } from './updates';
 
 /** The categories, worked out from the same previews the library and texts pages show; before the gamedata is read, none. */
 const useCategories = (status: GamedataStatus | undefined, canManage: boolean): Category[] => {
-    const furniture = useImportPreview(!!status?.latestRelease);
-    const figures = useFigureImportPreview(!!status?.latestFigures);
-    const products = useProductImportPreview(!!status?.latestProducts);
-    const texts = useTextImportPreview(!!status?.latestTexts);
-    const variables = useHabboVariableUpdate(!!status?.latestVariables);
+    const furniture = useImportPreview(status?.latestRelease?.id ?? null);
+    const figures = useFigureImportPreview(status?.latestFigures?.id ?? null);
+    const products = useProductImportPreview(status?.latestProducts?.id ?? null);
+    const texts = useTextImportPreview(status?.latestTexts?.id ?? null);
+    const variables = useHabboVariableUpdate(status?.latestVariables?.id ?? null);
     const bundles = useSyncPreview(!!status);
     // Chat styles are content, taken from the release of Habbo's HTML client followed: only for those who may see the content.
     const canViewContent = useMe().data?.canViewContent ?? false;
@@ -55,7 +55,8 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
     if (!status)
         return [];
 
-    const unchecked = 'Habbo hasn\'t been checked yet.';
+    const dataNote = (version: object | null | undefined, error: unknown) =>
+        !version ? 'Habbo hasn\'t been checked yet.' : error ? 'What waits couldn\'t be worked out.' : undefined;
 
     const dataCount = (checked: boolean, data: { added: number; updated: number; kept: number } | undefined, extra = 0) =>
         checked && data ? data.added + data.updated + data.kept + extra : null;
@@ -79,7 +80,7 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             label: 'Furniture data',
             group: 'Gamedata',
             count: dataCount(status.latestRelease !== null, furniture.data, furniture.data && furniture.data.filesToRead > 0 && furniture.data.added + furniture.data.updated + furniture.data.kept === 0 ? 1 : 0),
-            note: status.latestRelease ? undefined : unchecked,
+            note: dataNote(status.latestRelease, furniture.error),
             content: <HabboFurniture status={status} defaultOpen />,
         },
         {
@@ -87,7 +88,7 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             label: 'Figure data',
             group: 'Gamedata',
             count: dataCount(status.latestFigures !== null, figures.data),
-            note: status.latestFigures ? undefined : unchecked,
+            note: dataNote(status.latestFigures, figures.error),
             content: <HabboFigures status={status} defaultOpen />,
         },
         {
@@ -95,7 +96,7 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             label: 'Product data',
             group: 'Gamedata',
             count: dataCount(status.latestProducts !== null, products.data),
-            note: status.latestProducts ? undefined : unchecked,
+            note: dataNote(status.latestProducts, products.error),
             content: <HabboProducts status={status} defaultOpen />,
         },
         {
@@ -103,7 +104,7 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             label: 'Texts',
             group: 'Gamedata',
             count: dataCount(status.latestTexts !== null, texts.data),
-            note: status.latestTexts ? undefined : unchecked,
+            note: dataNote(status.latestTexts, texts.error),
             content: <HabboTexts status={status} defaultOpen />,
         },
         {
@@ -111,7 +112,7 @@ const useCategories = (status: GamedataStatus | undefined, canManage: boolean): 
             label: 'Variables',
             group: 'Gamedata',
             count: status.latestVariables && variables.data ? variables.data.items.length : null,
-            note: status.latestVariables ? undefined : unchecked,
+            note: dataNote(status.latestVariables, variables.error),
             content: <HabboVariables status={status} defaultOpen />,
         },
         ...LIBRARY_CATEGORIES.map(bundleCategory),
@@ -286,8 +287,8 @@ export const UpdatesPage = () => {
         return toTab;
 
     const total = categories.reduce((sum, x) => sum + (x.count ?? 0), 0);
-    // Nothing waits once every count is in (a count with a note never comes); until then, not known.
-    const waiting = total > 0 ? total : categories.length > 0 && categories.every(x => x.count !== null || x.note) ? 0 : null;
+    // Nothing waits once every count is in; until then, or with one that couldn't be read, not known.
+    const waiting = total > 0 ? total : categories.length > 0 && categories.every(x => x.count !== null) ? 0 : null;
     const brokenCount = broken?.sources.reduce((sum, source) => sum + source.count, 0) ?? 0;
     const running = job?.status === 'running';
     const release = state.status?.latestRelease;

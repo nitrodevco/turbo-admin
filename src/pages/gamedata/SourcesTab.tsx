@@ -16,6 +16,7 @@ import { fromNow } from '#/lib/time';
 import { ClientBundles, ClientReleases } from './HabboClientDetails';
 import { hashState } from './hashState';
 import { type Category, LIBRARY_CATEGORIES, waitingLink } from './updates';
+import { sumWaiting, type WaitingCount } from './waitingCounts';
 
 /** How a source stands, as its badge says it. */
 interface Status {
@@ -70,15 +71,27 @@ type Waiting = (id: string) => number | null;
 /** A file whose latest hash the hotel hasn't taken in and that holds something to take in. */
 const hashChanged = (file: GamedataFile, waiting: Waiting) => hashState(file.version, waiting(file.id)) === 'new';
 
-const gamedataStatus = (files: GamedataFile[], waiting: Waiting): Status => {
-    if (files.every(x => !x.version))
-        return { label: 'not checked', tone: 'neutral' };
+/** A source's badge, from what waits from it on the From Habbo tab. */
+const waitingBadge = (counts: WaitingCount[], verb: string): Status => {
+    const { state, total } = sumWaiting(counts);
 
-    const changed = files.filter(x => hashChanged(x, waiting)).length;
+    switch (state) {
+        case 'waiting': return { label: `${total.toLocaleString()} ${verb}`, tone: 'amber', title: 'Habbo has these and the hotel hasn\'t: they wait on the From Habbo tab.' };
+        case 'unread': return { label: 'can\'t tell', tone: 'red', title: counts.find(x => x.count === null && x.note)?.note };
+        case 'reading': return { label: 'reading', tone: 'neutral' };
+        case 'none': return { label: 'up to date', tone: 'green' };
+    }
+};
 
-    return changed > 0
-        ? { label: `${changed} new ${changed === 1 ? 'hash' : 'hashes'}`, tone: 'amber', title: 'Habbo lists a hash for these files that the hotel hasn\'t taken in.' }
-        : { label: 'up to date', tone: 'green' };
+/** The categories of the From Habbo tab taken from Habbo's HTML client. */
+const CLIENT_CATEGORIES = [ 'window-templates', 'chat-styles' ];
+
+const gamedataStatus = (files: GamedataFile[], categories: Category[]): Status => {
+    const checked = files.filter(x => x.version).map(x => x.id);
+
+    return checked.length === 0
+        ? { label: 'not checked', tone: 'neutral' }
+        : waitingBadge(categories.filter(x => checked.includes(x.id)), 'to take in');
 };
 
 const libraryStatus = (preview: AssetSyncPreview | undefined, error: unknown): Status => {
@@ -88,9 +101,7 @@ const libraryStatus = (preview: AssetSyncPreview | undefined, error: unknown): S
     if (!preview)
         return { label: 'reading', tone: 'neutral' };
 
-    const pending = preview.kinds.reduce((sum, x) => sum + x.new + x.updated, 0);
-
-    return pending > 0 ? { label: `${pending.toLocaleString()} to download`, tone: 'amber' } : { label: 'up to date', tone: 'green' };
+    return waitingBadge(preview.kinds.map(x => (x.listed ? { count: x.new + x.updated } : { count: null, note: 'One of Habbo\'s lists couldn\'t be read.' })), 'to download');
 };
 
 const environmentStatus = (x: HabboClientEnvironment): Status => {
@@ -114,8 +125,12 @@ const environmentStatus = (x: HabboClientEnvironment): Status => {
         : { label: 'new release', tone: 'amber', title: 'It serves a release not downloaded yet: the next check downloads it.' };
 };
 
-/** The HTML client stands as the environment it is built from does; any check that failed says so first. */
-const htmlClientStatus = (client: HabboClientStatus): Status => {
+/**
+ * The HTML client stands as the environment it is built from does; any check that failed says so
+ * first. Its newest release downloaded is not yet up to date: its window templates and chat styles
+ * are taken in on the From Habbo tab.
+ */
+const htmlClientStatus = (client: HabboClientStatus, categories: Category[]): Status => {
     const failed = client.environments.map(environmentStatus).find(x => x.tone === 'red');
     const followed = client.environments.find(x => x.environment === client.follow);
 
@@ -127,7 +142,7 @@ const htmlClientStatus = (client: HabboClientStatus): Status => {
 
     const status = environmentStatus(followed);
 
-    return status.tone === 'green' ? { label: 'up to date', tone: 'green' } : status;
+    return status.tone === 'green' ? waitingBadge(categories.filter(x => CLIENT_CATEGORIES.includes(x.id)), 'to take in') : status;
 };
 
 /** A moment as how long ago it was, the date itself on hover. */
@@ -478,7 +493,7 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     icon={<Database />}
                     name="Habbo's gamedata"
                     host={`www.habbo.${status.latestRelease?.domain ?? 'com'}/gamedata/hashes`}
-                    status={gamedataStatus(files, waiting)}
+                    status={gamedataStatus(files, categories)}
                     serves={changedFiles > 0 ? `${files.length} files, ${changedFiles} with a new hash` : `${files.length} files`}
                     plain
                     checked={latest(versions.map(x => x?.checkedAt))}
@@ -511,7 +526,7 @@ export const SourcesTab = ({ status, assets, canManage, categories }: { status: 
                     icon={<MonitorDown />}
                     name="Habbo's HTML client"
                     host={client?.environments.find(x => x.environment === client.follow)?.host}
-                    status={client ? htmlClientStatus(client) : loading}
+                    status={client ? htmlClientStatus(client, categories) : loading}
                     serves={client?.followed ?? '-'}
                     checked={clientChecked}
                     changed={followed?.builtAt ?? followed?.downloadedAt}

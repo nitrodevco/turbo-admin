@@ -26,7 +26,7 @@ import { VendingRepairPanel } from './VendingRepairPanel';
 /** Habbo's newest release: what taking its furniture in would change. */
 export const HabboFurniture = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
     const release = status.latestRelease;
-    const { data: preview, error } = useImportPreview(release !== null);
+    const { data: preview, error } = useImportPreview(release?.id ?? null);
     const take = useImport();
 
     return (

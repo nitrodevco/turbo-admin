@@ -18,7 +18,7 @@ import { FieldChanges, HabboDiffers, HabboUpdate, ReviewItem } from './parts';
 /** Habbo's newest product data: what taking it in would change. */
 export const HabboProducts = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
     const version = status.latestProducts;
-    const { data: preview, error } = useProductImportPreview(version !== null);
+    const { data: preview, error } = useProductImportPreview(version?.id ?? null);
     const take = useProductImport();
 
     return (

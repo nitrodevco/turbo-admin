@@ -361,7 +361,9 @@ export const useFurnitureList = (text: string, type: 'floor' | 'wall' | '', tag:
 /**
  * How long a review of Habbo's changes is taken as it is. Working one out reads the whole release
  * on the server, so it is not asked for again on every visit or window focus; anything that
- * changes the gamedata (an edit, an import, a Habbo check) asks for it again at once.
+ * changes the gamedata (an edit, an import, a Habbo check) asks for it again at once. Each is kept
+ * by the id of the version reviewed, the newest found (null while there is none): the server finds
+ * new ones by itself, and the review of the one before says nothing of what waits in them.
  */
 const PREVIEW_FRESHNESS = { staleTime: 5 * 60_000, refetchOnWindowFocus: false } as const;
 
@@ -447,10 +449,10 @@ export const useCheckHabbo = () => {
     });
 };
 
-export const useImportPreview = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'import' ],
+export const useImportPreview = (version: number | null) => useQuery({
+    queryKey: [ 'gamedata', 'import', version ],
     queryFn: () => api<FurnitureImportPreview>('/gamedata/habbo/import'),
-    enabled,
+    enabled: version !== null,
     ...PREVIEW_FRESHNESS,
 });
 
@@ -674,10 +676,10 @@ export interface TextSearchResult {
     pageSize: number;
 }
 
-export const useTextImportPreview = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'texts', 'import' ],
+export const useTextImportPreview = (version: number | null) => useQuery({
+    queryKey: [ 'gamedata', 'texts', 'import', version ],
     queryFn: () => api<TextImportPreview>('/gamedata/texts/import'),
-    enabled,
+    enabled: version !== null,
     ...PREVIEW_FRESHNESS,
 });
 
@@ -808,10 +810,10 @@ export interface HabboVariableUpdatePreview {
     items: HabboVariableUpdateItem[];
 }
 
-export const useHabboVariableUpdate = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'variables', 'habbo-update' ],
+export const useHabboVariableUpdate = (version: number | null) => useQuery({
+    queryKey: [ 'gamedata', 'variables', 'habbo-update', version ],
     queryFn: () => api<HabboVariableUpdatePreview>('/gamedata/variables/habbo/update'),
-    enabled,
+    enabled: version !== null,
     ...PREVIEW_FRESHNESS,
 });
 
@@ -916,10 +918,10 @@ export interface ProductSearchResult {
     pageSize: number;
 }
 
-export const useProductImportPreview = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'products', 'import' ],
+export const useProductImportPreview = (version: number | null) => useQuery({
+    queryKey: [ 'gamedata', 'products', 'import', version ],
     queryFn: () => api<ProductImportPreview>('/gamedata/products/import'),
-    enabled,
+    enabled: version !== null,
     ...PREVIEW_FRESHNESS,
 });
 
@@ -1017,10 +1019,10 @@ export interface FigureSearchResult {
     pageSize: number;
 }
 
-export const useFigureImportPreview = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'figures', 'import' ],
+export const useFigureImportPreview = (version: number | null) => useQuery({
+    queryKey: [ 'gamedata', 'figures', 'import', version ],
     queryFn: () => api<FigureImportPreview>('/gamedata/figures/import'),
-    enabled,
+    enabled: version !== null,
     ...PREVIEW_FRESHNESS,
 });
 

@@ -20,7 +20,7 @@ const VIEWS = [
 /** Habbo's newest figure data: what taking it in would change. */
 export const HabboFigures = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
     const version = status.latestFigures;
-    const { data: preview, error } = useFigureImportPreview(version !== null);
+    const { data: preview, error } = useFigureImportPreview(version?.id ?? null);
     const take = useFigureImport();
 
     return (

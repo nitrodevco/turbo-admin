@@ -65,10 +65,10 @@ const DATA_WORDS: Record<DataKind, string> = { furniture: 'furniture', figures: 
  * Sync & publish page where it is reviewed and taken in. Nothing when there's nothing waiting.
  */
 export const WaitingFromHabbo = ({ status, data, bundles }: { status: GamedataStatus; data?: DataKind; bundles?: BundleKind }) => {
-    const furniture = useImportPreview(data === 'furniture' && status.latestRelease !== null);
-    const figures = useFigureImportPreview(data === 'figures' && status.latestFigures !== null);
-    const products = useProductImportPreview(data === 'products' && status.latestProducts !== null);
-    const texts = useTextImportPreview(data === 'texts' && status.latestTexts !== null);
+    const furniture = useImportPreview(data === 'furniture' ? status.latestRelease?.id ?? null : null);
+    const figures = useFigureImportPreview(data === 'figures' ? status.latestFigures?.id ?? null : null);
+    const products = useProductImportPreview(data === 'products' ? status.latestProducts?.id ?? null : null);
+    const texts = useTextImportPreview(data === 'texts' ? status.latestTexts?.id ?? null : null);
     const pending = useSyncPreview(bundles !== undefined);
     const preview = data && { furniture, figures, products, texts }[data].data;
     const changes = preview ? preview.added + preview.updated + preview.kept : 0;

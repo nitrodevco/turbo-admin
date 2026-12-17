@@ -46,7 +46,7 @@ const VariableItem = ({ item, picked, canManage, onPick }: { item: HabboVariable
  */
 export const HabboVariables = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
     const version = status.latestVariables ?? null;
-    const { data: preview, error } = useHabboVariableUpdate(version !== null);
+    const { data: preview, error } = useHabboVariableUpdate(version?.id ?? null);
     const take = useTakeHabboVariables();
     const [ text, setText ] = useState('');
     // What staff ticked or unticked. Untouched, a key Habbo changed is picked and one it added or removed is not: a quick
