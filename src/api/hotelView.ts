@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useFetchPictures } from './bundles';
 import { api, post, put } from './client';
 import type { ChangeSet, VariableEntry } from './gamedata';
 
@@ -46,19 +47,27 @@ export interface HotelViewHabboPreview {
     domain: string;
     /** Habbo's reception variables, each written as JSON the way the hotel's is. */
     variables: HotelViewHabboEntry[];
-    /** The hotel's reception variables Habbo has none of. */
+    /** The hotel's reception variables that are not among them. */
     missing: string[];
+    /** The pictures they show that the hotel's own image library lacks, by path; none while it uses Habbo's. */
+    pictures: string[];
 }
 
-/** Habbo's reception now, read from Habbo when asked (and not again on its own). */
-export const useHabboHotelView = (enabled: boolean) => useQuery({
-    queryKey: [ 'gamedata', 'hotel-view', 'habbo' ],
-    queryFn: () => api<HotelViewHabboPreview>('/gamedata/hotel-view/habbo'),
+/**
+ * Habbo's reception now, read from Habbo when asked (and not again on its own): the view it shows
+ * and has scheduled next, or everything, every promo it ever ran included.
+ */
+export const useHabboHotelView = (enabled: boolean, everything: boolean) => useQuery({
+    queryKey: [ 'gamedata', 'hotel-view', 'habbo', { everything } ],
+    queryFn: () => api<HotelViewHabboPreview>(`/gamedata/hotel-view/habbo${everything ? '?everything=true' : ''}`),
     enabled,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     retry: false,
 });
+
+/** Takes Habbo's image library pictures in, by their paths under it. */
+export const useFetchHotelViewPictures = () => useFetchPictures('/gamedata/hotel-view/habbo/pictures');
 
 /** Habbo's values of these texts, from the newest of its texts the hotel has found. */
 export const useHabboHotelViewTexts = (keys: string[], enabled: boolean) => useQuery({

@@ -302,6 +302,8 @@ const JOB_KEY = [ 'asset-job' ];
 const refresh = (queryClient: QueryClient) => {
     void queryClient.invalidateQueries({ queryKey: [ 'assets' ] });
     void queryClient.invalidateQueries({ queryKey: [ 'gamedata', 'hand-items' ] });
+    // Which of Habbo's hotel view pictures the hotel lacks.
+    void queryClient.invalidateQueries({ queryKey: [ 'gamedata', 'hotel-view', 'habbo' ] });
 };
 
 /** A job that has just started: polled from now on. */
@@ -357,6 +359,19 @@ export const useStartSync = () => {
 
     return useMutation({
         mutationFn: () => post<AssetJob>('/assets/sync'),
+        onSuccess: job => started(queryClient, job),
+    });
+};
+
+/**
+ * Takes Habbo's pictures of some names in, those the hotel lacks, as an asset job: it runs on
+ * the Assets page, and players see the pictures once the assets are published.
+ */
+export const useFetchPictures = (path: string) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (names: string[]) => post<AssetJob>(path, { names }),
         onSuccess: job => started(queryClient, job),
     });
 };

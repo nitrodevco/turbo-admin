@@ -108,7 +108,7 @@ const WhereItShows = ({ draft, code, now, onOpenSlot, disabled }: { draft: Hotel
         <section className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold">Where it shows</h3>
             {windows.length === 0
-                ? <p className="text-sm text-warn">Players don't see it: no slot's schedule names it yet.</p>
+                ? <p className="text-sm text-warn">Players don't see it: no slot's schedule names it yet, so their client isn't sent it.</p>
                 : (
                         <ul className="divide-y divide-line rounded-lg border border-line text-sm">
                             {windows.map(x => (

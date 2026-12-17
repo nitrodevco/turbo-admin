@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { type AssetJob, postForm } from './bundles';
-import { api, post, remove } from './client';
+import { postForm, useFetchPictures } from './bundles';
+import { api, remove } from './client';
 import { type MediaImage } from './media';
 
 /**
@@ -79,18 +79,8 @@ export const useUploadCatalogImage = () => {
     });
 };
 
-/**
- * Takes Habbo's pictures of these names in, those the hotel lacks, as an asset job: it runs on
- * the Assets page, and players see the pictures once the assets are published.
- */
-export const useFetchCatalogPictures = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (names: string[]) => post<AssetJob>('/catalog/images/habbo', { names }),
-        onSuccess: () => void queryClient.invalidateQueries({ queryKey: [ 'assets' ] }),
-    });
-};
+/** Takes Habbo's catalog pictures in, by the names the pages give them. */
+export const useFetchCatalogPictures = () => useFetchPictures('/catalog/images/habbo');
 
 /** Where an icon's file is drawn from, through the admin API; its version makes a replaced one a new address. */
 export const catalogIconPath = (number: number, icon: Pick<MediaImage, 'modifiedUtc'>) =>

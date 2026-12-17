@@ -75,6 +75,7 @@ export const AllTab = ({ draft, disabled }: { draft: HotelViewDraft; disabled?: 
                     </form>
                 )}
             </div>
+            <p className="border-b border-line px-4 py-2 text-xs text-muted">Players' clients aren't sent the promos and backgrounds no schedule shows now or later. They stay here until you remove them.</p>
             {keys.length === 0 && <EmptyState>{draft.keys.length === 0 ? 'The hotel has no hotel view variables yet.' : 'No variable has those words.'}</EmptyState>}
             <ul className="divide-y divide-line">
                 {keys.map(key => (
