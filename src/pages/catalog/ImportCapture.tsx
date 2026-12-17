@@ -16,6 +16,8 @@ const ACTIONS: Record<ImportPageChange['action'], { label: string; tone: string 
     update: { label: 'update', tone: 'bg-warn-soft text-warn' },
     unchanged: { label: 'same', tone: 'bg-subtle text-muted' },
     out: { label: 'take out', tone: 'bg-warn-soft text-warn' },
+    remove: { label: 'remove', tone: 'bg-bad-soft text-bad' },
+    safe: { label: 'safe', tone: 'bg-accent-soft text-accent' },
 };
 
 const CATALOGS: Record<ImportPlan['catalog'], string> = {
@@ -37,11 +39,12 @@ const PageRow = ({ page, top }: { page: ImportPageChange; top: number }) => {
             <span className={cx('w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-medium', action.tone)}>{action.label}</span>
             <span className="min-w-0 flex-1 truncate">{page.title}<span className="ml-2 font-mono text-2xs text-muted">{page.name}</span></span>
             {page.fields.length > 0 && <span className="font-mono text-2xs text-muted">{page.fields.join(', ')}</span>}
-            {(page.offersAdded > 0 || page.offersChanged > 0 || page.offersMoved > 0) && (
+            {(page.offersAdded > 0 || page.offersChanged > 0 || page.offersMoved > 0 || page.offersRemoved > 0) && (
                 <span className="flex gap-1.5 text-2xs text-muted tabular-nums">
                     {page.offersAdded > 0 && <span title="Offers added">+{page.offersAdded}</span>}
                     {page.offersChanged > 0 && <span title="Offers changed">~{page.offersChanged}</span>}
                     {page.offersMoved > 0 && <span title="Offers moved here from another page">→{page.offersMoved}</span>}
+                    {page.offersRemoved > 0 && <span className="text-bad" title="Offers removed">−{page.offersRemoved}</span>}
                 </span>
             )}
         </li>
@@ -84,28 +87,33 @@ const MissingPictures = ({ names, canManage }: { names: string[]; canManage: boo
     );
 };
 
-/** One catalogue's plan: what is added and changed, the pages, and what is left out and why. */
+/** One catalogue's plan: what is added, changed and removed, the pages, and what is left out and why. */
 const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean }) => {
     const builders = plan.catalog === 'BUILDERS_CLUB';
     const added = plan.pages.filter(x => x.action === 'add').length;
     const updated = plan.pages.filter(x => x.action === 'update').length;
+    const removed = plan.pagesTakenOut.filter(x => x.action === 'remove').length;
+    const safe = plan.pages.filter(x => x.action === 'safe').length;
 
     return (
         <section className="flex min-w-0 flex-col gap-3">
             <h3 className="text-sm font-semibold">{CATALOGS[plan.catalog]}</h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
                 {[
                     { label: 'Pages added', value: added },
                     { label: 'Pages changed', value: updated },
+                    { label: 'Pages removed', value: removed },
                     { label: 'Offers added', value: plan.offersAdded },
                     { label: 'Offers changed', value: plan.offersChanged },
                     { label: 'Offers moved', value: plan.offersMoved },
+                    { label: 'Offers removed', value: plan.offersRemoved },
                     { label: 'Left out', value: plan.skipped.length },
                 ].map(x => <Stat key={x.label} label={x.label} value={x.value.toLocaleString()} compact />)}
             </div>
             <p className="text-xs text-muted">
                 {builders ? <>Under the tab <span className="font-semibold text-ink">{plan.category}</span>. </> : 'Into the catalogue\'s own tabs. '}
-                {plan.offersUnchanged.toLocaleString()} offers already in line{plan.offersKept > 0 && `, ${plan.offersKept.toLocaleString()} kept that the capture does not have`}.
+                {plan.offersUnchanged.toLocaleString()} offers already in line{plan.offersKept > 0 && `, ${plan.offersKept.toLocaleString()} kept that the capture does not have (limited series, club gifts, memberships, and pages it never opened)`}.
+                {safe > 0 && ` ${plural(safe, 'page')} safe from imports left as ${safe === 1 ? 'it is' : 'they are'}.`}
                 {!plan.changes && ' Nothing to do: the catalogue is in line with the capture.'}
             </p>
             {plan.warnings.length > 0 && (
@@ -122,7 +130,7 @@ const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean })
             <div className="card">
                 <div className="border-b border-line px-3 py-2 text-xs text-muted">Pages</div>
                 <ul className="max-h-[32rem] overflow-y-auto p-1.5">
-                    {plan.pages.map(x => <PageRow key={x.path} page={x} top={builders ? 3 : 2} />)}
+                    {plan.pages.map(x => <PageRow key={`${x.path}-${x.pageId}`} page={x} top={builders ? 3 : 2} />)}
                     {plan.pagesTakenOut.map(x => <PageRow key={`out-${x.pageId}`} page={x} top={2} />)}
                 </ul>
             </div>
@@ -187,17 +195,19 @@ const FeaturedView = ({ featured }: { featured: ImportFeatured }) => (
 
 /**
  * Taking Habbo's catalogues in from what its client was sent: a JSON capture of the normal
- * catalogue, the Builders Club, or both. Planned first - the pages and offers to add, bring in line and move, the
- * featured items, and what is left out and why - and nothing changes until it is imported, as
- * one step to undo. Nothing is deleted.
+ * catalogue, the Builders Club, or both. A page the capture has becomes what the capture has, its
+ * offers included, unless it is set safe from imports; the pages it lacks stay unless they are
+ * asked to go. Planned first - the pages and offers to add, bring in line, move and remove, the
+ * featured items, and what is left out and why - and nothing changes until it is imported, as one
+ * step to undo, with a backup kept when it removes anything.
  */
 export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
     const [ capture, setCapture ] = useState<{ name: string; json: unknown } | null>(null);
     const [ readError, setReadError ] = useState<string | null>(null);
-    const [ takeOthersOut, setTakeOthersOut ] = useState(false);
+    const [ removeUnknownPages, setRemoveUnknownPages ] = useState(false);
     const [ publish, setPublish ] = useState(true);
 
-    const request = () => ({ capture: capture?.json ?? null, takeOthersOut, publish });
+    const request = () => ({ capture: capture?.json ?? null, removeUnknownPages, publish });
     const plan = useMutation({ mutationFn: () => catalogCalls.previewImport(request()) });
     const run = useCatalogEdit(() => catalogCalls.importCapture(request()));
     const data = plan.data;
@@ -217,8 +227,8 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
         }
     };
 
-    const changeTakeOthersOut = (value: boolean) => {
-        setTakeOthersOut(value);
+    const changeRemoveUnknownPages = (value: boolean) => {
+        setRemoveUnknownPages(value);
         plan.reset();
     };
 
@@ -227,12 +237,17 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
         const offersAdded = plans.reduce((sum, x) => sum + x.offersAdded, 0);
         const offersChanged = plans.reduce((sum, x) => sum + x.offersChanged, 0);
         const offersMoved = plans.reduce((sum, x) => sum + x.offersMoved, 0);
+        const offersRemoved = plans.reduce((sum, x) => sum + x.offersRemoved, 0);
+        const pagesRemoved = plans.reduce((sum, x) => sum + x.pagesTakenOut.filter(p => p.action === 'remove').length, 0);
+        const removes = offersRemoved > 0 || pagesRemoved > 0;
+        const removed = removes ? ` ${plural(offersRemoved, 'offer')} and ${plural(pagesRemoved, 'page')} the capture does not have are deleted; the catalog is backed up first.` : '';
         const featured = data?.featured?.changes ? ` The front page's featured items become Habbo's ${data.featured.items.length}.` : '';
 
         ask({
             title: plans.length > 1 ? 'Import both catalogues?' : `Import the ${plans[0]?.catalog === 'NORMAL' ? 'normal' : 'Builders Club'} catalogue?`,
-            body: `${offersAdded.toLocaleString()} offers added, ${offersChanged.toLocaleString()} changed and ${offersMoved.toLocaleString()} moved, as one step to undo; nothing is deleted.${featured}${publish ? ' It goes live as soon as it is saved.' : ' Nothing goes live until you publish.'}`,
+            body: `${offersAdded.toLocaleString()} offers added, ${offersChanged.toLocaleString()} changed and ${offersMoved.toLocaleString()} moved.${removed}${featured}${publish ? ' It goes live as soon as it is saved, and can\'t be undone after that.' : ' It is one step to undo, and nothing goes live until you publish.'}`,
             confirm: 'Import',
+            danger: removes,
         }, () => {
             run.mutate([], {
                 onSuccess: (result) => {
@@ -259,7 +274,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                     <IconTile><FileUp /></IconTile>
                     <div>
                         <h2 className="text-sm font-semibold">Import from Habbo</h2>
-                        <p className="text-xs leading-relaxed text-muted">What Habbo's client was sent - a catalogue's index and its pages - becomes the pages here. You see what changes before anything is made.</p>
+                        <p className="text-xs leading-relaxed text-muted">What Habbo's client was sent - a catalogue's index and its pages - becomes the pages here. A page you have already is replaced: its title, icon, layout, images, texts and offers, unless its settings make it safe from imports. You see what changes before anything is made.</p>
                     </div>
                 </div>
 
@@ -271,7 +286,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                     {readError && <span className="text-xs text-warn">{readError}</span>}
                 </section>
 
-                <Switch label="Take the other pages out" hint="Pages here the capture doesn't have leave its catalogue: out of the Builders Club, or hidden in the normal one, and what the capture sells elsewhere moves off them. Off, they stay. Nothing is deleted either way." checked={takeOthersOut} onChange={changeTakeOthersOut} />
+                <Switch label="Remove unknown pages" hint="Deletes the pages here that the capture doesn't have, hidden ones too, with their offers. A page the other catalogue shows as well only leaves this one, and a page that is safe from imports, or sells limited series, club gifts or memberships, stays. Off, they all stay." checked={removeUnknownPages} onChange={changeRemoveUnknownPages} />
                 <Switch label="Publish when imported" hint="Reloads the catalogue and tells every client online." checked={publish} onChange={setPublish} />
 
                 {plan.error && <ErrorNotice error={plan.error} />}

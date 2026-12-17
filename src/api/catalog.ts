@@ -24,6 +24,8 @@ export interface CatalogPageNode {
     offerCount: number;
     /** A heading with no page of its own, as Habbo's "Hot now": it only opens the pages under it. */
     folderOnly: boolean;
+    /** An import of Habbo's catalogue leaves it and its offers as they are. */
+    safeFromImports: boolean;
 }
 
 export interface CatalogCurrency {
@@ -129,6 +131,8 @@ export interface CatalogPageDetail {
     minRank: number;
     /** A permission node a player needs to see it and the pages under it; null for none. */
     requiredNode: string | null;
+    /** An import of Habbo's catalogue leaves it and its offers as they are. */
+    safeFromImports: boolean;
 }
 
 export interface CatalogFurniture {
@@ -153,6 +157,8 @@ export interface CatalogPageInput {
     minRank?: number;
     /** Left out, a saved page keeps what it was; empty takes it off. */
     requiredNode?: string;
+    /** Left out, a saved page keeps what it was and a new one is a page an import can change. */
+    safeFromImports?: boolean;
 }
 
 export interface CatalogOfferInput {
@@ -478,7 +484,8 @@ export interface BulkResult {
 /** Habbo's catalogues to take in from a JSON capture of its client: the normal catalogue's index and pages, the Builders Club's, or both. */
 export interface ImportRequest {
     capture: unknown;
-    takeOthersOut: boolean;
+    /** Delete the pages here that the capture does not have, with their offers; off, they stay. */
+    removeUnknownPages: boolean;
     publish: boolean;
 }
 
@@ -512,18 +519,20 @@ export interface ImportFeaturedItem {
     note: string | null;
 }
 
-/** A page of the capture and what happens to it; `out` is a page here taken out of that catalogue. */
+/** A page of the capture and what happens to it; `remove` is a page here that it lacks, deleted, `out` one that only leaves that catalogue, and `safe` one set safe from imports, left as it is. */
 export interface ImportPageChange {
     name: string;
     title: string;
     path: string;
-    action: 'add' | 'update' | 'unchanged' | 'out';
+    action: 'add' | 'update' | 'unchanged' | 'out' | 'remove' | 'safe';
     pageId: number | null;
     fields: string[];
     offersAdded: number;
     offersChanged: number;
     /** Offers of another page here moved onto it, where the capture has them now. */
     offersMoved: number;
+    /** Offers of its own that the capture does not have on it, deleted. */
+    offersRemoved: number;
 }
 
 /** Part of the capture left out, and why. */
@@ -542,6 +551,8 @@ export interface ImportPlan {
     offersAdded: number;
     offersChanged: number;
     offersMoved: number;
+    offersRemoved: number;
+    /** Offers the capture does not have that stay: limited series, club gifts, memberships, and those of pages it never opened. */
     offersKept: number;
     offersUnchanged: number;
     skipped: ImportSkip[];

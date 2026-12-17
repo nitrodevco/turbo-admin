@@ -14,6 +14,7 @@ export const pageDraftOf = (page: CatalogPageDetail): PageDraft => ({
     folderOnly: page.folderOnly,
     minRank: page.minRank ?? 1,
     requiredNode: page.requiredNode ?? '',
+    safeFromImports: page.safeFromImports,
 });
 
 /** A list with one place set, padded to reach it, without empty places left trailing. */

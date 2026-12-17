@@ -243,6 +243,18 @@ export const PageInspector = ({ tree, page, draft, onDraft, focus, onOpen }: Pag
                         </div>
                     </Section>
 
+                    {!isRoot && (
+                        <Section title="Imports">
+                            <Switch
+                                label="Safe from imports"
+                                checked={draft.safeFromImports ?? false}
+                                onChange={on => set('safeFromImports', on)}
+                                disabled={!canManage}
+                                hint={draft.safeFromImports ? 'An import never changes, moves or removes this page or its offers. The pages under it are not covered: set each one.' : 'For a page of your own: an import of Habbo\'s catalogue leaves it and its offers as they are.'}
+                            />
+                        </Section>
+                    )}
+
                     <Section title="Layout">
                         <button
                             type="button"
