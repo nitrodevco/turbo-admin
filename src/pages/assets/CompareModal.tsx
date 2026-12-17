@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
-import { type AssetComparison, type AssetTarget, type BundleKind, comparedImage, type CompareEntry, type CompareResult, type CompareTexts, type CompareWindow, type DiffChange, useTargetCompare } from '#/api/bundles';
+import { type AssetComparison, type AssetTarget, type BundleKind, comparedImage, type CompareResult, type CompareTexts, useTargetCompare } from '#/api/bundles';
 import { Modal, ModalBody } from '#/components/Modal';
-import { Ago, Badge, type BadgeTone, EmptyState, ErrorNotice, Loading, TextButton } from '#/components/ui';
-import { cx } from '#/lib/cx';
+import { Ago, Badge, type BadgeTone, EmptyState, ErrorNotice, Loading } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
+
+import { CompareFiles, type CompareImage, CompareWindows, Sign } from './compareParts';
 
 const RESULTS: Record<CompareResult, { label: string; tone: BadgeTone }> = {
     changed: { label: 'changed', tone: 'amber' },
@@ -15,52 +16,10 @@ const RESULTS: Record<CompareResult, { label: string; tone: BadgeTone }> = {
     unreadable: { label: 'unreadable', tone: 'red' },
 };
 
-const SIGNS: Record<DiffChange, string> = { added: '+', removed: '-', changed: '~' };
-
-const SIGN_COLOURS: Record<DiffChange, string> = { added: 'text-good', removed: 'text-bad', changed: 'text-warn' };
-
-/** Images shown with their thumbnails at once; past this, a click shows them. */
-const THUMBS_AT_ONCE = 24;
-
 /** The kinds whose file is a `.nitro` bundle, an image in which is asked for by its name in it. */
 const BUNDLE_KINDS = new Set<BundleKind>([ 'furniture', 'effect', 'pet', 'figure', 'template', 'room' ]);
 
 const SOURCES = { habbo: 'from Habbo', upload: 'uploaded', built: 'built by the hotel' };
-
-/** A window's id without its library (`habbo-catalog-com/catalog_xml` is `catalog_xml`). */
-const shortId = (id: string) => id.slice(id.indexOf('/') + 1);
-
-const Sign = ({ change }: { change: DiffChange }) => <span className={cx('w-3 shrink-0 text-center font-mono font-semibold', SIGN_COLOURS[change])}>{SIGNS[change]}</span>;
-
-/** Names in a line, each signed: `+offer_source_1 -sort`. */
-const Names = ({ label, added, removed, changed = [] }: { label: string; added: string[]; removed: string[]; changed?: string[] }) => added.length + removed.length + changed.length === 0
-    ? null
-    : (
-            <p className="text-xs text-muted">
-                {`${label}: `}
-                {[ ...added.map(x => [ 'added', x ] as const), ...removed.map(x => [ 'removed', x ] as const), ...changed.map(x => [ 'changed', x ] as const) ].map(([ change, name ]) => (
-                    <span key={`${change}${name}`} className={cx('mr-2 font-mono', SIGN_COLOURS[change])}>{`${SIGNS[change]}${name}`}</span>
-                ))}
-            </p>
-        );
-
-const Windows = ({ windows }: { windows: CompareWindow[] }) => (
-    <section aria-label="Windows" className="flex flex-col gap-1">
-        <h4 className="text-xs font-semibold">{`Windows (${windows.length})`}</h4>
-        <ul className="flex flex-col gap-1.5">
-            {windows.map(window => (
-                <li key={window.id} className="flex gap-2 text-xs">
-                    <Sign change={window.change} />
-                    <div className="min-w-0 flex-1">
-                        <span className="font-mono" title={window.id}>{shortId(window.id)}</span>
-                        <Names label="elements" added={window.elementsAdded} removed={window.elementsRemoved} changed={window.elementsChanged} />
-                        <Names label="text keys" added={window.textKeysAdded} removed={window.textKeysRemoved} />
-                    </div>
-                </li>
-            ))}
-        </ul>
-    </section>
-);
 
 /** One language's difference, without its language: what languages with the same difference share. */
 const textsKey = (texts: CompareTexts) => JSON.stringify([ texts.added, texts.removed, texts.changed, texts.edits ]);
@@ -112,77 +71,6 @@ const Texts = ({ texts }: { texts: CompareTexts[] }) => {
     );
 };
 
-const isImage = (name: string) => /\.(png|gif)$/i.test(name);
-
-/** An image as one side holds it, fetched with the session (an `<img>` alone can't send it). */
-const Thumb = ({ targetId, item, entry, side, label }: { targetId: number; item: AssetComparison; entry: CompareEntry; side: 'target' | 'hotel'; label: string }) => {
-    const [ url, setUrl ] = useState<string | null>(null);
-    const bundle = BUNDLE_KINDS.has(item.kind);
-
-    useEffect(() => {
-        let made: string | null = null;
-        let live = true;
-
-        comparedImage(targetId, item.path, bundle ? entry.name : null, side).then((blob) => {
-            made = URL.createObjectURL(blob);
-
-            if (live)
-                setUrl(made);
-        }).catch(() => setUrl(null));
-
-        return () => {
-            live = false;
-
-            if (made) URL.revokeObjectURL(made);
-        };
-    }, [ targetId, item.path, entry.name, side, bundle ]);
-
-    return (
-        <figure className="flex flex-col items-center gap-0.5">
-            <div className="grid size-16 place-items-center rounded-md border border-line bg-[repeating-conic-gradient(var(--color-subtle)_0_25%,transparent_0_50%)] bg-[length:12px_12px]">
-                {url && <img src={url} alt={`${entry.name} (${label})`} className="max-h-full max-w-full [image-rendering:pixelated]" />}
-            </div>
-            <figcaption className="text-2xs text-muted">{label}</figcaption>
-        </figure>
-    );
-};
-
-const sizeOf = (bytes: number | null, width: number | null, height: number | null) => bytes === null
-    ? '-'
-    : `${width !== null && height !== null ? `${width}x${height}, ` : ''}${formatBytes(bytes)}`;
-
-const Entries = ({ targetId, item }: { targetId: number; item: AssetComparison }) => {
-    const images = item.entries.filter(x => isImage(x.name)).length;
-    const [ thumbs, setThumbs ] = useState(images <= THUMBS_AT_ONCE);
-
-    return (
-        <section aria-label="Files" className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-                <h4 className="text-xs font-semibold">{`Files (${item.entriesChanged.toLocaleString()})`}</h4>
-                {!thumbs && <TextButton onClick={() => setThumbs(true)}>{`Show the ${images} images`}</TextButton>}
-            </div>
-            <ul className="flex flex-col gap-1.5">
-                {item.entries.map(entry => (
-                    <li key={entry.name} className="flex items-center gap-2 text-xs">
-                        <Sign change={entry.change} />
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate font-mono" title={entry.name}>{entry.name}</p>
-                            <p className="text-muted">{`${sizeOf(entry.bytesBefore, entry.widthBefore, entry.heightBefore)} -> ${sizeOf(entry.bytesAfter, entry.widthAfter, entry.heightAfter)}`}</p>
-                        </div>
-                        {thumbs && isImage(entry.name) && (
-                            <div className="flex shrink-0 gap-2">
-                                {entry.change !== 'added' && <Thumb targetId={targetId} item={item} entry={entry} side="target" label="target" />}
-                                {entry.change !== 'removed' && <Thumb targetId={targetId} item={item} entry={entry} side="hotel" label="hotel" />}
-                            </div>
-                        )}
-                    </li>
-                ))}
-                {item.entries.length < item.entriesChanged && <li className="text-xs text-muted">{`and ${(item.entriesChanged - item.entries.length).toLocaleString()} more`}</li>}
-            </ul>
-        </section>
-    );
-};
-
 /** Where the hotel's copy came from and when it changed, and the build stamp of each copy. */
 const Provenance = ({ item }: { item: AssetComparison }) => (
     <p className="text-xs text-muted">
@@ -201,22 +89,33 @@ const Provenance = ({ item }: { item: AssetComparison }) => (
     </p>
 );
 
-const Comparison = ({ targetId, item }: { targetId: number; item: AssetComparison }) => (
-    <li aria-label={item.path} className="flex flex-col gap-2 px-4 sm:px-5 py-3">
-        <div className="flex items-center gap-2">
-            <Badge tone={RESULTS[item.result].tone}>{RESULTS[item.result].label}</Badge>
-            <span className="min-w-0 flex-1 truncate font-mono text-sm" title={item.path}>{item.path}</span>
-        </div>
-        <Provenance item={item} />
-        {item.result === 'stamp-only' && <p className="text-xs">Only the build stamp differs: sending it changes nothing for players.</p>}
-        {item.result === 'same' && <p className="text-xs">They hold the same: sending it changes nothing for players.</p>}
-        {item.result === 'not-on-target' && <p className="text-xs">The target holds no copy of it: a publish sends it again.</p>}
-        {item.problem && <p className="text-xs text-bad">{item.problem}</p>}
-        {item.windows.length > 0 && <Windows windows={item.windows} />}
-        {item.texts.length > 0 && <Texts texts={item.texts} />}
-        {item.entries.length > 0 && <Entries targetId={targetId} item={item} />}
-    </li>
-);
+/** The two copies compared, as an image's captions name them. */
+const SIDES = { before: 'target', after: 'hotel' };
+
+const Comparison = ({ targetId, item }: { targetId: number; item: AssetComparison }) => {
+    const bundle = BUNDLE_KINDS.has(item.kind);
+    const image = useCallback<CompareImage>(
+        (name, side) => comparedImage(targetId, item.path, bundle ? name : null, side === 'before' ? 'target' : 'hotel'),
+        [ targetId, item.path, bundle ],
+    );
+
+    return (
+        <li aria-label={item.path} className="flex flex-col gap-2 px-4 sm:px-5 py-3">
+            <div className="flex items-center gap-2">
+                <Badge tone={RESULTS[item.result].tone}>{RESULTS[item.result].label}</Badge>
+                <span className="min-w-0 flex-1 truncate font-mono text-sm" title={item.path}>{item.path}</span>
+            </div>
+            <Provenance item={item} />
+            {item.result === 'stamp-only' && <p className="text-xs">Only the build stamp differs: sending it changes nothing for players.</p>}
+            {item.result === 'same' && <p className="text-xs">They hold the same: sending it changes nothing for players.</p>}
+            {item.result === 'not-on-target' && <p className="text-xs">The target holds no copy of it: a publish sends it again.</p>}
+            {item.problem && <p className="text-xs text-bad">{item.problem}</p>}
+            {item.windows.length > 0 && <CompareWindows windows={item.windows} />}
+            {item.texts.length > 0 && <Texts texts={item.texts} />}
+            {item.entries.length > 0 && <CompareFiles entries={item.entries} total={item.entriesChanged} image={image} sides={SIDES} />}
+        </li>
+    );
+};
 
 /** What a "compare all" found, in a line: `20 changed files: 17 stamp only, 3 changed`. */
 const summary = (items: AssetComparison[], total: number) => {

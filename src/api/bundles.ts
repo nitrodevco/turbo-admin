@@ -200,19 +200,31 @@ export interface AssetPending {
 /** What comparing the target's copy of a file with the hotel's found. */
 export type CompareResult = 'changed' | 'stamp-only' | 'same' | 'not-on-target' | 'unreadable';
 
-/** How a part of a file differs from the target's copy to the hotel's. */
+/** How a part of a file differs from the older copy to the newer: the target's to the hotel's, or the hotel's to Habbo's. */
 export type DiffChange = 'added' | 'removed' | 'changed';
 
-/** A window template that differs, with its elements (by name) and text keys that do. */
+/** A property of a window or an element (`width`, `params.scale`) on each side; null where it has none. */
+export interface ComparePropertyEdit {
+    property: string;
+    before: string | null;
+    after: string | null;
+}
+
+/**
+ * A window template that differs, with its elements, text keys and own properties (`edits`) that
+ * do. An element goes by its name, or with none by what it is in and its tag (`header/bitmap`). One
+ * changed with nothing named has the same elements in another order, or inside others.
+ */
 export interface CompareWindow {
     /** `<library>/<asset>`, as `templates.json` keys it. */
     id: string;
     change: DiffChange;
     elementsAdded: string[];
     elementsRemoved: string[];
-    elementsChanged: string[];
+    elementsChanged: { element: string; edits: ComparePropertyEdit[] }[];
     textKeysAdded: string[];
     textKeysRemoved: string[];
+    edits: ComparePropertyEdit[];
 }
 
 /** One language's texts that differ: how many keys, and the first of them with their texts. */
@@ -408,6 +420,34 @@ export const useClientTemplatesPreview = (release: string | null) => useQuery({
     enabled: release !== null,
     retry: false,
 });
+
+/** What taking in one waiting library would change: the hotel's bundle of it against Habbo's. */
+export interface TemplateComparison {
+    library: string;
+    /** The preview's: added (0), updated (1) or removed (2). */
+    change: number;
+    result: Exclude<CompareResult, 'not-on-target'>;
+    problem: string | null;
+    stampBefore: string | null;
+    stampAfter: string | null;
+    windows: CompareWindow[];
+    entries: CompareEntry[];
+    /** Every other file that differs; `entries` holds the first of them. */
+    entriesChanged: number;
+}
+
+/** Every waiting library compared, for the release followed; read again as the preview is. */
+export const useClientTemplatesCompare = (release: string, enabled: boolean) => useQuery({
+    queryKey: [ 'assets', 'client-templates', release, 'compare' ],
+    queryFn: () => api<{ items: TemplateComparison[] }>('/gamedata/habbo/client/templates/compare'),
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+});
+
+/** An image a template comparison names, as the hotel's bundle has it or as Habbo's release does. */
+export const templateImage = (library: string, entry: string, side: 'hotel' | 'habbo') =>
+    apiBlob(`/gamedata/habbo/client/templates/compare/image?${new URLSearchParams({ library, entry, side })}`);
 
 /** Builds the window templates from the release followed, as an asset job. */
 export const useTakeClientTemplates = () => {
