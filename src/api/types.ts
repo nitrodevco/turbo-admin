@@ -34,6 +34,10 @@ export interface MeResponse {
     canResetPasskeys: boolean;
     /** Holds `admin.rooms.view`: may find and inspect rooms. */
     canViewRooms: boolean;
+    /** Holds `admin.rooms.import`: may build rooms from a room file. */
+    canImportRooms: boolean;
+    /** Holds `admin.rooms.export`: may save any room as a room file. */
+    canExportRooms: boolean;
     /** Holds `admin.permissions.view`: may see groups, players' permissions and the log. */
     canViewPermissions: boolean;
     /** Holds `admin.players.view`: may find any player and see their profile, wallet, rooms and sanctions. */

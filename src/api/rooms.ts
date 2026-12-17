@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, post, put, remove } from './client';
+import { saveFile } from '#/lib/download';
+
+import { api, apiBlob, post, put, remove } from './client';
 import type { RoomVisitItem } from './players';
 import type { RoomCategoryItem, RoomSettingsRequest } from './types';
 
@@ -138,4 +140,62 @@ export const useRoomAction = (id: number) => {
             void queryClient.invalidateQueries({ queryKey: [ 'rooms' ] });
         },
     });
+};
+
+/** A line about a room file, and how many times it applies. */
+export interface RoomCopyNote {
+    text: string;
+    count: number;
+}
+
+/** A furni of a room file this hotel does not have, and how many of it there are. */
+export interface RoomCopyMissingFurni {
+    name: string;
+    count: number;
+}
+
+/** What building a room from its file would make, and what it would leave out or change. */
+export interface RoomCopyPlan {
+    name: string;
+    description: string;
+    copiedFrom: string;
+    /** The hotel's model it is built on; null when it gets a floor plan of its own. */
+    model: string | null;
+    width: number;
+    length: number;
+    floorItems: number;
+    wallItems: number;
+    wiredBoxes: number;
+    bots: number;
+    pets: number;
+    missing: RoomCopyMissingFurni[];
+    notes: RoomCopyNote[];
+}
+
+export interface RoomCopyBuilt {
+    roomId: number;
+    name: string;
+    plan: RoomCopyPlan;
+}
+
+/** A room file, as `downloadRoom` or the QX script "Room Copy" saves one, and what to make of it here. */
+export interface RoomCopyRequest {
+    copy: unknown;
+    ownerName: string;
+    name: string;
+    categoryId: number;
+}
+
+/** Building a room from its file: what it would come to, which makes nothing, and the room itself. */
+export const roomCopyCalls = {
+    preview: (copy: unknown) => post<RoomCopyPlan>('/rooms/copies/preview', { copy }),
+    build: (request: RoomCopyRequest) => post<RoomCopyBuilt>('/rooms/copies', request),
+};
+
+/** Saves a room as the JSON file the Import page builds one from, on this hotel or another. */
+export const downloadRoom = async (room: { id: number; name: string }) => {
+    // What a file name can't hold goes, and so do the dots and spaces it may not end with.
+    const name = room.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase();
+
+    saveFile(await apiBlob(`/rooms/${room.id}/copy`), `${[ 'turbo-room', room.id, name ].filter(Boolean).join('-')}.json`);
 };

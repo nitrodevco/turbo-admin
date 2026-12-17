@@ -55,6 +55,7 @@ import { ReportPage } from '#/pages/reports/ReportPage';
 import { ReportsPage } from '#/pages/reports/ReportsPage';
 import { WordFilterPage } from '#/pages/reports/WordFilterPage';
 import { RewardTracksPage } from '#/pages/reward-tracks/RewardTracksPage';
+import { ImportRoomPage } from '#/pages/rooms/ImportRoomPage';
 import { RoomBotsPage } from '#/pages/rooms/RoomBotsPage';
 import { RoomFurniturePage } from '#/pages/rooms/RoomFurniturePage';
 import { RoomModelsPage } from '#/pages/rooms/RoomModelsPage';
@@ -89,6 +90,7 @@ export const App = () => (
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="rooms/models" element={<RoomModelsPage />} />
             <Route path="rooms/polls" element={<RoomPollsPage />} />
+            <Route path="rooms/import" element={<ImportRoomPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
             <Route path="rooms/:id/overview" element={<RoomPage />} />
             <Route path="rooms/:id/furniture" element={<RoomFurniturePage />} />

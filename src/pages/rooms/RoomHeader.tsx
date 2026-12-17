@@ -1,21 +1,30 @@
-import { Armchair, Bot, House, MessagesSquare, PawPrint, Settings } from 'lucide-react';
+import { Armchair, Bot, Download, House, MessagesSquare, PawPrint, Settings } from 'lucide-react';
+import { useState } from 'react';
 
 import { useMe } from '#/api/queries';
+import { downloadRoom } from '#/api/rooms';
 import type { RoomDetailResponse } from '#/api/types';
 import type { TabItem } from '#/components/Tabs';
-import { ButtonLink, ErrorNotice, LiveBadge, PageHeader, SuccessNotice } from '#/components/ui';
+import { toastError } from '#/components/toast';
+import { Button, ButtonLink, ErrorNotice, LiveBadge, PageHeader, SuccessNotice } from '#/components/ui';
 import { useRememberRecent } from '#/lib/recent';
 
 import { doorModeLabel } from './labels';
 
 /**
  * The header of a room's pages: its name, the facts that identify it, whether it is live, its
- * chat log (for staff who may read it), and its tabs. Settings is a tab only for staff who may
- * change them. A player's pages have the same header (`PlayerHeader`).
+ * chat log and its export as a file (for staff who may have them), and its tabs. Settings is a tab
+ * only for staff who may change them. A player's pages have the same header (`PlayerHeader`).
  */
 export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResponse | undefined; tab: 'overview' | 'furniture' | 'bots' | 'pets' | 'settings' }) => {
     useRememberRecent('room', id, room?.name);
     const me = useMe().data;
+    const [ exporting, setExporting ] = useState(false);
+
+    const doExport = (toExport: RoomDetailResponse) => {
+        setExporting(true);
+        downloadRoom(toExport).catch(toastError).finally(() => setExporting(false));
+    };
 
     const tabs: TabItem[] = [
         { value: 'overview', label: 'Overview', icon: <House />, to: `/rooms/${id}/overview` },
@@ -43,6 +52,11 @@ export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResp
                 </LiveBadge>
             )}
             {me?.canViewChatlog && <ButtonLink to={`/logs/chat-log?${new URLSearchParams({ room: String(id) })}`} icon={<MessagesSquare />}>Chat</ButtonLink>}
+            {room && me?.canExportRooms && (
+                <Button variant="secondary" icon={<Download />} disabled={exporting} title="Save the room as a file that Import, on any Turbo hotel, builds it from" onClick={() => doExport(room)}>
+                    {exporting ? 'Exporting…' : 'Export'}
+                </Button>
+            )}
         </PageHeader>
     );
 };
