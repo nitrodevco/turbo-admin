@@ -14,6 +14,7 @@ import { cx } from '#/lib/cx';
 import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
 
+import { CraftingEditor } from './CraftingEditor';
 import { type FieldInfo, FIELDS, SPECIAL_TYPES, USAGE_POLICIES } from './fields';
 import { HandItemPreview } from './HandItemsPage';
 import { showValue } from './labels';
@@ -105,7 +106,7 @@ const HINTS: Record<string, string> = {
     logic: 'A new logic reaches furniture already in a room when the room loads again.',
     classname: 'The bundle and the icon follow it: change it only to point at another library.',
     id: 'The client tells furniture apart by its sprite id and special type.',
-    extradata: 'Named JSON sections: a crackable\'s rewards, a vending machine\'s items…',
+    extradata: 'Named JSON sections: a crackable\'s rewards, a vending machine\'s items, a crafting table\'s recipes…',
     states: 'Read from Habbo\'s asset file when it is taken in.',
     revision: 'The folder the client loads its asset from.',
     partcolors: 'One colour per tinted layer, as #rrggbb, separated by commas.',
@@ -524,6 +525,9 @@ const EditorBody = ({ definition, canManage, section, onSection, onUnsaved, save
                                 {shown.id === 'placement' && <Footprint width={Number(draft.xdim) || 0} length={Number(draft.ydim) || 0} />}
                                 {shown.id === 'behaviour' && draft.logic === 'vending_machine' && (
                                     <VendingEditor raw={String(draft.extradata ?? '')} onChange={value => set('extradata', value)} disabled={!canManage} />
+                                )}
+                                {shown.id === 'behaviour' && draft.logic === 'crafting' && (
+                                    <CraftingEditor raw={String(draft.extradata ?? '')} onChange={value => set('extradata', value)} disabled={!canManage} />
                                 )}
                                 {shown.id === 'behaviour' && !habbo && (
                                     <p className="rounded-lg bg-canvas px-3 py-2.5 text-xs text-muted">Habbo has no furniture of this kind and classname: it is the hotel's own, and Habbo's updates never touch it.</p>
