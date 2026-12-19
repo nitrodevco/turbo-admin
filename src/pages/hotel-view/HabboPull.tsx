@@ -49,8 +49,9 @@ const Section = ({ title, count, children }: { title: string; count: number; chi
  * it would change or add, the texts its promos show (from the newest of Habbo's texts the hotel has
  * found), and - when asked - the hotel's reception variables that are not among them, to remove.
  * Taking it puts all of it among the editor's changes, to look at in the preview and save as any
- * edit: one change set, which rolls back as one. The pictures it shows that the hotel's own image
- * library lacks are copied at once, as an asset job.
+ * edit: one change set, which rolls back as one. Habbo's full addresses of its image library come
+ * as the client's library's (`${image.library.url}...`), and the pictures it shows that the
+ * hotel's own image library lacks are copied at once, as an asset job, for the hotel to host.
  */
 export const HabboPull = ({ open, onClose, draft }: { open: boolean; onClose: () => void; draft: HotelViewDraft }) => {
     const [ scope, setScope ] = useState('current');
@@ -141,7 +142,7 @@ export const HabboPull = ({ open, onClose, draft }: { open: boolean; onClose: ()
                         {pictures.length > 0 && (
                             <Checkbox
                                 label={`Copy the ${plural(pictures.length, 'picture')} your image library doesn't have`}
-                                hint="They are copied from Habbo at once, whether or not you save the rest. Publish the assets for players to see them."
+                                hint="They are copied from Habbo at once, whether or not you save the rest, and every sync keeps them after. A publish sends them to your asset host and points image.library.url there, for players to load them from it."
                                 checked={copyPictures}
                                 onChange={setCopyPictures}
                             />

@@ -123,6 +123,7 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
                     value={input.publicUrl}
                     onChange={event => set({ publicUrl: event.target.value })}
                     placeholder="https://assets.example.com"
+                    hint="Where players load what it holds. A publish points the client's picture addresses here once it holds them."
                     className="w-full font-mono"
                 />
 

@@ -28,6 +28,7 @@ export const LIBRARY_CATEGORIES: { kind: BundleKind; id: string; label: string; 
     { kind: 'badge', id: 'badges', label: 'Badges', group: 'Images' },
     { kind: 'catalog-icon', id: 'catalog-icons', label: 'Catalog icons', group: 'Images' },
     { kind: 'catalog-image', id: 'catalog-pictures', label: 'Catalog pictures', group: 'Images' },
+    { kind: 'library-image', id: 'library-pictures', label: 'Image library pictures', group: 'Images' },
     { kind: 'sound', id: 'trax-samples', label: 'Trax samples', group: 'Misc' },
     { kind: 'room', id: 'room-bundles', label: 'Room libraries', group: 'Misc' },
 ];
