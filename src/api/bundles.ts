@@ -105,7 +105,7 @@ export interface AssetBundle {
     source: 'habbo' | 'upload' | 'built';
     hash: string | null;
     size: number;
-    /** The ids that load it: the effects sharing an effect's library, a pet's type. */
+    /** The numbers that load it: an effect library's effect, a pet library's types. */
     ids: number[];
     /** Why it has no file, when it has none. */
     error: string | null;
@@ -117,6 +117,8 @@ export interface AssetBundle {
 export interface AssetBundleDetail extends AssetBundle {
     path: string;
     files: { name: string; size: number }[];
+    /** Seconds one use of an effect lasts, when it has a length of its own; null for the hotel's usual one. */
+    effectDurationSeconds: number | null;
 }
 
 export interface AssetCheck {
@@ -541,6 +543,16 @@ export const useBundle = (bundle: { kind: BundleKind; name: string } | null) => 
     queryFn: () => api<AssetBundleDetail>(bundlePath(bundle!.kind, bundle!.name)),
     enabled: !!bundle,
 });
+
+/** Sets how long one use of an effect lasts; null leaves it to the hotel's usual length. */
+export const useSetEffectDuration = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ effectId, seconds }: { effectId: number; seconds: number | null }) => put<void>(`/assets/effects/${effectId}/duration`, { seconds }),
+        onSuccess: () => refresh(queryClient),
+    });
+};
 
 export const useDeleteBundle = () => {
     const queryClient = useQueryClient();

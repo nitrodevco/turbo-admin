@@ -1,15 +1,55 @@
 import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { type BundleKind, bundleNoun, downloadBundle, isBundleKind, useBundle, useDeleteBundle } from '#/api/bundles';
+import { type BundleKind, bundleNoun, downloadBundle, isBundleKind, useBundle, useDeleteBundle, useSetEffectDuration } from '#/api/bundles';
 import { ask } from '#/components/confirm';
 import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
-import { Ago, Badge, Button, ErrorNotice, Kv, Label, Loading } from '#/components/ui';
+import { Ago, Badge, Button, ErrorNotice, Input, Kv, Label, Loading } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
 
 import { BundleIcon } from './BundleIcon';
+
+/**
+ * How long one use of an effect lasts: its own length in seconds, or nothing for the hotel's usual
+ * one (`Turbo:Effects:DefaultDurationSeconds`). Staff who manage the assets can change it.
+ */
+const EffectLength = ({ effectId, seconds, canManage }: { effectId: number; seconds: number | null; canManage: boolean }) => {
+    const save = useSetEffectDuration();
+    const [ draft, setDraft ] = useState(seconds === null ? '' : String(seconds));
+    const wanted = draft.trim() === '' ? null : Number(draft);
+    const valid = wanted === null || (Number.isInteger(wanted) && wanted >= 1);
+
+    if (!canManage)
+        return <>{seconds === null ? 'the hotel\'s usual' : `${seconds} s`}</>;
+
+    return (
+        <span className="flex items-center justify-end gap-2">
+            <Input
+                small
+                type="number"
+                min={1}
+                className="w-28 text-right"
+                aria-label="Seconds one use lasts"
+                placeholder="usual"
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
+            />
+            <Button
+                small
+                variant="secondary"
+                disabled={!valid || wanted === seconds || save.isPending}
+                onClick={() => save.mutate({ effectId, seconds: wanted }, {
+                    onSuccess: () => toast(wanted === null ? 'The effect lasts the hotel\'s usual length.' : `The effect lasts ${wanted} seconds.`),
+                    onError: toastError,
+                })}
+            >
+                Save
+            </Button>
+        </span>
+    );
+};
 
 /**
  * What there is to know of one bundle: where it came from, its hash, and what its zip holds; it
@@ -21,6 +61,7 @@ export const BundleFacts = ({ bundle, canManage, onDeleted }: { bundle: { kind: 
     const remove = useDeleteBundle();
     const [ downloading, setDownloading ] = useState(false);
     const total = data?.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
+    const effectId = data?.ids[0];
 
     const download = () => {
         setDownloading(true);
@@ -44,7 +85,12 @@ export const BundleFacts = ({ bundle, canManage, onDeleted }: { bundle: { kind: 
             <dl className="rounded-xl border border-line">
                 <Kv label="Revision" mono>{data.revision ?? '-'}</Kv>
                 <Kv label="Size" mono>{formatBytes(data.size)}</Kv>
-                <Kv label={data.kind === 'pet' ? 'Pet type' : 'Ids'} mono>{data.ids.length > 0 ? data.ids.join(', ') : '-'}</Kv>
+                <Kv label={data.kind === 'pet' ? 'Pet type' : data.kind === 'effect' ? 'Effect' : 'Ids'} mono>{data.ids.length > 0 ? data.ids.join(', ') : '-'}</Kv>
+                {data.kind === 'effect' && effectId !== undefined && (
+                    <Kv label="One use lasts (seconds)">
+                        <EffectLength key={`${effectId}:${data.effectDurationSeconds ?? ''}`} effectId={effectId} seconds={data.effectDurationSeconds} canManage={canManage} />
+                    </Kv>
+                )}
                 <Kv label="Updated"><Ago at={data.updatedAt} /></Kv>
                 <Kv label="Path" mono><span className="break-all">{data.path}</span></Kv>
                 <Kv label="Hash" mono><span className="text-xs break-all">{data.hash ?? '-'}</span></Kv>
