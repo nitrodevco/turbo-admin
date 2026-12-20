@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Plus, Save, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type NavigatorFlatCategory, type NavigatorList, useDeleteNavigator, useNavigatorContent, useSaveNavigator } from '#/api/content';
@@ -66,16 +66,22 @@ const CategoryEditor = ({ category, onDone, canManage }: { category: NavigatorFl
     );
 };
 
-/** A list of names to add to, show or hide, and remove from: event categories or tabs. */
-const SimpleList = ({ list, title, description, rows, placeholder, canManage }: {
+/**
+ * A list of names to add to, show or hide, and remove from: event categories or tabs. A
+ * `numbered` list shows each row's number, and a new row may ask for one: the client titles an
+ * event category by its number, never by its name.
+ */
+const SimpleList = ({ list, title, description, rows, placeholder, canManage, numbered }: {
     list: NavigatorList;
     title: string;
-    description?: string;
+    description?: ReactNode;
     rows: { id: number; name: string; visible: boolean; detail?: string; orderNum?: number }[];
     placeholder: string;
     canManage: boolean;
+    numbered?: boolean;
 }) => {
     const [ adding, setAdding ] = useState('');
+    const [ number, setNumber ] = useState('');
     const save = useSaveNavigator();
     const remove = useDeleteNavigator();
     const field = list === 'tabs' ? 'searchCode' : 'name';
@@ -86,6 +92,7 @@ const SimpleList = ({ list, title, description, rows, placeholder, canManage }: 
             <ul className="divide-y divide-line">
                 {rows.map(row => (
                     <li key={row.id} className="flex items-center gap-3 px-4 py-2">
+                        {numbered && <span className="w-8 text-right font-mono text-xs text-muted">{row.id}</span>}
                         <span className="min-w-0 flex-1 truncate font-mono text-ui">{row.name}</span>
                         {row.detail && <span className="text-xs text-muted">{row.detail}</span>}
                         {!row.visible && <Badge>Hidden</Badge>}
@@ -111,9 +118,15 @@ const SimpleList = ({ list, title, description, rows, placeholder, canManage }: 
                 <AddRow
                     onSubmit={(event) => {
                         event.preventDefault();
-                        save.mutate({ list, id: null, body: { [field]: adding.trim(), visible: true } }, { onSuccess: () => setAdding('') });
+                        save.mutate({ list, id: null, body: { [field]: adding.trim(), visible: true, ...(numbered && number ? { number: Number(number) } : {}) } }, {
+                            onSuccess: () => {
+                                setAdding('');
+                                setNumber('');
+                            },
+                        });
                     }}
                 >
+                    {numbered && <Input value={number} onChange={event => setNumber(event.target.value.replace(/\D/g, ''))} placeholder="No." inputMode="numeric" aria-label={`Number of the new one in ${title.toLowerCase()}`} title="Left empty, it takes the next free number" className="w-16 font-mono" />}
                     <Input value={adding} onChange={event => setAdding(event.target.value)} placeholder={placeholder} aria-label={`New in ${title.toLowerCase()}`} className="min-w-0 flex-1 font-mono" />
                     <Button type="submit" variant="secondary" icon={<Plus />} disabled={!adding.trim() || save.isPending}>Add</Button>
                 </AddRow>
@@ -191,7 +204,8 @@ const NavigatorLists = ({ canManage }: { canManage: boolean }) => {
                 <SimpleList
                     list="event-categories"
                     title="Event categories"
-                    description="One with events in it can be hidden, and removed once they are over."
+                    description={<>The client titles one by its number, from the text <code>navigator.searchcode.title.eventcategory__&lt;number&gt;</code>. One with events in it can be hidden, and removed once they are over.</>}
+                    numbered
                     rows={data.eventCategories.map(x => ({ id: x.id, name: x.name, visible: x.visible, detail: plural(x.events, 'event') }))}
                     placeholder="${roomevent_type_1}"
                     canManage={canManage}

@@ -18,12 +18,19 @@ const KINDS: Record<PluginDataItem['kind'], string> = {
     grant: 'Permission grants',
     variable: 'Gamedata variables it added',
     text: 'Texts it added',
+    content: 'Content it gave the hotel',
 };
 
-/** How much of one item: a table's rows, a grant's holders, a setting's value, a variable's or text's value. */
-const amount = (item: PluginDataItem) => {
+/**
+ * How much of one item: a table's rows, a grant's holders, a setting's value, a variable's or
+ * text's value; for a section of content, the rows deleting its data takes back and what stays.
+ */
+const amount = (item: PluginDataItem, deleting: boolean) => {
     if (item.kind === 'table')
         return plural(item.count, 'row');
+
+    if (item.kind === 'content')
+        return deleting ? [ `${plural(item.count, 'row')} taken back.`, item.detail ].filter(Boolean).join(' ') : 'its rows stay the hotel\'s';
 
     if (item.kind === 'setting')
         return item.detail ?? 'secret';
@@ -49,7 +56,8 @@ const Section = ({ title, items }: { title: string; items: { name: string; detai
 
 /**
  * Uninstalls a plugin: first the dry run of what would go, then keeping or deleting its data, with
- * its key typed again. Its tables can be saved as SQL before they are dropped.
+ * its key typed again. Its tables can be saved as SQL before they are dropped. Of the content it
+ * gave the hotel, deleting takes back only rows still as it gave them and not in use.
  */
 export const PluginUninstall = ({ pluginKey, onClose }: { pluginKey: string; onClose: () => void }) => {
     const { data: plan, error } = usePluginUninstallPlan(pluginKey);
@@ -104,7 +112,7 @@ export const PluginUninstall = ({ pluginKey, onClose }: { pluginKey: string; onC
                             <Section
                                 key={kind}
                                 title={KINDS[kind]}
-                                items={plan.data.filter(item => item.kind === kind).map(item => ({ name: item.name, detail: amount(item) }))}
+                                items={plan.data.filter(item => item.kind === kind).map(item => ({ name: item.name, detail: amount(item, deleting) }))}
                             />
                         ))}
 

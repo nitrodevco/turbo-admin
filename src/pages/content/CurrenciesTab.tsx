@@ -6,7 +6,7 @@ import { ask, LEAVE_UNSAVED } from '#/components/confirm';
 import { useReportUnsaved } from '#/components/dialog';
 import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, Panel, Select, Switch } from '#/components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, Panel, Select, Switch, TextLink } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 const KINDS: { value: CurrencyKind; label: string }[] = [
@@ -214,7 +214,7 @@ export const CurrenciesTab = ({ canManage }: { canManage: boolean }) => {
                 )}
             </Modal>
             {data.items.length === 0
-                ? <EmptyState>No currencies.</EmptyState>
+                ? <EmptyState>No currencies, so the purse shows zeros and the catalog can charge nothing. The starter pack brings credits, duckets and diamonds: install it on the <TextLink inline to="/plugins">Plugins page</TextLink>, or add your own here.</EmptyState>
                 : (
                         <ul className="divide-y divide-line border-t border-line">
                             {data.items.map(currency => (

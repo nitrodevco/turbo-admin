@@ -216,12 +216,24 @@ export const useCreateTheme = () => {
     });
 };
 
-/** What the new plugin is called: another hotel installs the zip as it installs any package. */
+/** The hotel's rows of one content section to put into a new plugin: those under `keys`, or all of them (null). */
+export interface PluginContentSelection {
+    section: string;
+    keys: string[] | null;
+}
+
+/**
+ * What the new plugin is called: another hotel installs the zip as it installs any package.
+ * `content` is the hotel data it carries; with `contentOnly` it is a pack, holding that data and
+ * nothing of the plugin it is made from.
+ */
 export interface PluginPackageRequest {
     key: string;
     name: string;
     version: string;
     author: string | null;
+    content?: PluginContentSelection[];
+    contentOnly?: boolean;
 }
 
 /** Makes a data plugin of `key` as this hotel has it, and hands the zip to the browser. */

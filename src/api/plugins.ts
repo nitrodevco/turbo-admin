@@ -104,11 +104,69 @@ export interface PluginsResponse {
     canUninstall: boolean;
 }
 
-/** What an action did: a refusal or a failed load is `ok: false`, with why. */
+/**
+ * What became of one item of a plugin's content, or would on a plan: `given` (added), `updated`,
+ * `adopted` (the hotel had an equal row), `kept` (the hotel's own row differs, or staff changed
+ * it), `waiting` (it names something the hotel lacks), `refused`, `removed` (staff deleted it,
+ * and it stays deleted) or `unchanged`.
+ */
+export type PluginContentOutcome = 'given' | 'updated' | 'adopted' | 'kept' | 'waiting' | 'refused' | 'removed' | 'unchanged';
+
+export interface PluginContentItem {
+    key: string;
+    outcome: PluginContentOutcome;
+    /** The id of the hotel's row, once it has one. */
+    targetId: string | null;
+    /** What a waiting item names that the hotel lacks. */
+    missing: string[];
+    /** Why it was refused or kept. */
+    reason: string | null;
+}
+
+/** One section of a plugin's content: its items, the ones that could not be read, and why the whole section failed. */
+export interface PluginContentSection {
+    section: string;
+    title: string;
+    items: PluginContentItem[];
+    faults: { item: string; why: string }[];
+    error: string | null;
+}
+
+/** A plan, what an install did, or what the hotel holds of a plugin; `summary` says it in a line. */
+export interface PluginContentReport {
+    pluginKey: string;
+    /** The version this content is of; for what the hotel holds, the one last installed (null: never). */
+    version: string | null;
+    summary: string;
+    sections: PluginContentSection[];
+}
+
+/** A plugin's content in the hotel: what the hotel holds of it, the sections its folder brings now, and its version. */
+export interface PluginContentStatus {
+    ledger: PluginContentReport;
+    brings: string[];
+    version: string | null;
+}
+
+/** A kind of content this server installs from plugins, and what the staff member may do with it. */
+export interface PluginContentSectionInfo {
+    name: string;
+    title: string;
+    /** May install a plugin that brings it. */
+    canInstall: boolean;
+    /** May put the hotel's rows of it into a new plugin. */
+    canExport: boolean;
+}
+
+/**
+ * What an action did: a refusal or a failed load is `ok: false`, with why. `content` is what
+ * became of the plugin's content, or would on a plan; null when it brings none.
+ */
 export interface PluginActionResponse {
     ok: boolean;
     message: string;
     plugin: Plugin | null;
+    content: PluginContentReport | null;
 }
 
 const PLUGINS_KEY = [ 'plugins' ];
@@ -177,24 +235,70 @@ export const useSetPluginEnabled = () => usePluginAction(({ key, enabled }: { ke
 
 export const useRescanPlugins = () => usePluginAction<void>(() => post<PluginActionResponse>('/plugins/rescan'));
 
-/** Installs a plugin package: a zip with `manifest.json` and the plugin's sources, which the server compiles. */
-export const useInstallPlugin = () => usePluginAction((file: File) => {
+/** A package as the install routes take it; `overwrite` gives rows the hotel keeps as its own the plugin's values. */
+const packageForm = (file: File, overwrite: boolean) => {
     const form = new FormData();
 
     form.append('file', file);
+    form.append('overwrite', String(overwrite));
 
-    return postForm<PluginActionResponse>('/plugins/install', form);
+    return form;
+};
+
+/** What installing the package would do, its content item by item: nothing is installed. */
+export const planPluginInstall = (file: File, overwrite: boolean) =>
+    postForm<PluginActionResponse>('/plugins/install/plan', packageForm(file, overwrite));
+
+/** Installs a plugin package: a zip with `manifest.json` and the plugin's sources, which the server compiles, and its content. */
+export const useInstallPlugin = () => usePluginAction(({ file, overwrite }: { file: File; overwrite: boolean }) =>
+    postForm<PluginActionResponse>('/plugins/install', packageForm(file, overwrite)));
+
+/** What rolling the plugin back to a kept version would do. */
+export const planPluginRollback = (key: string, version: string, overwrite: boolean) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback/plan`, { version, overwrite });
+
+export const useRollbackPlugin = () => usePluginAction(({ key, version, overwrite }: { key: string; version: string; overwrite: boolean }) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version, overwrite }));
+
+/** What the hotel holds of a plugin's content; read while its row is open. */
+export const usePluginContent = (key: string) => useQuery({
+    queryKey: [ ...PLUGINS_KEY, key, 'content' ],
+    queryFn: () => api<PluginContentStatus>(`/plugins/${encodeURIComponent(key)}/content`),
 });
 
-export const useRollbackPlugin = () => usePluginAction(({ key, version }: { key: string; version: string }) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version }));
+/** What installing the plugin's content from its folder again would do. */
+export const planPluginContent = (key: string, overwrite: boolean) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { overwrite, dryRun: true });
+
+/** Installs the plugin's content from its folder again: what waited is tried, what the hotel deleted stays deleted. */
+export const useInstallPluginContent = () => usePluginAction(({ key, overwrite }: { key: string; overwrite: boolean }) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { overwrite, dryRun: false }));
+
+/** The kinds of content this server installs from plugins. */
+export const useContentSections = (enabled = true) => useQuery({
+    queryKey: [ ...PLUGINS_KEY, 'content-sections' ],
+    queryFn: () => api<PluginContentSectionInfo[]>('/plugins/content-sections'),
+    enabled,
+});
+
+/** The keys of the hotel's rows of one section, to choose from for a new plugin; read once that is asked for. */
+export const useContentKeys = (section: string, enabled: boolean) => useQuery({
+    queryKey: [ ...PLUGINS_KEY, 'content-sections', section ],
+    queryFn: async () => (await api<{ section: string; keys: string[] }>(`/plugins/content-sections/${encodeURIComponent(section)}`)).keys,
+    enabled,
+});
 
 /** What uninstalling keeps: `keep-data` takes only its code and links, `delete-data` its tables, settings and grants too. */
 export type PluginUninstallMode = 'keep-data' | 'delete-data';
 
-/** One thing of a plugin's data: a table (`count` its rows), a setting overridden in the panel (`detail` its value, null for a secret) or a grant (`count` assignments, `detail` who). */
+/**
+ * One thing of a plugin's data: a table (`count` its rows), a setting overridden in the panel
+ * (`detail` its value, null for a secret), a grant (`count` assignments, `detail` who), or a
+ * section of the content it gave (`name` its title, `count` the rows deleting its data takes back,
+ * `detail` what stays and why).
+ */
 export interface PluginDataItem {
-    kind: 'table' | 'setting' | 'grant' | 'variable' | 'text';
+    kind: 'table' | 'setting' | 'grant' | 'variable' | 'text' | 'content';
     name: string;
     count: number;
     detail: string | null;

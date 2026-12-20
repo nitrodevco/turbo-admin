@@ -1,8 +1,8 @@
-import { Download, ExternalLink, History, Link2, Palette, Pencil, Power, PowerOff, RefreshCw, ScanSearch, Trash2, Unlink, Upload } from 'lucide-react';
+import { Download, ExternalLink, History, Link2, Package, Palette, Pencil, Power, PowerOff, RefreshCw, ScanSearch, Trash2, Unlink, Upload } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
-import { type Plugin, type PluginActionResponse, type PluginSource, type PluginSourceActionResponse, useCheckPluginSource, useInstallPlugin, usePluginContributions, usePlugins, useReloadPlugin, useRemovePluginSource, useRescanPlugins, useRollbackPlugin, useSetPluginEnabled, useUpdatePluginSource } from '#/api/plugins';
+import { planPluginInstall, planPluginRollback, type Plugin, type PluginActionResponse, type PluginSource, type PluginSourceActionResponse, useCheckPluginSource, useInstallPlugin, usePluginContent, usePluginContributions, usePlugins, useReloadPlugin, useRemovePluginSource, useRescanPlugins, useRollbackPlugin, useSetPluginEnabled, useUpdatePluginSource } from '#/api/plugins';
 import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
 import { OpenRow } from '#/components/RowList';
@@ -15,6 +15,9 @@ import { plural } from '#/lib/plural';
 import { formatDateTime, fromNow } from '#/lib/time';
 import { JobPanel } from '#/pages/assets/JobPanel';
 
+import { ContentPlanDialog } from './plugins/ContentPlanDialog';
+import { PackageDialog } from './plugins/PackageDialog';
+import { PluginContentTab } from './plugins/PluginContentTab';
 import { PLUGIN_STATES } from './plugins/pluginStates';
 import { PluginSourceForm } from './PluginSourceForm';
 import { PluginUninstall } from './PluginUninstall';
@@ -49,11 +52,16 @@ const ISSUE_LABELS: Record<string, string> = {
 
 /**
  * The extension inspector's tabs on an open plugin: everything it contributes by kind, with the
- * names another live plugin registers too; and what players' clients report of its client half.
+ * names another live plugin registers too; what players' clients report of its client half; and,
+ * for one with a `content/` folder or rows the hotel holds of it, that content.
  */
-const PluginInspector = ({ pluginKey }: { pluginKey: string }) => {
+const PluginInspector = ({ plugin, canInstall }: { plugin: Plugin; canInstall: boolean }) => {
+    const pluginKey = plugin.key;
     const [ tab, setTab ] = useState('contributions');
     const contributions = usePluginContributions(pluginKey);
+    const content = usePluginContent(pluginKey).data;
+    const held = content?.ledger.sections.reduce((sum, section) => sum + section.items.length, 0) ?? 0;
+    const hasContent = !!content && (content.brings.length > 0 || content.ledger.sections.length > 0);
     const data = contributions.data;
     const kinds = new Map<string, { name: string; detail: string | null }[]>();
 
@@ -70,10 +78,12 @@ const PluginInspector = ({ pluginKey }: { pluginKey: string }) => {
                 tabs={[
                     { value: 'contributions', label: 'Contributions', count: data?.items.length, title: 'What its last load registered' },
                     { value: 'clients', label: 'Client reports', count: problems || undefined, title: 'What players\' clients report of its client half' },
+                    ...(hasContent ? [ { value: 'content', label: 'Content', count: held || undefined, title: 'What the hotel holds of its content folder' } ] : []),
                 ]}
             />
-            {contributions.isLoading && <Loading />}
-            {contributions.error && <ErrorNotice error={contributions.error} />}
+            {tab !== 'content' && contributions.isLoading && <Loading />}
+            {tab !== 'content' && contributions.error && <ErrorNotice error={contributions.error} />}
+            {content && tab === 'content' && <PluginContentTab plugin={plugin} status={content} canInstall={canInstall} />}
             {data && tab === 'contributions' && (
                 <div className="flex flex-col gap-2 text-xs">
                     {data.conflicts.map(conflict => <WarningNotice key={conflict}>{conflict}</WarningNotice>)}
@@ -175,6 +185,7 @@ const MissingNodes = ({ canManage, canInstall, canUninstall, uploadEnabled }: { 
 /** A plugin open: its manifest, what it added, why it failed, and what may be done with it. */
 const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: { plugin: Plugin; source: PluginSource | undefined; canManage: boolean; canRollback: boolean; canUninstall: boolean }) => {
     const [ uninstalling, setUninstalling ] = useState(false);
+    const [ rollingBack, setRollingBack ] = useState<string | null>(null);
     const reload = useReloadPlugin();
     const setEnabled = useSetPluginEnabled();
     const rollback = useRollbackPlugin();
@@ -238,10 +249,7 @@ const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: 
                                                             icon={<History />}
                                                             disabled={busy}
                                                             aria-label={`Roll back to ${version}`}
-                                                            onClick={() => ask(
-                                                                { title: `Roll ${plugin.name} back to ${version}?`, body: `${plugin.version} is replaced and kept, to go forward again.${source?.autoUpdate ? ' Updating on its own leaves this release alone; a newer one is taken.' : ''}`, confirm: 'Roll back' },
-                                                                () => rollback.mutate({ key: plugin.key, version }, said),
-                                                            )}
+                                                            onClick={() => setRollingBack(version)}
                                                         >
                                                             Roll back
                                                         </Button>
@@ -296,36 +304,49 @@ const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: 
                         : <NeedsNode icon={<Trash2 />} label="Uninstall" need={`Needs ${UNINSTALL}`} />)}
                 </div>
             )}
-            {known && <PluginInspector pluginKey={plugin.key} />}
+            {known && <PluginInspector plugin={plugin} canInstall={canRollback} />}
             {uninstalling && <PluginUninstall pluginKey={plugin.key} onClose={() => setUninstalling(false)} />}
+            {rollingBack && (
+                <ContentPlanDialog
+                    title={`Roll ${plugin.name} back to ${rollingBack}?`}
+                    note={`${plugin.version} is replaced and kept, to go forward again.${source?.autoUpdate ? ' Updating on its own leaves this release alone; a newer one is taken.' : ''}`}
+                    confirm="Roll back"
+                    icon={<History />}
+                    plan={overwrite => planPluginRollback(plugin.key, rollingBack, overwrite)}
+                    run={overwrite => rollback.mutateAsync({ key: plugin.key, version: rollingBack, overwrite })}
+                    onClose={() => setRollingBack(null)}
+                />
+            )}
         </div>
     );
 };
 
 /**
- * Installs a zip chosen from disk, after saying what it does. Without `admin.plugins.install` only
- * a data plugin goes in: the server says why it refuses one with code.
+ * Installs a zip chosen from disk, after its plan: whether the server takes it, and what becomes
+ * of each item of its content. Without `admin.plugins.install` only a data plugin goes in, and its
+ * content needs the node of each kind it brings: the plan says why the server refuses one.
  */
 const InstallButton = ({ maxBytes, code }: { maxBytes: number; code: boolean }) => {
     const install = useInstallPlugin();
+    const [ file, setFile ] = useState<File | null>(null);
 
     return (
-        <FileButton
-            accept=".zip,application/zip"
-            icon={<Upload />}
-            busy={install.isPending}
-            onFile={file =>
-                ask(
-                    {
-                        title: `Install ${file.name}?`,
-                        body: `${code ? 'A plugin is server code: it runs with the hotel\'s own access.' : `Only a data plugin installs without ${INSTALL}: a theme, texts, patches and images, no C# source.`} One with the same key is replaced. Up to ${Math.floor(maxBytes / (1024 * 1024))} MB.`,
-                        confirm: 'Install',
-                    },
-                    () => install.mutate(file, said),
-                )}
-        >
-            Install
-        </FileButton>
+        <>
+            <FileButton accept=".zip,application/zip" icon={<Upload />} busy={install.isPending} onFile={setFile}>
+                Install
+            </FileButton>
+            {file && (
+                <ContentPlanDialog
+                    title={`Install ${file.name}?`}
+                    note={`${code ? 'A plugin is server code: it runs with the hotel\'s own access.' : `Only a data plugin installs without ${INSTALL}: a theme, texts, patches, images and content, no C# source.`} One with the same key is replaced. Up to ${Math.floor(maxBytes / (1024 * 1024))} MB.`}
+                    confirm="Install"
+                    icon={<Upload />}
+                    plan={overwrite => planPluginInstall(file, overwrite)}
+                    run={overwrite => install.mutateAsync({ file, overwrite })}
+                    onClose={() => setFile(null)}
+                />
+            )}
+        </>
     );
 };
 
@@ -405,7 +426,9 @@ const SourceRow = ({ source, canManage, canInstall, onEdit }: { source: PluginSo
  * packet headers and migrations it added. Staff who manage them reload one, scan the folders
  * again, turn one off or on and install a data plugin; a package with code needs its own node,
  * uninstalling one (keeping or deleting its data) its own node too, and installing the server's
- * leave. An action the staff member may not take is greyed out, saying what it needs.
+ * leave. An install shows its plan first, and a plugin that brings content (a pack) shows what
+ * the hotel holds of it; Make a pack puts the hotel's own data into one for another hotel. An
+ * action the staff member may not take is greyed out, saying what it needs.
  * Every action is in the command log.
  */
 export const PluginsPage = () => {
@@ -414,6 +437,7 @@ export const PluginsPage = () => {
     const checkAll = useCheckPluginSource();
     const [ open, setOpen ] = useState<string | null>(null);
     const [ editing, setEditing ] = useState<PluginSource | 'new' | null>(null);
+    const [ packing, setPacking ] = useState(false);
     const loaded = data?.plugins.filter(plugin => plugin.state === 'loaded').length ?? 0;
     const canLink = !!data?.canInstall && data.uploadEnabled;
     const canUpload = !!data?.canManage && data.uploadEnabled;
@@ -431,6 +455,11 @@ export const PluginsPage = () => {
                 )}
                 {/* Themes, style properties, windows, patches, images and texts are all under Appearance. */}
                 <ButtonLink to="/appearance/studio" icon={<Palette />}>Appearance</ButtonLink>
+                {data?.canManage && (
+                    <Button variant="secondary" icon={<Package />} title="Put the hotel's own data into a plugin another hotel installs" onClick={() => setPacking(true)}>
+                        Make a pack
+                    </Button>
+                )}
                 {data && (canLink
                     ? (
                             <Button variant="secondary" icon={<Link2 />} onClick={() => setEditing('new')}>
@@ -472,6 +501,7 @@ export const PluginsPage = () => {
                 {editing && data && (
                     <PluginSourceForm source={editing === 'new' ? null : editing} allowed={data.allowedSources} onClose={() => setEditing(null)} />
                 )}
+                {packing && <PackageDialog pluginKey="hotel" pack open onClose={() => setPacking(false)} />}
                 {data && (
                     <Panel title="Plugins" description={`${data.plugins.length.toLocaleString()} found, ${loaded.toLocaleString()} loaded.`} className="overflow-clip">
                         {data.plugins.length === 0 && <EmptyState>No plugin is in the plugin folders.</EmptyState>}

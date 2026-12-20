@@ -1,15 +1,15 @@
-import { Download, LayoutGrid, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { LayoutGrid, Package, Plus, Save, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { downloadRoomModels, importRoomModels, readRoomModelFile, roomModelCalls, type RoomModelDetail, type RoomModelImportResult, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
+import { roomModelCalls, type RoomModelDetail, type RoomModelInput, type RoomModelKind, useRoomModel, useRoomModelEdit, useRoomModels } from '#/api/roomModels';
 import { ask, LEAVE_UNSAVED } from '#/components/confirm';
 import { useReportUnsaved } from '#/components/dialog';
 import { ListToolbar } from '#/components/ListToolbar';
 import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
-import { toast, toastError } from '#/components/toast';
-import { Badge, Button, Checkbox, CountInput, EmptyState, ErrorNotice, Field, FileButton, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, SuccessNotice, Switch, Textarea, WarningNotice } from '#/components/ui';
+import { toast } from '#/components/toast';
+import { Badge, Button, ButtonLink, CountInput, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, Switch, Textarea, TextLink, WarningNotice } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
@@ -156,58 +156,11 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
 };
 
 /**
- * A chosen file on its way in: how many models it holds, whether they replace the ones the hotel
- * has by the same name, and afterwards what came of it, with each model that was refused and why.
- */
-const ImportPanel = ({ file, onClose }: { file: { name: string; models: RoomModelInput[] }; onClose: () => void }) => {
-    const [ overwrite, setOverwrite ] = useState(false);
-    const [ result, setResult ] = useState<RoomModelImportResult | null>(null);
-    const run = useRoomModelEdit(importRoomModels);
-
-    return (
-        <Panel title="Import room models" description={`${file.name} · ${plural(file.models.length, 'model')}`}>
-            <div className="flex flex-col gap-3 p-4">
-                {!result && (
-                    <>
-                        <Checkbox
-                            label="Replace the ones this hotel has"
-                            hint="A model whose name the hotel has already takes the file's heightmap and door. Unticked, it is left as it is and only new names are added."
-                            checked={overwrite}
-                            onChange={setOverwrite}
-                            disabled={run.isPending}
-                        />
-                        {run.error && <ErrorNotice error={run.error} />}
-                        <div className="flex flex-wrap gap-2">
-                            <Button icon={<Upload />} disabled={run.isPending} onClick={() => run.mutate([ file.models, overwrite ], { onSuccess: setResult })}>Import</Button>
-                            <Button variant="ghost" disabled={run.isPending} onClick={onClose}>Cancel</Button>
-                        </div>
-                    </>
-                )}
-                {result && (
-                    <>
-                        <SuccessNotice>{plural(result.added, 'model')} added, {result.updated.toLocaleString()} replaced, {result.skipped.toLocaleString()} left as {result.skipped === 1 ? 'it was' : 'they were'}.</SuccessNotice>
-                        {result.refused.length > 0 && (
-                            <WarningNotice>
-                                {plural(result.refused.length, 'model')} left out:
-                                <ul className="mt-1 list-disc pl-4">
-                                    {result.refused.map((x, index) => <li key={index}><span className="font-mono">{x.name || '(no name)'}</span>: {x.reason}</li>)}
-                                </ul>
-                            </WarningNotice>
-                        )}
-                        <div><Button variant="secondary" onClick={onClose}>Done</Button></div>
-                    </>
-                )}
-            </div>
-        </Panel>
-    );
-};
-
-/**
  * The room models: the floor plans rooms are built on. The hotel's are the ones players pick from
  * when they create a room; a room that drew its own floor plan has one to itself, listed under
- * Rooms' own, beside the rooms built on them. Export saves the hotel's models as one file, and Import takes such a file in. The
- * list, its search and the open model live in the address. Picking a model opens it in a dialog
- * over the list.
+ * Rooms' own, beside the rooms built on them. Models move between hotels in a pack, made and
+ * installed on the Plugins page, which Packs leads to. The list, its search and the open model
+ * live in the address. Picking a model opens it in a dialog over the list.
  */
 export const RoomModelsPage = () => {
     const tabs = useHubTabs('rooms');
@@ -223,23 +176,6 @@ export const RoomModelsPage = () => {
     const model = useRoomModel(typeof selected === 'number' ? selected : null);
     const canManage = models.data?.canManage ?? false;
     const [ unsaved, setUnsaved ] = useState(false);
-    const [ importing, setImporting ] = useState<{ name: string; models: RoomModelInput[] } | null>(null);
-
-    const chooseFile = async (file: File) => {
-        try {
-            setImporting({ name: file.name, models: readRoomModelFile(await file.text()) });
-        } catch (error) {
-            toastError(error);
-        }
-    };
-
-    const exportAll = async () => {
-        try {
-            toast(`Exported ${plural(await downloadRoomModels(), 'model')}.`);
-        } catch (error) {
-            toastError(error);
-        }
-    };
 
     const go = (next: { q?: string; kind?: RoomModelKind; page?: number; model?: number | 'new' | null }) => {
         const model = next.model === undefined ? selected : next.model;
@@ -261,7 +197,6 @@ export const RoomModelsPage = () => {
             <PageHeader title="Room models" tabs={tabs} />
             <PageBody>
                 <div className="flex flex-col gap-4 lg:gap-6">
-                    {importing && <ImportPanel key={importing.name + importing.models.length} file={importing} onClose={() => setImporting(null)} />}
                     <Panel className="overflow-clip">
                         <ListToolbar
                             watch={[ text, kind, page ]}
@@ -270,13 +205,12 @@ export const RoomModelsPage = () => {
                             <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
                             <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
                             {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
-                            <Button variant="secondary" icon={<Download />} title="Save the hotel's models as a JSON file" onClick={() => void exportAll()}>Export</Button>
-                            {canManage && <FileButton accept="application/json,.json" icon={<Upload />} title="Take in a file this page exported" onFile={file => void chooseFile(file)}>Import</FileButton>}
+                            <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>
                         </ListToolbar>
                         {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
                         {models.isPending && <Loading />}
                         {models.data && (models.data.models.length === 0
-                            ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : 'No room models yet.'}</EmptyState>
+                            ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : <>No room models yet, so no room can be created. The starter pack brings the layouts the client offers: install it on the <TextLink inline to="/plugins">Plugins page</TextLink>, or draw your own here.</>}</EmptyState>
                             : (
                                     <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
                                         {models.data.models.map(x => (
