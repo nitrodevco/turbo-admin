@@ -40,7 +40,6 @@ export const FIELDS: FieldInfo[] = [
     { key: 'cangroup', label: 'Stacks in the inventory', kind: 'bool', server: true },
     { key: 'cansell', label: 'Sellable on the marketplace', kind: 'bool', server: true },
     { key: 'classname', label: 'Classname', kind: 'text', server: true },
-    { key: 'id', label: 'Sprite id', kind: 'int', server: true },
     { key: 'extradata', label: 'Extra data (JSON)', kind: 'text', server: true },
 ];
 

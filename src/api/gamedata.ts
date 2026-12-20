@@ -12,7 +12,10 @@ export const FURNITURE_KINDS: Record<number, string> = { 0: 'floor', 1: 'wall' }
 export const CHANGE_KINDS: Record<number, string> = { 0: 'import', 1: 'edit', 2: 'rollback', 3: 'habbo values' };
 
 /** What an import does to one of Habbo's items: FurnitureImportAction. */
-export const IMPORT_ACTIONS: Record<number, string> = { 0: 'add', 1: 'update', 2: 'keep' };
+export const IMPORT_ACTIONS: Record<number, string> = { 0: 'add', 1: 'update', 2: 'keep', 3: 'clash' };
+
+/** The action of an item whose classname a furni of the hotel's own has: left out unless staff take it as Habbo's. */
+export const IMPORT_CLASH = 3;
 
 /** Which table a change touched: GamedataRecordType. */
 export const RECORD_TYPES: Record<number, string> = { 0: 'definition', 1: 'Habbo item', 2: 'text', 3: 'Habbo text', 4: 'product', 5: 'Habbo product', 6: 'figure', 7: 'Habbo figure', 8: 'variable', 9: 'Habbo variable' };
@@ -127,9 +130,10 @@ export interface FurnitureFieldChange {
 export interface FurnitureImportItem {
     productType: number;
     className: string;
-    spriteId: number;
+    /** The definition it updates or clashes with; null for one being added. */
     definitionId: number | null;
     action: number;
+    /** The fields that differ; for a clash, what taking the definition as Habbo's would change. */
     fields: FurnitureFieldChange[];
 }
 
@@ -143,6 +147,8 @@ export interface FurnitureImportPreview {
     truncated: boolean;
     /** Furniture asset files taking it in reads first. */
     filesToRead: number;
+    /** Items left out because a furni of the hotel's own has their classname; listed first. */
+    clashes: number;
 }
 
 /** Where taking in a release is: GamedataImportPhase. */
@@ -192,7 +198,6 @@ export interface RollbackResult {
 export interface FurnitureSearchItem {
     id: number;
     name: string;
-    spriteId: number;
     type: string;
 }
 
@@ -212,7 +217,7 @@ export interface FurnitureDefinition {
     /** The bundle it is drawn from: its classname without the *N colour. */
     assetName: string;
     tags: FurnitureTag[];
-    /** The server's own columns (classname, id, logic, usagepolicy, cangroup, cansell, extradata), as a JSON object. */
+    /** The server's own columns (classname, logic, usagepolicy, cangroup, cansell, extradata), as a JSON object. */
     serverFields: string;
     /** The logic the server has for it, by its classname or its asset file's logic; null when only the default. */
     matchingLogic: string | null;
@@ -282,7 +287,6 @@ export interface FurnitureListItem {
     productType: number;
     className: string;
     name: string | null;
-    spriteId: number;
     furniLine: string | null;
     category: string | null;
     /** The bundle it is drawn from: its classname without the *N colour. */
@@ -457,12 +461,12 @@ export const useImportPreview = (version: number | null) => useQuery({
     ...PREVIEW_FRESHNESS,
 });
 
-/** Starts taking a release in, in the background. */
+/** Starts taking a release in, in the background; `takeAsHabbo` names the clashing definitions that are Habbo's items. */
 export const useImport = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (releaseId: number) => post<{ job: ImportJob }>(`/gamedata/habbo/import/${releaseId}`),
+        mutationFn: ({ releaseId, takeAsHabbo }: { releaseId: number; takeAsHabbo: number[] }) => post<{ job: ImportJob }>(`/gamedata/habbo/import/${releaseId}`, { takeAsHabbo }),
         onSuccess: data => queryClient.setQueryData([ 'gamedata-import-job' ], data),
     });
 };

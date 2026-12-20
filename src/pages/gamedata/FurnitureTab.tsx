@@ -3,7 +3,7 @@ import { useDeferredValue, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type BundleKind, useBundles } from '#/api/bundles';
-import { FILES, FURNITURE_KINDS, FURNITURE_TAGS, type FurnitureListItem, type FurnitureTag, type GamedataStatus, useFurnitureList, useImport, useImportPreview, useLogicTypes, useSetLogic } from '#/api/gamedata';
+import { FILES, FURNITURE_KINDS, FURNITURE_TAGS, type FurnitureListItem, type FurnitureTag, type GamedataStatus, IMPORT_CLASH, useFurnitureList, useImport, useImportPreview, useLogicTypes, useSetLogic } from '#/api/gamedata';
 import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { SearchInput } from '#/components/SearchInput';
@@ -28,6 +28,20 @@ export const HabboFurniture = ({ status, defaultOpen }: { status: GamedataStatus
     const release = status.latestRelease;
     const { data: preview, error } = useImportPreview(release?.id ?? null);
     const take = useImport();
+    // The clashing definitions staff say are Habbo's items.
+    const [ taken, setTaken ] = useState<Set<number>>(() => new Set());
+    const takeAsHabbo = (preview?.items ?? []).flatMap(x => x.action === IMPORT_CLASH && x.definitionId !== null && taken.has(x.definitionId) ? [ x.definitionId ] : []);
+    const changes = preview ? preview.added + preview.updated + preview.kept : 0;
+    const leftOut = (preview?.clashes ?? 0) - takeAsHabbo.length;
+
+    const toggle = (id: number, on: boolean) => setTaken((before) => {
+        const next = new Set(before);
+
+        if (on) next.add(id);
+        else next.delete(id);
+
+        return next;
+    });
 
     return (
         <HabboUpdate
@@ -36,18 +50,47 @@ export const HabboFurniture = ({ status, defaultOpen }: { status: GamedataStatus
             version={release && { name: release.revision.replace(/^PRODUCTION-/, ''), holds: `${release.furnitureCount.toLocaleString()} items`, foundAt: release.foundAt, importedAt: release.importedAt }}
             preview={preview && { ...preview, listed: preview.items.length }}
             error={error}
-            extra={preview && preview.filesToRead > 0 && <span>{preview.filesToRead.toLocaleString()} files to read</span>}
+            extra={preview && (
+                <>
+                    {preview.clashes > 0 && <span title="Habbo's items whose classname a furni of this hotel's own has. Review them: each is left out unless you take it as Habbo's."><span className="text-bad">{preview.clashes.toLocaleString()}</span> {preview.clashes === 1 ? 'clash' : 'clashes'}</span>}
+                    {preview.filesToRead > 0 && <span>{preview.filesToRead.toLocaleString()} files to read</span>}
+                </>
+            )}
             file={FILES.furnitureData}
             canManage={status.canManage}
-            canTake={!!preview && (preview.added + preview.updated + preview.kept > 0 || preview.filesToRead > 0)}
-            confirm={preview ? { title: `Take in Habbo ${preview.release.revision}?`, body: `${preview.filesToRead} furniture files are read first, then ${preview.added} furniture are added and ${preview.updated} updated. It runs in the background and can be rolled back from the history.` } : { title: '' }}
-            onTake={() => preview && take.mutate(preview.release.id)}
+            canTake={!!preview && (changes > 0 || preview.filesToRead > 0 || preview.clashes > 0)}
+            takeDisabled={!!preview && changes === 0 && preview.filesToRead === 0 && takeAsHabbo.length === 0}
+            confirm={preview
+                ? {
+                        title: `Take in Habbo ${preview.release.revision}?`,
+                        body: [
+                            `${preview.filesToRead} furniture files are read first, then ${preview.added} furniture are added and ${preview.updated} updated.`,
+                            takeAsHabbo.length > 0 && `${takeAsHabbo.length} of this hotel's own furni ${takeAsHabbo.length === 1 ? 'is' : 'are'} taken as Habbo's, as reviewed.`,
+                            leftOut > 0 && `${leftOut} of Habbo's items ${leftOut === 1 ? 'is' : 'are'} left out, as this hotel has a furni of its own under ${leftOut === 1 ? 'its' : 'their'} classname.`,
+                            'It runs in the background and can be rolled back from the history.',
+                        ].filter(Boolean).join(' '),
+                    }
+                : { title: '' }}
+            onTake={() => preview && take.mutate({ releaseId: preview.release.id, takeAsHabbo })}
             taking={take.isPending}
             takeError={take.error}
         >
             {preview?.items.map(item => (
                 <ReviewItem key={`${item.productType}:${item.className}`} action={item.action} name={item.className} kind={FURNITURE_KINDS[item.productType]}>
-                    {item.fields.length === 0 ? <span className="text-xs text-muted">new, sprite {item.spriteId}</span> : <FieldChanges fields={item.fields} />}
+                    {item.action === IMPORT_CLASH && item.definitionId !== null
+                        ? (
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="text-xs text-muted">This hotel has a furni of its own under this classname. Habbo's item is left out unless it is the same furni.</span>
+                                    {status.canManage && (
+                                        <label className="flex cursor-pointer items-center gap-2 text-xs">
+                                            <input type="checkbox" checked={taken.has(item.definitionId)} onChange={event => toggle(item.definitionId!, event.target.checked)} className={CHECK_CLASS} />
+                                            It is Habbo's item: take it as Habbo's, as below
+                                        </label>
+                                    )}
+                                    <FieldChanges fields={item.fields} />
+                                </div>
+                            )
+                        : item.fields.length === 0 ? <span className="text-xs text-muted">new</span> : <FieldChanges fields={item.fields} />}
                 </ReviewItem>
             ))}
         </HabboUpdate>
@@ -111,7 +154,7 @@ const DefinitionRow = ({ item, onOpen, picked, onPick }: { item: FurnitureListIt
             <span className="hidden w-28 shrink-0 truncate text-xs text-muted xl:block" title={item.furniLine ?? undefined}>{item.furniLine || '-'}</span>
             <LogicCell item={item} />
             <BundleCell item={item} />
-            <span className="hidden w-16 shrink-0 text-right text-xs text-muted tabular-nums md:block">{item.spriteId}</span>
+            <span className="hidden w-16 shrink-0 text-right text-xs text-muted tabular-nums md:block">{item.id}</span>
             <span className="hidden w-12 shrink-0 md:block"><Badge>{FURNITURE_KINDS[item.productType] ?? '?'}</Badge></span>
             <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
         </button>
@@ -349,7 +392,7 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                             <span className="hidden w-28 shrink-0 xl:block">Line</span>
                             <span className="hidden w-40 shrink-0 lg:block">Logic</span>
                             <span className="w-36 shrink-0 text-right">Bundle</span>
-                            <span className="w-16 shrink-0 text-right">Sprite</span>
+                            <span className="w-16 shrink-0 text-right" title="The number the client knows it by">Id</span>
                             <span className="w-12 shrink-0" />
                             <span className="w-4 shrink-0" />
                         </div>
