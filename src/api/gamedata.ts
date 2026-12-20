@@ -991,9 +991,12 @@ export type FigureKind = typeof FIGURE_KINDS[keyof typeof FIGURE_KINDS];
 
 export interface FigureImportItem {
     kind: FigureKind;
+    /** Habbo's key for the record. */
     key: string;
     action: number;
     fields: FurnitureFieldChange[];
+    /** The key it has in the hotel, when the hotel had taken Habbo's number for one of its own; null when they are the same. */
+    hotelKey: string | null;
 }
 
 export interface FigureImportPreview {
@@ -1112,9 +1115,16 @@ export interface FigurePalette {
     colors: FigureEntry[];
 }
 
+/** The palettes, and the next number no colour and no palette has: a colour's number is one of a kind across every palette. */
+export interface FigurePalettes {
+    palettes: FigurePalette[];
+    nextColorId: number;
+    nextPaletteId: number;
+}
+
 export const usePalettes = () => useQuery({
     queryKey: [ 'gamedata', 'figures', 'palettes' ],
-    queryFn: () => api<FigurePalette[]>('/gamedata/figures/palettes'),
+    queryFn: () => api<FigurePalettes>('/gamedata/figures/palettes'),
 });
 
 /** Records of one kind set and removed together, as one change set in the history. */

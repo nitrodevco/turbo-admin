@@ -39,7 +39,7 @@ export const HabboFigures = ({ status, defaultOpen }: { status: GamedataStatus; 
             takeError={take.error}
         >
             {preview?.items.map(item => (
-                <ReviewItem key={`${item.kind}:${item.key}`} action={item.action} name={item.key} kind={KIND_NAMES[item.kind]}>
+                <ReviewItem key={`${item.kind}:${item.key}`} action={item.action} name={item.key} kind={item.hotelKey ? `${KIND_NAMES[item.kind]}, ${item.hotelKey} here: the hotel has a ${KIND_NAMES[item.kind]} ${item.key} of its own` : KIND_NAMES[item.kind]}>
                     {item.action === 0 ? <span className="text-xs text-muted">new</span> : <FieldChanges fields={item.fields} />}
                 </ReviewItem>
             ))}

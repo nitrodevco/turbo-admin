@@ -175,7 +175,8 @@ const Inspector = ({ colour, index, count, canManage, onChange, onMove, onRemove
  * Nothing is written until the palette is saved, and then as one change set.
  */
 export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
-    const { data: palettes, error } = usePalettes();
+    const { data, error } = usePalettes();
+    const palettes = data?.palettes;
     const save = useSaveFigureBatch();
     const [ paletteId, setPaletteId ] = useState<number | null>(null);
     const [ added, setAdded ] = useState<number[]>([]);
@@ -192,7 +193,8 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
     const colours = draft ?? original;
     const removed = original.filter(x => !colours.some(c => c.id === x.id));
     const dirty = colours.length !== original.length || colours.some((colour, index) => !original[index] || !same(colour, original[index]));
-    const nextId = Math.max(0, ...(palettes ?? []).flatMap(p => coloursOf(p).map(c => c.id)), ...colours.map(c => c.id)) + 1;
+    // The next number no colour has in any palette, past those added here and not yet saved.
+    const nextId = Math.max((data?.nextColorId ?? 1) - 1, ...colours.map(c => c.id)) + 1;
     const pick = colours[Math.min(selected, colours.length - 1)];
     const kept = colours.filter(x => original.some(o => o.id === x.id));
     const pending = [
@@ -241,7 +243,7 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
     };
 
     const addPalette = () => {
-        const id = Math.max(0, ...ids) + 1;
+        const id = Math.max((data?.nextPaletteId ?? 1) - 1, ...ids) + 1;
         const go = () => {
             setAdded([ ...added, id ]);
             setPaletteId(id);

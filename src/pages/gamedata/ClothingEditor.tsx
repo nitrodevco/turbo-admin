@@ -108,7 +108,7 @@ const MUST_WEAR: { field: keyof Kind; label: string }[] = [
 
 /** The palette a kind of clothing is coloured from, picked from those there are, shown by its colours. */
 const PalettePicker = ({ value, onChange, disabled }: { value: number; onChange: (id: number) => void; disabled: boolean }) => {
-    const { data: palettes } = usePalettes();
+    const palettes = usePalettes().data?.palettes;
     const chosen = palettes?.find(x => x.id === value);
 
     return (
@@ -214,7 +214,7 @@ const lookWearing = (piece: Piece, colour: number) => {
 
 /** The first colour of the palette a kind is coloured from; 1 when it has none. */
 const useFirstColour = (kind: FigureEntry) => {
-    const { data: palettes } = usePalettes();
+    const palettes = usePalettes().data?.palettes;
     const first = palettes?.find(x => x.id === read<Kind>(kind.data)?.paletteid)?.colors[0];
 
     return read<{ id?: number }>(first?.data ?? null)?.id ?? 1;

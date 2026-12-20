@@ -101,7 +101,7 @@ const halved = (image: HTMLImageElement) => {
  */
 export const useChatHead = (figure: string) => {
     const assets = useClientAssets();
-    const { data: palettes } = usePalettes();
+    const palettes = usePalettes().data?.palettes;
     const url = avatarUrl(assets?.imager, figure, { size: 'n', headOnly: true, direction: 2 });
     const { image, failed } = useImage(url);
     const head = useMemo(() => (image ? halved(image) : null), [ image ]);
