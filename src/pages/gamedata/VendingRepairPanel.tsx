@@ -122,8 +122,8 @@ export const VendingRepairPanel = ({ onClose }: { onClose: () => void }) => {
 
     return (
         <Panel
-            title="Repair known vending"
-            description="Rows needing manual correction are shown but cannot be selected."
+            title="Repair vending"
+            description="Vending furni an installed pack lists, whose own hand items are missing. Rows needing manual correction are shown but cannot be selected."
             actions={(
                 <>
                     <Button variant="secondary" icon={<RefreshCw />} disabled={preview.isFetching || repair.isPending} onClick={() => void refresh()}>Refresh preview</Button>
@@ -142,7 +142,7 @@ export const VendingRepairPanel = ({ onClose }: { onClose: () => void }) => {
             )}
             {repair.data && <div className="space-y-2 p-4"><SuccessNotice>{repair.data.changeSet?.summary ?? 'No definitions needed changes.'}</SuccessNotice><p className="text-xs text-muted">Loaded rooms use the new definitions when they reload. The change can be rolled back from history.</p></div>}
             {preview.isLoading && <Loading />}
-            {preview.data && preview.data.total === 0 && <EmptyState>No known vending definitions need repair.</EmptyState>}
+            {preview.data && preview.data.total === 0 && <EmptyState>{'No vending furni an installed pack lists is missing its hand items. Habbo\'s machines are in the habbo-furniture pack.'}</EmptyState>}
             {preview.data && items.length > 0 && (
                 <>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs text-muted">

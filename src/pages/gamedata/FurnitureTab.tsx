@@ -312,7 +312,7 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                         </Button>
                     )}
                     {status.canManage && !vendingRepair && (
-                        <Button variant="ghost" icon={<Wrench />} title="Preview and repair known vending definitions missing hand items" onClick={() => setVendingRepair(true)}>
+                        <Button variant="ghost" icon={<Wrench />} title="Preview and repair vending furni an installed pack lists that are missing their hand items" onClick={() => setVendingRepair(true)}>
                             Repair vending
                         </Button>
                     )}
