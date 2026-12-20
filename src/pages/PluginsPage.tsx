@@ -312,8 +312,8 @@ const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: 
                     note={`${plugin.version} is replaced and kept, to go forward again.${source?.autoUpdate ? ' Updating on its own leaves this release alone; a newer one is taken.' : ''}`}
                     confirm="Roll back"
                     icon={<History />}
-                    plan={overwrite => planPluginRollback(plugin.key, rollingBack, overwrite)}
-                    run={overwrite => rollback.mutateAsync({ key: plugin.key, version: rollingBack, overwrite })}
+                    plan={choices => planPluginRollback(plugin.key, rollingBack, choices)}
+                    run={choices => rollback.mutateAsync({ key: plugin.key, version: rollingBack, choices })}
                     onClose={() => setRollingBack(null)}
                 />
             )}
@@ -341,8 +341,8 @@ const InstallButton = ({ maxBytes, code }: { maxBytes: number; code: boolean }) 
                     note={`${code ? 'A plugin is server code: it runs with the hotel\'s own access.' : `Only a data plugin installs without ${INSTALL}: a theme, texts, patches, images and content, no C# source.`} One with the same key is replaced. Up to ${Math.floor(maxBytes / (1024 * 1024))} MB.`}
                     confirm="Install"
                     icon={<Upload />}
-                    plan={overwrite => planPluginInstall(file, overwrite)}
-                    run={overwrite => install.mutateAsync({ file, overwrite })}
+                    plan={choices => planPluginInstall(file, choices)}
+                    run={choices => install.mutateAsync({ file, choices })}
                     onClose={() => setFile(null)}
                 />
             )}

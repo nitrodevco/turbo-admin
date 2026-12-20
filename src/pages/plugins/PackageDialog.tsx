@@ -10,6 +10,38 @@ import { Button, Checkbox, ErrorNotice, Input, Labeled, Loading, WarningNotice }
 /** What is taken of one section: nothing (undefined), every row (null), or the rows under these keys. */
 type Choice = string[] | null | undefined;
 
+/** The ids in what was typed, each once: `12, 345` or one a line. */
+const idsOf = (text: string) => [ ...new Set(text.split(/\D+/).filter(Boolean).map(id => String(Number(id)))) ];
+
+/**
+ * One kind of hotel data whose rows are not offered to choose from (rooms: a hotel has too many):
+ * the ones to carry are named by the id the hotel knows them by.
+ */
+const IdsChoice = ({ section, value, onChange }: { section: PluginContentSectionInfo; value: Choice; onChange: (value: Choice) => void }) => {
+    const [ text, setText ] = useState((value ?? []).join(', '));
+
+    return (
+        <li className="flex flex-col gap-1.5">
+            <Checkbox label={section.title} checked={value !== undefined} onChange={checked => onChange(checked ? idsOf(text) : undefined)} />
+            {value !== undefined && (
+                <div className="ml-6 flex flex-col gap-1">
+                    <Input
+                        value={text}
+                        onChange={(event) => {
+                            setText(event.target.value);
+                            onChange(idsOf(event.target.value));
+                        }}
+                        placeholder="12, 345"
+                        aria-label={`${section.title}: their ids`}
+                        className="w-full font-mono"
+                    />
+                    <span className="text-xs text-muted">Their ids, separated by commas: the number in the address of each one&apos;s page.</span>
+                </div>
+            )}
+        </li>
+    );
+};
+
 /** One kind of hotel data to carry: all of its rows, or the ones ticked once "Choose rows" lists them. */
 const SectionChoice = ({ section, value, onChange }: { section: PluginContentSectionInfo; value: Choice; onChange: (value: Choice) => void }) => {
     const choosing = Array.isArray(value);
@@ -50,15 +82,22 @@ const SectionChoice = ({ section, value, onChange }: { section: PluginContentSec
  * Makes a data plugin of a theme or the hotel's own changes as this hotel has them: a zip another
  * hotel installs on its Plugins page. A theme's carries this hotel's style values as its defaults.
  * It may carry hotel data too (room models, the navigator's lists, currencies...), each kind whole
- * or row by row, for the kinds the staff member may see. As a `pack` it holds that data and
- * nothing else, so it needs some.
+ * or row by row, for the kinds the staff member may see; rooms are named by their id. As a `pack`
+ * it holds that data and nothing else, so it needs some. A `preset` opens it with a key, a name
+ * and data already chosen, as a room's Export does with that room.
  */
-export const PackageDialog = ({ pluginKey, pack = false, open, onClose }: { pluginKey: string; pack?: boolean; open: boolean; onClose: () => void }) => {
-    const [ key, setKey ] = useState(pack ? 'my-pack' : `${pluginKey === 'hotel' ? 'our' : 'my'}-${pluginKey}`);
-    const [ name, setName ] = useState('');
+export const PackageDialog = ({ pluginKey, pack = false, preset, open, onClose }: {
+    pluginKey: string;
+    pack?: boolean;
+    preset?: { key: string; name: string; content: Record<string, string[] | null> };
+    open: boolean;
+    onClose: () => void;
+}) => {
+    const [ key, setKey ] = useState(preset?.key ?? (pack ? 'my-pack' : `${pluginKey === 'hotel' ? 'our' : 'my'}-${pluginKey}`));
+    const [ name, setName ] = useState(preset?.name ?? '');
     const [ version, setVersion ] = useState('1.0.0');
     const [ busy, setBusy ] = useState(false);
-    const [ chosen, setChosen ] = useState<Record<string, Choice>>({});
+    const [ chosen, setChosen ] = useState<Record<string, Choice>>(preset?.content ?? {});
     const sections = useContentSections(open);
     const offered = (sections.data ?? []).filter(section => section.canExport);
     const content: PluginContentSelection[] = offered
@@ -102,9 +141,11 @@ export const PackageDialog = ({ pluginKey, pack = false, open, onClose }: { plug
                 {offered.length > 0 && (
                     <Labeled label="Hotel data" hint={pack ? 'Installed on the other hotel as its own rows.' : 'Optional. Installed on the other hotel as its own rows.'} group>
                         <ul className="flex flex-col gap-2" data-testid="package-content">
-                            {offered.map(section => (
-                                <SectionChoice key={section.name} section={section} value={chosen[section.name]} onChange={value => setChosen(was => ({ ...was, [section.name]: value }))} />
-                            ))}
+                            {offered.map((section) => {
+                                const Row = section.listed ? SectionChoice : IdsChoice;
+
+                                return <Row key={section.name} section={section} value={chosen[section.name]} onChange={value => setChosen(was => ({ ...was, [section.name]: value }))} />;
+                            })}
                         </ul>
                     </Labeled>
                 )}

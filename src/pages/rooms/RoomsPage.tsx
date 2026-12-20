@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -6,7 +7,7 @@ import type { RoomSearchMode } from '#/api/types';
 import { ListToolbar } from '#/components/ListToolbar';
 import { SearchWithButton } from '#/components/SearchInput';
 import { PhoneSort } from '#/components/SortHeader';
-import { Ago, Badge, type BadgeTone, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Table, Td, Th } from '#/components/ui';
+import { Ago, Badge, type BadgeTone, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Table, Td, Th } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
@@ -43,7 +44,8 @@ const SORT_COLUMNS = [
 /**
  * Every room, invisible ones too, by name, owner or id, most recently active first unless sorted
  * otherwise. The search and its order live in the address, so a search can be shared, and Back
- * from a room returns to it.
+ * from a room returns to it. Rooms move between hotels in a pack, made from a room's Export and
+ * installed on the Plugins page, which Packs leads to.
  */
 export const RoomsPage = () => {
     const [ params, setParams ] = useSearchParams();
@@ -54,7 +56,8 @@ export const RoomsPage = () => {
     const [ draft, setDraft ] = useState(text);
     const [ draftBy, setDraftBy ] = useState(by);
     const search = useRoomSearch(text, by, page, order);
-    const canViewPlayers = useMe().data?.canViewPlayers ?? false;
+    const me = useMe().data;
+    const canViewPlayers = me?.canViewPlayers ?? false;
     const tabs = useHubTabs('rooms');
 
     const go = (next: { q?: string; by?: RoomSearchMode; page?: number }, nextOrder: ListOrder | null = order) =>
@@ -95,6 +98,7 @@ export const RoomsPage = () => {
                                 inputMode={draftBy === 'id' ? 'numeric' : undefined}
                             />
                         </form>
+                        {me?.canViewPlugins && <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>}
                     </ListToolbar>
 
                     {search.error && <div className="p-4"><ErrorNotice error={search.error} /></div>}

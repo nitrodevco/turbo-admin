@@ -42,8 +42,8 @@ export const PluginContentTab = ({ plugin, status, canInstall }: { plugin: Plugi
                     note="Read from its folder as it is now. What the hotel has as the plugin gave it is brought up to date; what waited is tried again."
                     confirm="Install content"
                     icon={<RefreshCw />}
-                    plan={overwrite => planPluginContent(plugin.key, overwrite)}
-                    run={overwrite => install.mutateAsync({ key: plugin.key, overwrite })}
+                    plan={choices => planPluginContent(plugin.key, choices)}
+                    run={choices => install.mutateAsync({ key: plugin.key, choices })}
                     onClose={() => setInstalling(false)}
                 />
             )}

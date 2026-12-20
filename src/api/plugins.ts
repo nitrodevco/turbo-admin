@@ -139,6 +139,18 @@ export interface PluginContentReport {
     version: string | null;
     summary: string;
     sections: PluginContentSection[];
+    /** The player its rooms are built for, as staff named them; null for the hotel's owner. */
+    roomOwner: string | null;
+}
+
+/** How a plugin's content is installed: what staff choose on its plan. */
+export interface PluginContentChoices {
+    /** Rows the hotel keeps as its own take the plugin's values. */
+    overwrite: boolean;
+    /** Whose its rooms become, by name: null for whoever was named before, empty for the hotel's owner. */
+    roomOwner: string | null;
+    /** Its rooms are built without the furni the hotel lacks, rather than waiting for them. */
+    roomsWithoutMissingFurni: boolean;
 }
 
 /** A plugin's content in the hotel: what the hotel holds of it, the sections its folder brings now, and its version. */
@@ -156,6 +168,8 @@ export interface PluginContentSectionInfo {
     canInstall: boolean;
     /** May put the hotel's rows of it into a new plugin. */
     canExport: boolean;
+    /** Whether its rows are offered to choose from; those of one that is not (rooms) are named by id. */
+    listed: boolean;
 }
 
 /**
@@ -235,30 +249,34 @@ export const useSetPluginEnabled = () => usePluginAction(({ key, enabled }: { ke
 
 export const useRescanPlugins = () => usePluginAction<void>(() => post<PluginActionResponse>('/plugins/rescan'));
 
-/** A package as the install routes take it; `overwrite` gives rows the hotel keeps as its own the plugin's values. */
-const packageForm = (file: File, overwrite: boolean) => {
+/** A package as the install routes take it, with how its content is installed. */
+const packageForm = (file: File, choices: PluginContentChoices) => {
     const form = new FormData();
 
     form.append('file', file);
-    form.append('overwrite', String(overwrite));
+    form.append('overwrite', String(choices.overwrite));
+    form.append('roomsWithoutMissingFurni', String(choices.roomsWithoutMissingFurni));
+
+    if (choices.roomOwner !== null)
+        form.append('roomOwner', choices.roomOwner);
 
     return form;
 };
 
 /** What installing the package would do, its content item by item: nothing is installed. */
-export const planPluginInstall = (file: File, overwrite: boolean) =>
-    postForm<PluginActionResponse>('/plugins/install/plan', packageForm(file, overwrite));
+export const planPluginInstall = (file: File, choices: PluginContentChoices) =>
+    postForm<PluginActionResponse>('/plugins/install/plan', packageForm(file, choices));
 
 /** Installs a plugin package: a zip with `manifest.json` and the plugin's sources, which the server compiles, and its content. */
-export const useInstallPlugin = () => usePluginAction(({ file, overwrite }: { file: File; overwrite: boolean }) =>
-    postForm<PluginActionResponse>('/plugins/install', packageForm(file, overwrite)));
+export const useInstallPlugin = () => usePluginAction(({ file, choices }: { file: File; choices: PluginContentChoices }) =>
+    postForm<PluginActionResponse>('/plugins/install', packageForm(file, choices)));
 
 /** What rolling the plugin back to a kept version would do. */
-export const planPluginRollback = (key: string, version: string, overwrite: boolean) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback/plan`, { version, overwrite });
+export const planPluginRollback = (key: string, version: string, choices: PluginContentChoices) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback/plan`, { version, ...choices });
 
-export const useRollbackPlugin = () => usePluginAction(({ key, version, overwrite }: { key: string; version: string; overwrite: boolean }) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version, overwrite }));
+export const useRollbackPlugin = () => usePluginAction(({ key, version, choices }: { key: string; version: string; choices: PluginContentChoices }) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version, ...choices }));
 
 /** What the hotel holds of a plugin's content; read while its row is open. */
 export const usePluginContent = (key: string) => useQuery({
@@ -267,12 +285,12 @@ export const usePluginContent = (key: string) => useQuery({
 });
 
 /** What installing the plugin's content from its folder again would do. */
-export const planPluginContent = (key: string, overwrite: boolean) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { overwrite, dryRun: true });
+export const planPluginContent = (key: string, choices: PluginContentChoices) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { ...choices, dryRun: true });
 
 /** Installs the plugin's content from its folder again: what waited is tried, what the hotel deleted stays deleted. */
-export const useInstallPluginContent = () => usePluginAction(({ key, overwrite }: { key: string; overwrite: boolean }) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { overwrite, dryRun: false }));
+export const useInstallPluginContent = () => usePluginAction(({ key, choices }: { key: string; choices: PluginContentChoices }) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { ...choices, dryRun: false }));
 
 /** The kinds of content this server installs from plugins. */
 export const useContentSections = (enabled = true) => useQuery({

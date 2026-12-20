@@ -16,9 +16,9 @@ It has:
   in it right now, rights and bans. Only shown if you have `admin.rooms.view`. With the room
   permissions the hotel asks for, also edit its settings, kick, mute and ban people, lift bans,
   remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert. Its
-  Visitors tab lists who went into it lately. With `admin.rooms.export`, export a room as a
-  JSON file to share it; with `admin.rooms.import`, import such a file as a new room, or one the QX
-  script "Room Copy" saved of a room on Habbo.
+  Visitors tab lists who went into it lately. With `admin.rooms.export` and the Plugins page,
+  Export puts a room into a pack to share it; another hotel installs the pack on its Plugins page,
+  which needs `admin.rooms.import` there, and the room is built for its owner or the player named.
 - **Players**: find any player by name or id, the online ones alone if you like, and see whether
   they're online and where (and a link to the room), their balances, sanctions, how many rooms they
   own (and a link to them), their profile, their badges (worn ones
