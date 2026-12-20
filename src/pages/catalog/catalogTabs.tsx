@@ -1,9 +1,9 @@
-import { DatabaseBackup, Disc3, FileUp, Images, LayoutGrid, ListChecks, PackagePlus, Ticket } from 'lucide-react';
+import { DatabaseBackup, Disc3, FileUp, Images, LayoutGrid, ListChecks, PackagePlus, Recycle, Ticket } from 'lucide-react';
 
 import type { TabItem } from '#/components/Tabs';
 
 /** The catalog editor's own views, each at its own path (`/catalog/<view>`). */
-export type CatalogTab = 'editor' | 'images' | 'audit' | 'import' | 'backups' | 'vouchers' | 'songs' | 'discounts';
+export type CatalogTab = 'editor' | 'images' | 'audit' | 'import' | 'backups' | 'vouchers' | 'songs' | 'recycler' | 'discounts';
 
 const VIEWS: { value: CatalogTab; label: string; icon: React.ReactNode; to: string }[] = [
     { value: 'editor', label: 'Editor', icon: <LayoutGrid />, to: '/catalog/editor' },
@@ -13,14 +13,15 @@ const VIEWS: { value: CatalogTab; label: string; icon: React.ReactNode; to: stri
     { value: 'backups', label: 'Backups', icon: <DatabaseBackup />, to: '/catalog/backups' },
     { value: 'vouchers', label: 'Vouchers', icon: <Ticket />, to: '/catalog/vouchers' },
     { value: 'songs', label: 'Songs', icon: <Disc3 />, to: '/catalog/songs' },
+    { value: 'recycler', label: 'Recycler', icon: <Recycle />, to: '/catalog/recycler' },
     { value: 'discounts', label: 'Discounts', icon: <PackagePlus />, to: '/catalog/discounts' },
 ];
 
-const PAGES_OF_THEIR_OWN = new Set<CatalogTab>([ 'vouchers', 'songs', 'discounts' ]);
+const PAGES_OF_THEIR_OWN = new Set<CatalogTab>([ 'vouchers', 'songs', 'recycler', 'discounts' ]);
 
 /**
- * The tabs along every catalog page's header: the editor's views, then vouchers, songs and
- * bundle discounts, which are pages of their own. On the editor, its views switch in place
+ * The tabs along every catalog page's header: the editor's views, then vouchers, songs, the
+ * recycler's prizes and bundle discounts, which are pages of their own. On the editor, its views switch in place
  * (`inPlace`) and keep the page open; elsewhere every tab is a link.
  */
 export const catalogTabs = (value: CatalogTab, inPlace = false): { items: TabItem[]; value: CatalogTab } => ({

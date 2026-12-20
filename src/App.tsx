@@ -18,6 +18,7 @@ import { ApprovalsPage } from '#/pages/approvals/ApprovalsPage';
 import { CampaignsPage } from '#/pages/campaigns/CampaignsPage';
 import { CatalogPage } from '#/pages/catalog/CatalogPage';
 import { DiscountsPage } from '#/pages/catalog/DiscountsPage';
+import { RecyclerPage } from '#/pages/catalog/RecyclerPage';
 import { SongsPage } from '#/pages/catalog/SongsPage';
 import { VouchersPage } from '#/pages/catalog/VouchersPage';
 import { ChatlogPage } from '#/pages/ChatlogPage';
@@ -111,6 +112,7 @@ export const App = () => (
             <Route path="catalog/:view/:sub?" element={<CatalogPage />} />
             <Route path="catalog/vouchers" element={<VouchersPage />} />
             <Route path="catalog/songs" element={<SongsPage />} />
+            <Route path="catalog/recycler" element={<RecyclerPage />} />
             <Route path="catalog/discounts" element={<DiscountsPage />} />
             <Route path="gamedata/updates/:tab?" element={<UpdatesPage />} />
             <Route path="gamedata/library/:tab?" element={<LibraryPage />} />

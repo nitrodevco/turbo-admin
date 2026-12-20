@@ -151,8 +151,8 @@ type PageTab = 'preview' | 'settings' | 'featured';
  * the middle drawn as the client draws it, and on the right what is being edited (the page, an
  * offer, or the front page's featured items); the pictures its pages show, to find and upload;
  * the audit, of the furni the catalog doesn't sell and the furni it sells twice; importing
- * Habbo's catalogue; and backups to roll back to. Vouchers and
- * songs are pages of their own under the same tabs. Edits are saved as they are made, can be undone
+ * Habbo's catalogue; and backups to roll back to. Vouchers, songs and the recycler's
+ * prizes are pages of their own under the same tabs. Edits are saved as they are made, can be undone
  * and redone (Ctrl+Z, Ctrl+Shift+Z) or thrown away together, and go in front of players when
  * published. The view, the open page and offer live in the address, so they can be linked to.
  */
