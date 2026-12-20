@@ -9,6 +9,8 @@ import { Button, ErrorNotice, Field, IconButton, Input, Label, Labeled, Loading,
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 
+import { CategoryOptions } from './CategoryOptions';
+import { categoryValue, placementOf } from './categoryValues';
 import { CHAT_FLOOD_OPTIONS, DOOR_MODE_OPTIONS, THICKNESS_OPTIONS, TRADE_MODE_OPTIONS, WHO_OPTIONS } from './labels';
 import { ActionOutcome, RoomHeader } from './RoomHeader';
 
@@ -38,18 +40,22 @@ const settingsOf = (room: RoomDetailResponse): RoomSettingsRequest => ({
     idleAutokickEnabled: room.idleAutokickEnabled,
     idleAutokickTimeoutSeconds: room.idleAutokickTimeoutSeconds,
     muteAllPets: room.muteAllPets,
+    publicCategoryId: room.publicCategoryId ?? 0,
+    staffPick: room.staffPick,
 });
 
 const tagsOf = (text: string) => text.split(',').map(x => x.trim()).filter(x => x !== '');
 
-/** How many settings differ from what is saved: what the save bar counts. */
+/** How many settings differ from what is saved: what the save bar counts, the category one of them wherever it is. */
 const changesBetween = (saved: RoomSettingsRequest, next: RoomSettingsRequest) =>
     (Object.keys(saved) as (keyof RoomSettingsRequest)[]).filter(key =>
         key === 'tags'
             ? saved.tags.join(',') !== next.tags.join(',')
             : key === 'password'
                 ? next.password !== ''
-                : saved[key] !== next[key]).length;
+                : key === 'categoryId'
+                    ? saved.categoryId !== next.categoryId || saved.publicCategoryId !== next.publicCategoryId
+                    : key !== 'publicCategoryId' && saved[key] !== next[key]).length;
 
 /** A group of settings: its title in the mono label face, its controls under it. */
 const Section = ({ title, hint, children, className }: { title: string; hint?: ReactNode; children: ReactNode; className?: string }) => (
@@ -91,8 +97,21 @@ const SettingsForm = ({ room }: { room: RoomDetailResponse }) => {
     const next = { ...settings, tags: tagsOf(tags) };
     const changes = changesBetween(settingsOf(room), next);
 
+    // The server lists the Public tab's categories only to staff who may put a room there; to
+    // anyone else the room stays where it is on that tab, whatever its room category.
+    const placesPublic = categories.data?.some(group => group.public) ?? false;
+    const category = placesPublic && settings.publicCategoryId > 0
+        ? categoryValue(true, settings.publicCategoryId)
+        : settings.categoryId === null ? '' : categoryValue(false, settings.categoryId);
+
     const set = <K extends keyof RoomSettingsRequest>(key: K, value: RoomSettingsRequest[K]) =>
         setSettings(previous => ({ ...previous, [key]: value }));
+
+    const pickCategory = (value: string) => {
+        const placed = value === '' ? { categoryId: null, publicCategoryId: 0 } : placementOf(value);
+
+        setSettings(previous => ({ ...previous, categoryId: placed.categoryId, publicCategoryId: placesPublic ? placed.publicCategoryId : previous.publicCategoryId }));
+    };
 
     const handleSubmit = (event: FormEvent) => {
         event.preventDefault();
@@ -112,22 +131,22 @@ const SettingsForm = ({ room }: { room: RoomDetailResponse }) => {
                         <Labeled label="Description">
                             <Textarea value={settings.description} onChange={event => set('description', event.target.value)} rows={2} />
                         </Labeled>
-                        <Labeled label="Category" hint="Staff may use any category, staff-only ones included.">
-                            <Select
-                                value={settings.categoryId ?? ''}
-                                onChange={event => set('categoryId', event.target.value === '' ? null : Number(event.target.value))}
-                            >
+                        <Labeled
+                            label="Category"
+                            hint={!placesPublic && room.publicCategoryName
+                                ? `On the Public tab in ${room.publicCategoryName}. Moving it there or off it needs navigator.public.manage.`
+                                : 'Staff may use any category, staff-only ones included. A Public tab category lists the room on that tab instead.'}
+                        >
+                            <Select value={category} onChange={event => pickCategory(event.target.value)}>
                                 <option value="">None</option>
-                                {categories.data?.map(category => (
-                                    <option key={category.id} value={category.id}>
-                                        {category.name}
-                                        {category.staffOnly ? ' (staff)' : ''}
-                                        {category.visible ? '' : ' (hidden)'}
-                                    </option>
-                                ))}
+                                <CategoryOptions groups={categories.data} />
                             </Select>
                         </Labeled>
+                        {categories.error && <ErrorNotice error={categories.error} />}
                         <Field label="Tags" name="tags" value={tags} onChange={event => setTags(event.target.value)} hint="Separated by commas. The room keeps as many as the hotel allows." />
+                        {room.can.staffPick && (
+                            <Switch label="Staff pick" hint="Listed in the Public tab's staff picks." checked={settings.staffPick} onChange={value => set('staffPick', value)} />
+                        )}
                     </Section>
 
                     <Section title="Access">

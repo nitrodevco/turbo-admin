@@ -9,6 +9,9 @@ import { Button, EmptyState, ErrorNotice, Field, FileButton, IconTile, Labeled, 
 import { useHubTabs } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
+import { CategoryOptions } from './CategoryOptions';
+import { placementOf } from './categoryValues';
+
 /** What a room file comes to: how much of it is built, the furni this hotel lacks, and what is left out or changed. */
 const PlanView = ({ plan }: { plan: RoomCopyPlan }) => {
     const missing = plan.missing.reduce((sum, x) => sum + x.count, 0);
@@ -114,7 +117,9 @@ export const ImportRoomPage = () => {
 
         const button = event.currentTarget;
 
-        build.mutate({ copy: file.copy, ownerName: ownerName.trim(), name: name.trim(), categoryId: Number(category) }, {
+        const placed = placementOf(category);
+
+        build.mutate({ copy: file.copy, ownerName: ownerName.trim(), name: name.trim(), categoryId: placed.categoryId ?? 0, publicCategoryId: placed.publicCategoryId }, {
             onSuccess: (built) => {
                 celebrate(button);
                 toast(`Built ${built.name}, room ${built.roomId}.`);
@@ -151,13 +156,7 @@ export const ImportRoomPage = () => {
                                 <Labeled label="Category">
                                     <Select value={category} onChange={event => setCategory(event.target.value)} required>
                                         <option value="" disabled>Pick one</option>
-                                        {categories.data?.map(x => (
-                                            <option key={x.id} value={x.id}>
-                                                {x.name}
-                                                {x.staffOnly ? ' (staff)' : ''}
-                                                {x.visible ? '' : ' (hidden)'}
-                                            </option>
-                                        ))}
+                                        <CategoryOptions groups={categories.data} />
                                     </Select>
                                 </Labeled>
                                 {categories.error && <ErrorNotice error={categories.error} />}

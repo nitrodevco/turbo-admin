@@ -204,6 +204,9 @@ export interface RoomDetailResponse {
     model: string;
     categoryId: number | null;
     categoryName: string | null;
+    /** The first Public tab category staff put the room in, in the tab's order; null for none. */
+    publicCategoryId: number | null;
+    publicCategoryName: string | null;
     tags: string[];
     doorMode: string;
     /** Whether the room has a password; the password itself is never sent. */
@@ -263,6 +266,13 @@ export interface RoomCategoryItem {
     staffOnly: boolean;
 }
 
+/** One navigator tab's categories a room may be put in, under the tab's name; `public` for the Public tab's. */
+export interface RoomCategoryGroup {
+    tab: string;
+    public: boolean;
+    categories: RoomCategoryItem[];
+}
+
 /** Every setting of a room, as the settings form saves it. Enums by name. */
 export interface RoomSettingsRequest {
     name: string;
@@ -290,4 +300,7 @@ export interface RoomSettingsRequest {
     idleAutokickEnabled: boolean;
     idleAutokickTimeoutSeconds: number;
     muteAllPets: boolean;
+    /** The Public tab category the room is listed in (the first, when several); 0 for none. */
+    publicCategoryId: number;
+    staffPick: boolean;
 }

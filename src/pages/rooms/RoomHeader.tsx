@@ -42,7 +42,7 @@ export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResp
             description={room && [
                 `#${room.id}`,
                 `owner ${room.ownerName}`,
-                room.categoryName,
+                room.publicCategoryName ?? room.categoryName,
                 `${doorModeLabel(room.doorMode).toLowerCase()} door`,
             ].filter(Boolean).join(' · ')}
         >
