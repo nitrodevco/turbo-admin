@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, post, put, remove } from './client';
 import type { RoomVisitItem } from './players';
-import type { RoomCategoryItem, RoomSettingsRequest } from './types';
+import type { RoomCategoryGroup, RoomSettingsRequest } from './types';
 
 export interface RoomActionResponse {
     message: string;
@@ -10,7 +10,7 @@ export interface RoomActionResponse {
 
 export const useRoomCategories = () => useQuery({
     queryKey: [ 'room-categories' ],
-    queryFn: () => api<RoomCategoryItem[]>('/rooms/categories'),
+    queryFn: () => api<RoomCategoryGroup[]>('/rooms/categories'),
     staleTime: 5 * 60_000,
 });
 
@@ -104,7 +104,6 @@ const room = (id: number) => `/rooms/${id}`;
 /** Everything the panel can do to one room. Each answers with a sentence to show. */
 export const roomCalls = (id: number) => ({
     saveSettings: (settings: RoomSettingsRequest) => put<RoomActionResponse>(`${room(id)}/settings`, settings),
-    setStaffPick: (staffPick: boolean) => put<RoomActionResponse>(`${room(id)}/staff-pick`, { staffPick }),
     kick: (playerId: number) => post<RoomActionResponse>(`${room(id)}/kick`, { playerId }),
     mute: (playerId: number, minutes: number) => post<RoomActionResponse>(`${room(id)}/mute`, { playerId, minutes }),
     ban: (target: { playerId?: number; name?: string }, duration: string) =>

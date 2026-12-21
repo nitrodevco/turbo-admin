@@ -9,6 +9,7 @@ import { toast, toastError } from '#/components/toast';
 import { Button, Checkbox, ErrorNotice, Field, Kv, Labeled, Loading, Segmented, Switch, WarningNotice } from '#/components/ui';
 import { PageSelect, type Price, PriceFields } from '#/pages/catalog/fields';
 
+import { directionsOf } from './fields';
 import { LogicSelect } from './LogicSelect';
 import { FieldGroup } from './parts';
 
@@ -39,7 +40,7 @@ const valuesOf = (draft: FurnitureDraft): Values => {
     const values: Values = { canstandon: false, cansiton: false, canlayon: false, canputstuffon: false };
 
     for (const [ key, value ] of Object.entries(JSON.parse(draft.fields) as Record<string, unknown>))
-        values[key] = typeof value === 'boolean' ? value : String(value ?? '');
+        values[key] = typeof value === 'boolean' ? value : Array.isArray(value) ? value.join(', ') : String(value ?? '');
 
     return values;
 };
@@ -49,10 +50,18 @@ const fieldsOf = (values: Values, kind: Kind) => {
     const fields: Record<string, unknown> = {};
 
     for (const [ key, value ] of Object.entries(values)) {
-        if (kind === 'wall' && (key === 'xdim' || key === 'ydim' || key === 'height' || FLAGS.some(x => x.key === key)))
+        if (kind === 'wall' && (key === 'xdim' || key === 'ydim' || key === 'height' || key === 'directions' || FLAGS.some(x => x.key === key)))
             continue;
 
-        fields[key] = typeof value === 'boolean' ? value : INTS.has(key) ? Number.parseInt(value, 10) : key === 'height' ? Number(value) : value;
+        fields[key] = typeof value === 'boolean'
+            ? value
+            : INTS.has(key)
+                ? Number.parseInt(value, 10)
+                : key === 'height'
+                    ? Number(value)
+                    : key === 'directions'
+                        ? directionsOf(value)
+                        : value;
     }
 
     return fields;

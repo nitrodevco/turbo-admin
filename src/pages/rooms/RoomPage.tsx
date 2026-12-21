@@ -118,7 +118,7 @@ const RoomControls = ({ room, run, busy }: { room: RoomDetailResponse; run: Run;
     const [ alert, setAlert ] = useState('');
     const { can } = room;
 
-    if (!can.staffPick && !can.muteRoom && !can.kickAll && !can.unload && !can.alert)
+    if (!can.muteRoom && !can.kickAll && !can.unload && !can.alert)
         return null;
 
     const handleAlert = (event: FormEvent) => {
@@ -128,10 +128,9 @@ const RoomControls = ({ room, run, busy }: { room: RoomDetailResponse; run: Run;
 
     return (
         <Panel title="Room controls" description={room.isLoaded ? undefined : 'Actions on the people inside need the room loaded.'}>
-            {(can.muteRoom || can.staffPick) && (
-                <div className="divide-y divide-line px-4">
-                    {can.muteRoom && <Switch label="Mute everyone" checked={room.isMuted ?? false} disabled={busy || !room.isLoaded} onChange={checked => run(() => calls.setMuted(checked))} />}
-                    {can.staffPick && <Switch label="Staff pick" checked={room.staffPick} disabled={busy} onChange={checked => run(() => calls.setStaffPick(checked))} />}
+            {can.muteRoom && (
+                <div className="px-4">
+                    <Switch label="Mute everyone" checked={room.isMuted ?? false} disabled={busy || !room.isLoaded} onChange={checked => run(() => calls.setMuted(checked))} />
                 </div>
             )}
             {can.alert && (
