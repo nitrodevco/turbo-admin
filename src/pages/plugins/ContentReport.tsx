@@ -12,10 +12,12 @@ const OUTCOMES: [ PluginContentOutcome, string, BadgeTone ][] = [
     [ 'waiting', 'waiting', 'amber' ],
     [ 'refused', 'refused', 'red' ],
     [ 'removed', 'left removed', 'neutral' ],
+    [ 'dropped', 'no longer in the pack', 'amber' ],
+    [ 'pruned', 'deleted', 'red' ],
 ];
 
 /** The outcomes whose items are each named, with why: the rest are only counted. */
-const NAMED: PluginContentOutcome[] = [ 'kept', 'waiting', 'refused', 'removed' ];
+const NAMED: PluginContentOutcome[] = [ 'kept', 'waiting', 'refused', 'removed', 'dropped', 'pruned' ];
 
 const labelOf = (outcome: PluginContentOutcome) => OUTCOMES.find(x => x[0] === outcome)?.[1] ?? outcome;
 

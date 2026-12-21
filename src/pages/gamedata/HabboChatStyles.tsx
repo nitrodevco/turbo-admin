@@ -1,12 +1,13 @@
-import { FileUp, MonitorDown, RotateCcw } from 'lucide-react';
+import { MonitorDown, Package, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { type ChatStyleClientPreview, type ChatStyleImportResult, useCanManageContent, useChatStyleImportPreview, useImportChatStyles, useResetChatStyles } from '#/api/content';
 import { followedRelease, type HabboClientRelease, useHabboClient } from '#/api/gamedata';
+import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Button, Checkbox, FileButton, Panel } from '#/components/ui';
+import { Button, ButtonLink, Checkbox, Panel } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 import { HabboWaiting } from './frame';
@@ -26,18 +27,20 @@ const changesOf = (changes: string[]) => changes.map(x => PART_NAMES[x] ?? x).jo
  * them in would add, update and keep as changed here, to review and take in, as the furniture data
  * is. A style changed here since it was taken from the client keeps the hotel's look unless the
  * viewer ticks to replace those too, which also puts back Habbo's look of one Habbo left as it was.
- * A habbo-free-flow-chat-com bundle file (another hotel's, or one built elsewhere) is taken in here
- * too. Taking in needs content.manage; `preview` is undefined while it is worked out.
+ * Styles of another hotel's, or a theme's own, come in a plugin (its `content/chat-styles.json`),
+ * which the Packs button leads to. Taking in needs content.manage; `preview` is undefined while it
+ * is worked out.
  */
 export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { release: HabboClientRelease; preview: ChatStyleClientPreview | undefined; error: unknown; defaultOpen?: boolean }) => {
     const canManage = useCanManageContent();
+    const canViewPlugins = useMe().data?.canViewPlugins;
     const take = useImportChatStyles();
     const reset = useResetChatStyles();
     const [ replace, setReplace ] = useState(false);
     const replacing = replace && !!preview && preview.changedHere > 0;
     const waiting = preview ? preview.added + preview.updated + preview.kept : 0;
 
-    const run = (from: File | 'client' | 'client-replace') => take.mutate(from, {
+    const run = (replaceChanged: boolean) => take.mutate(replaceChanged, {
         onSuccess: (result) => {
             setReplace(false);
             toast(tookIn(result));
@@ -66,7 +69,7 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
                 canManage={canManage}
                 canTake={waiting > 0 || replacing}
                 confirm={{ title: 'Take in Habbo\'s chat styles?', body }}
-                onTake={() => run(replacing ? 'client-replace' : 'client')}
+                onTake={() => run(replacing)}
                 taking={take.isPending}
                 takeError={null}
             >
@@ -115,9 +118,7 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
                     >
                         Reset to Habbo's
                     </Button>
-                    <FileButton accept=".nitro" icon={<FileUp />} variant="ghost" busy={take.isPending} title="A habbo-free-flow-chat-com bundle: another hotel's, or one built elsewhere" onFile={file => run(file)}>
-                        Take in a bundle file
-                    </FileButton>
+                    {canViewPlugins && <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>}
                 </div>
             )}
         </>

@@ -1,15 +1,14 @@
-import { DatabaseBackup, Disc3, FileUp, Images, LayoutGrid, ListChecks, PackagePlus, Recycle, Ticket } from 'lucide-react';
+import { DatabaseBackup, Disc3, Images, LayoutGrid, ListChecks, PackagePlus, Recycle, Ticket } from 'lucide-react';
 
 import type { TabItem } from '#/components/Tabs';
 
 /** The catalog editor's own views, each at its own path (`/catalog/<view>`). */
-export type CatalogTab = 'editor' | 'images' | 'audit' | 'import' | 'backups' | 'vouchers' | 'songs' | 'recycler' | 'discounts';
+export type CatalogTab = 'editor' | 'images' | 'audit' | 'backups' | 'vouchers' | 'songs' | 'recycler' | 'discounts';
 
 const VIEWS: { value: CatalogTab; label: string; icon: React.ReactNode; to: string }[] = [
     { value: 'editor', label: 'Editor', icon: <LayoutGrid />, to: '/catalog/editor' },
     { value: 'images', label: 'Images', icon: <Images />, to: '/catalog/images' },
     { value: 'audit', label: 'Audit', icon: <ListChecks />, to: '/catalog/audit/missing' },
-    { value: 'import', label: 'Import', icon: <FileUp />, to: '/catalog/import' },
     { value: 'backups', label: 'Backups', icon: <DatabaseBackup />, to: '/catalog/backups' },
     { value: 'vouchers', label: 'Vouchers', icon: <Ticket />, to: '/catalog/vouchers' },
     { value: 'songs', label: 'Songs', icon: <Disc3 />, to: '/catalog/songs' },

@@ -15,7 +15,8 @@
  * Every change builds habbo-free-flow-chat-com again, which the publish targets send with the rest
  * and the client loads as the library's template bundle (`asset.bundles.templates`). The styles'
  * looks come in from the chat library of Habbo's HTML client (the release the hotel builds from),
- * or from a bundle file, taken in on Sync & publish's From Habbo tab (`HabboChatStyles`).
+ * taken in on Sync & publish's From Habbo tab (`HabboChatStyles`), or with a plugin that brings
+ * styles of its own (`content/chat-styles.json`).
  */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Cog, Copy, Crown, Dices, Flag, MessageCircle, Palette, RotateCcw, Save, Shapes, ShieldCheck, ShoppingCart, Sparkles, Star, Trash2, Type } from 'lucide-react';
@@ -366,7 +367,7 @@ export const ChatStylesTab = ({ canManage }: { canManage: boolean }) => {
             <div className="flex min-w-0 flex-col gap-4">
                 {items.length > 0 && drawable === 0 && (
                     <WarningNotice>
-                        {`No style has a look yet, so nothing is built into ${LIBRARY}. Take them in from Habbo's client or a bundle file on `}
+                        {`No style has a look yet, so nothing is built into ${LIBRARY}. Take them in from Habbo's client on `}
                         <Link to={waitingLink('chat-styles')} className="font-medium underline">Sync & publish</Link>
                         , under From Habbo.
                     </WarningNotice>

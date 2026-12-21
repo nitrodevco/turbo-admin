@@ -110,7 +110,7 @@ export interface PluginsResponse {
  * it), `waiting` (it names something the hotel lacks), `refused`, `removed` (staff deleted it,
  * and it stays deleted) or `unchanged`.
  */
-export type PluginContentOutcome = 'given' | 'updated' | 'adopted' | 'kept' | 'waiting' | 'refused' | 'removed' | 'unchanged';
+export type PluginContentOutcome = 'given' | 'updated' | 'adopted' | 'kept' | 'waiting' | 'refused' | 'removed' | 'unchanged' | 'dropped' | 'pruned';
 
 export interface PluginContentItem {
     key: string;
@@ -151,6 +151,12 @@ export interface PluginContentChoices {
     roomOwner: string | null;
     /** Its rooms are built without the furni the hotel lacks, rather than waiting for them. */
     roomsWithoutMissingFurni: boolean;
+    /** The catalog page a new page of its goes under when its pack names none the hotel has: null makes it a tab. */
+    catalogParentId: number | null;
+    /** The catalog is published once its pages are saved, every unpublished edit with them. */
+    publishCatalog: boolean;
+    /** What it gave before and its pack no longer has is deleted, where still as given and its section allows. */
+    prune: boolean;
 }
 
 /** A plugin's content in the hotel: what the hotel holds of it, the sections its folder brings now, and its version. */
@@ -256,6 +262,11 @@ const packageForm = (file: File, choices: PluginContentChoices) => {
     form.append('file', file);
     form.append('overwrite', String(choices.overwrite));
     form.append('roomsWithoutMissingFurni', String(choices.roomsWithoutMissingFurni));
+    form.append('publishCatalog', String(choices.publishCatalog));
+    form.append('prune', String(choices.prune));
+
+    if (choices.catalogParentId !== null)
+        form.append('catalogParentId', String(choices.catalogParentId));
 
     if (choices.roomOwner !== null)
         form.append('roomOwner', choices.roomOwner);

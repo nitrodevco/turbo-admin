@@ -51,7 +51,6 @@ import { catalogTabs } from './catalogTabs';
 import { ChangesBar } from './ChangesBar';
 import { Duplicates } from './Duplicates';
 import { FeaturedEditor } from './FeaturedEditor';
-import { ImportCapture } from './ImportCapture';
 import { DISPLAY_LABELS, stepLabel } from './labels';
 import { layoutOf, showsOffers } from './layouts';
 import { MissingFurni } from './MissingFurni';
@@ -80,12 +79,12 @@ const startOf = (layout: string): OfferStart => {
 type Dragging = { kind: 'page'; id: number } | { kind: 'offer'; id: number };
 
 /** The editor's views, along the header. */
-type View = 'editor' | 'images' | 'missing' | 'duplicates' | 'import' | 'backups';
+type View = 'editor' | 'images' | 'missing' | 'duplicates' | 'backups';
 
-const VIEWS: View[] = [ 'editor', 'images', 'missing', 'duplicates', 'import', 'backups' ];
+const VIEWS: View[] = [ 'editor', 'images', 'missing', 'duplicates', 'backups' ];
 
 /** Where each view is under `/catalog/`: the audit's two by `audit/`. */
-const VIEW_PATHS: Record<View, string> = { editor: 'editor', images: 'images', missing: 'audit/missing', duplicates: 'audit/duplicates', import: 'import', backups: 'backups' };
+const VIEW_PATHS: Record<View, string> = { editor: 'editor', images: 'images', missing: 'audit/missing', duplicates: 'audit/duplicates', backups: 'backups' };
 
 const idOf = (dragId: string | number) => Number(String(dragId).split(':')[1]);
 const kindOf = (dragId: string | number) => String(dragId).split(':')[0];
@@ -494,7 +493,6 @@ const CatalogEditor = ({ view }: { view: View }) => {
                 )}
                 {data && view === 'missing' && <MissingFurni tree={data} pageId={selected} onOpenPage={id => openPage(id)} />}
                 {data && view === 'duplicates' && <Duplicates tree={data} onOpen={(pageId, offerId) => openPage(pageId, offerId)} />}
-                {data && view === 'import' && <ImportCapture tree={data} />}
                 {data && view === 'backups' && <Backups tree={data} />}
                 {data && view === 'images' && <CatalogImages tree={data} adding={addingImage} onAdded={() => setAddingImage(false)} onOpenPage={id => openPage(id)} />}
 

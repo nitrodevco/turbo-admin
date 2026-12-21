@@ -120,7 +120,6 @@ export const App = () => (
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
             <Route path="notices/:key?" element={<NoticesPage />} />
             <Route path="reward-tracks" element={<RewardTracksPage />} />
-            <Route path="reward-tracks/import" element={<RewardTracksPage importing />} />
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />

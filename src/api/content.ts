@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ListOrder, orderParams } from '#/lib/sort';
 import type { ChatStyleRegPoints } from '#/preview/chatBubble';
 
-import { type AssetBundle, postForm } from './bundles';
+import type { AssetBundle } from './bundles';
 import { api, post, put } from './client';
 
 /** AchievementState, as the catalog numbers it. */
@@ -648,10 +648,6 @@ export const useDeleteChatStyle = () => {
     });
 };
 
-/**
- * Takes in a `habbo-free-flow-chat-com` bundle, a file or the address it is published at: each
- * style's look, and the hotel's say on who may use the ones it has.
- */
 /** Puts every style the client has back to the client's own: its look and who may speak with it. Styles the client lacks are left. */
 export const useResetChatStyles = () => {
     const refresh = useRefreshContent();
@@ -662,20 +658,15 @@ export const useResetChatStyles = () => {
     });
 };
 
+/**
+ * Takes in the chat styles of Habbo's client: each style's look, and the hotel's say on who may
+ * use the ones it has. With `replace`, the styles changed here take Habbo's look too.
+ */
 export const useImportChatStyles = () => {
     const refresh = useRefreshContent();
 
     return useMutation({
-        mutationFn: (from: File | 'client' | 'client-replace') => {
-            if (from === 'client' || from === 'client-replace')
-                return post<ChatStyleImportResult>(`/content/chat-styles/import-client${from === 'client-replace' ? '?replace=true' : ''}`);
-
-            const form = new FormData();
-
-            form.append('file', from);
-
-            return postForm<ChatStyleImportResult>('/content/chat-styles/import', form);
-        },
+        mutationFn: (replace: boolean) => post<ChatStyleImportResult>(`/content/chat-styles/import-client${replace ? '?replace=true' : ''}`),
         onSuccess: refresh,
     });
 };
