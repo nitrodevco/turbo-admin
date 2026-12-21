@@ -62,17 +62,24 @@ const Tags = ({ tags }: { tags: FurnitureTag[] }) => (
     </span>
 );
 
-/** The bundle a definition is drawn from, in a few words: where it came from, its revision and size, or that there is none. */
+/** The bundle a definition is drawn from, in a few words: where it came from, its revision and size, the posters' for the poster item, or that there is none. */
 const BundleCell = ({ item }: { item: FurnitureListItem }) => (
     <span className="hidden w-36 shrink-0 flex-col items-end gap-0.5 text-right font-mono text-2xs md:flex">
-        {item.bundleSize === null
-            ? <span className={item.tags.includes('bundle-failed') ? 'text-bad' : 'text-bad/80'}>{item.tags.includes('bundle-failed') ? 'failed' : 'no bundle'}</span>
-            : (
+        {item.posters
+            ? (
                     <>
-                        <span className="text-ink">{item.bundleSource === 'upload' ? 'upload' : `rev ${item.bundleRevision ?? '-'}`}</span>
-                        <span className="text-muted">{formatBytes(item.bundleSize)}</span>
+                        <span className="text-ink">posters</span>
+                        <span className="text-muted">{plural(item.posters, 'bundle')}</span>
                     </>
-                )}
+                )
+            : item.bundleSize === null
+                ? <span className={item.tags.includes('bundle-failed') ? 'text-bad' : 'text-bad/80'}>{item.tags.includes('bundle-failed') ? 'failed' : 'no bundle'}</span>
+                : (
+                        <>
+                            <span className="text-ink">{item.bundleSource === 'upload' ? 'upload' : `rev ${item.bundleRevision ?? '-'}`}</span>
+                            <span className="text-muted">{formatBytes(item.bundleSize)}</span>
+                        </>
+                    )}
     </span>
 );
 

@@ -212,6 +212,17 @@ const Icon = ({ className: classname, size }: { className: string; size: 'sm' | 
     );
 };
 
+/** The poster item's bundles: it has none of its own, as each placed poster loads poster<id> by the id it carries. */
+const PosterBundlesCard = ({ posters }: { posters: number }) => (
+    <Card title="Bundle">
+        <p className={cx('py-3 text-ui', posters ? 'text-muted' : 'text-bad')}>
+            {posters
+                ? `Each poster is drawn from a bundle of its own, poster<id>: the hotel has ${plural(posters, 'poster bundle')}.`
+                : 'Each poster is drawn from a bundle of its own, poster<id>, and the hotel has none: the client draws placeholders.'}
+        </p>
+    </Card>
+);
+
 /** The bundle the furniture is drawn from: whether there is one, its revision and size, and getting a new one in. */
 const BundleCard = ({ definition, canManage }: { definition: FurnitureDefinition; canManage: boolean }) => {
     const name = definition.assetName;
@@ -319,7 +330,9 @@ const Overview = ({ definition, item, draft, differing, canManage, onUseHabbo, o
                     </dl>
                     {notSold && <p className="pb-3 text-xs text-muted">No visible offer sells it. <TextLink inline to="/catalog">Open the catalog</TextLink> to put it on a page.</p>}
                 </Card>
-                <BundleCard definition={definition} canManage={canManage} />
+                {typeof definition.posters === 'number'
+                    ? <PosterBundlesCard posters={definition.posters} />
+                    : <BundleCard definition={definition} canManage={canManage} />}
                 {(file || definition.habboFile) && (
                     <div className="lg:col-span-2">
                         <Card title="Habbo's asset file">

@@ -211,9 +211,11 @@ export interface FurnitureDefinition {
     states: number;
     /** The room directions it can face (0 to 7), which furnidata does not carry; empty when not known. */
     directions: number[];
-    /** The bundle it is drawn from: its classname without the *N colour. */
+    /** The bundle it is drawn from: its classname without the *N colour, as the client loads it (post.it as post_it). */
     assetName: string;
     tags: FurnitureTag[];
+    /** For the poster item, which has no bundle of its own (each placed poster loads poster<id>): how many poster bundles the hotel has; null for every other item. */
+    posters: number | null;
     /** The server's own columns (classname, id, logic, usagepolicy, cangroup, cansell, extradata), as a JSON object. */
     serverFields: string;
     /** The logic the server has for it, by its classname or its asset file's logic; null when only the default. */
@@ -287,9 +289,11 @@ export interface FurnitureListItem {
     spriteId: number;
     furniLine: string | null;
     category: string | null;
-    /** The bundle it is drawn from: its classname without the *N colour. */
+    /** The bundle it is drawn from: its classname without the *N colour, as the client loads it (post.it as post_it). */
     assetName: string;
     tags: FurnitureTag[];
+    /** For the poster item, which has no bundle of its own (each placed poster loads poster<id>): how many poster bundles the hotel has; null for every other item. */
+    posters: number | null;
     /** Its bundle's revision; null without a bundle file, or for an upload. */
     bundleRevision: string | null;
     /** Its bundle's size in bytes; null without a bundle file. */
