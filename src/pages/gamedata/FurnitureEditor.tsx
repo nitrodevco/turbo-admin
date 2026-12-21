@@ -15,7 +15,7 @@ import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
 
 import { CraftingEditor } from './CraftingEditor';
-import { type FieldInfo, FIELDS, SPECIAL_TYPES, USAGE_POLICIES } from './fields';
+import { directionsOf, type FieldInfo, FIELDS, SPECIAL_TYPES, USAGE_POLICIES } from './fields';
 import { HandItemPreview } from './HandItemsPage';
 import { showValue } from './labels';
 import { LogicSelect } from './LogicSelect';
@@ -94,7 +94,7 @@ const SECTIONS: Section[] = [
     { id: 'overview', title: 'Overview', icon: <Box />, keys: [] },
     { id: 'text', title: 'Name', icon: <Type />, keys: [ 'name', 'description' ] },
     { id: 'kind', title: 'Kind', icon: <LayoutGrid />, keys: [ 'specialtype', 'category', 'furniline', 'environment', 'rare', 'excludeddynamic' ] },
-    { id: 'placement', title: 'Placement', icon: <ArrowLeftRight />, keys: [ 'xdim', 'ydim', 'height', 'defaultdir', 'canstandon', 'cansiton', 'canlayon', 'canputstuffon' ], floorOnly: true },
+    { id: 'placement', title: 'Placement', icon: <ArrowLeftRight />, keys: [ 'xdim', 'ydim', 'height', 'defaultdir', 'directions', 'canstandon', 'cansiton', 'canlayon', 'canputstuffon' ], floorOnly: true },
     { id: 'behaviour', title: 'Behaviour', icon: <Settings2 />, keys: [ 'logic', 'usagepolicy', 'states', 'customparams', 'extradata' ] },
     { id: 'trading', title: 'Trading', icon: <Store />, keys: [ 'tradeable', 'recyclable', 'cangroup', 'cansell' ] },
     { id: 'client', title: 'Client', icon: <Palette />, keys: [ 'revision', 'partcolors', 'adurl' ] },
@@ -108,6 +108,7 @@ const HINTS: Record<string, string> = {
     id: 'The client tells furniture apart by its sprite id and special type.',
     extradata: 'Named JSON sections: a crackable\'s rewards, a vending machine\'s items, a crafting table\'s recipes…',
     states: 'Read from Habbo\'s asset file when it is taken in.',
+    directions: 'The ways it can face, 0 to 7, separated by commas: read from Habbo\'s asset file when it is taken in. Empty, it faces any way.',
     revision: 'The folder the client loads its asset from.',
     partcolors: 'One colour per tinted layer, as #rrggbb, separated by commas.',
 };
@@ -132,6 +133,9 @@ const toInput = (field: FieldInfo, value: unknown): string | boolean => {
     if (field.kind === 'colors')
         return value && typeof value === 'object' && 'color' in value && Array.isArray(value.color) ? value.color.join(', ') : '';
 
+    if (field.kind === 'directions')
+        return Array.isArray(value) ? value.join(', ') : '';
+
     return value === null || value === undefined ? '' : String(value);
 };
 
@@ -150,6 +154,9 @@ const fromInput = (field: FieldInfo, input: string | boolean): unknown => {
 
         return colors.length ? { color: colors } : null;
     }
+
+    if (field.kind === 'directions')
+        return directionsOf(text);
 
     return text;
 };
@@ -367,9 +374,9 @@ const EditorBody = ({ definition, canManage, section, onSection, onUnsaved, save
     saved: boolean;
     onSaved: () => void;
 }) => {
-    // The item as the file writes it, its states, which the file does not carry, and the
-    // server's own columns, which no file carries.
-    const item: Item = { ...(JSON.parse(definition.item) as Item), states: definition.states, ...(JSON.parse(definition.serverFields) as Item) };
+    // The item as the file writes it, its states and directions, which the file does not carry,
+    // and the server's own columns, which no file carries.
+    const item: Item = { ...(JSON.parse(definition.item) as Item), states: definition.states, directions: definition.directions, ...(JSON.parse(definition.serverFields) as Item) };
     const { data: logics } = useLogicTypes();
     const habbo = definition.habbo ? JSON.parse(definition.habbo) as Item : null;
     const isWall = definition.productType === 1;

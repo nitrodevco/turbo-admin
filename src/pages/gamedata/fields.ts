@@ -1,4 +1,4 @@
-export type FieldKind = 'text' | 'int' | 'number' | 'bool' | 'colors';
+export type FieldKind = 'text' | 'int' | 'number' | 'bool' | 'colors' | 'directions';
 
 export interface FieldInfo {
     key: string;
@@ -33,6 +33,7 @@ export const FIELDS: FieldInfo[] = [
     { key: 'tradeable', label: 'Tradeable', kind: 'bool' },
     { key: 'recyclable', label: 'Recyclable', kind: 'bool' },
     { key: 'states', label: 'States (from its file)', kind: 'int' },
+    { key: 'directions', label: 'Directions (from its file)', kind: 'directions', floor: true },
     { key: 'rare', label: 'Rare', kind: 'bool' },
     { key: 'excludeddynamic', label: 'Excluded dynamic', kind: 'bool' },
     { key: 'logic', label: 'Logic', kind: 'text', server: true },
@@ -43,6 +44,13 @@ export const FIELDS: FieldInfo[] = [
     { key: 'id', label: 'Sprite id', kind: 'int', server: true },
     { key: 'extradata', label: 'Extra data (JSON)', kind: 'text', server: true },
 ];
+
+/** The room directions written as a list ("0, 2, 4, 6"), as the server takes them: none is null, and then it faces any way. */
+export const directionsOf = (text: string): number[] | null => {
+    const directions = text.split(',').map(x => x.trim()).filter(x => x.length > 0).map(Number);
+
+    return directions.length ? directions : null;
+};
 
 /** What furnidata's specialtype says a furniture is, as the server's FurnitureCategory names them. */
 export const SPECIAL_TYPES: { value: number; label: string }[] = [

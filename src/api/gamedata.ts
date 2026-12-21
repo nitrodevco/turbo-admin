@@ -209,6 +209,8 @@ export interface FurnitureDefinition {
     habboFileRead: boolean;
     /** Its total_states, which furnidata does not carry. */
     states: number;
+    /** The room directions it can face (0 to 7), which furnidata does not carry; empty when not known. */
+    directions: number[];
     /** The bundle it is drawn from: its classname without the *N colour. */
     assetName: string;
     tags: FurnitureTag[];
