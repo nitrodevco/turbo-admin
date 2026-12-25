@@ -214,7 +214,7 @@ const SettingEditor = ({ setting, canManage }: { setting: ServerSetting; canMana
     );
 };
 
-/** A section as the list names it: `Turbo:OnlineRewards` is Online Rewards, `Logging:TurboConsole` Logging · Turbo Console. */
+/** A section as the list names it: `Turbo:OnlineRewards` is Online Rewards, `Logging:Console:FormatterOptions` Logging · Console · Formatter Options. */
 const titleOf = (section: string) => section.replace(/^Turbo:/, '').split(':').map(part => part.replace(/([a-z0-9])([A-Z])/g, '$1 $2')).join(' · ');
 
 /** A section in the list: its name, how many of its settings are shown, and a dot when one waits on a restart. */
