@@ -22,7 +22,7 @@ export const DiscordCard = ({ playerId, playerName, discord, canManage }: { play
     return (
         <Panel title="Discord">
             <dl>
-                <Kv label="Username">@{discord.username}</Kv>
+                <Kv label="Username">{discord.username ? `@${discord.username}` : 'known once they sign in with it'}</Kv>
                 <Kv label="Discord id"><span className="font-mono text-xs">{discord.id}</span></Kv>
                 <Kv label="Linked">{formatDateTime(discord.linkedAtUtc)}</Kv>
                 <Kv label="Signed in on the site">{discord.activeSignIns === 0 ? 'nowhere' : plural(discord.activeSignIns, 'browser')}</Kv>
@@ -42,7 +42,7 @@ export const DiscordCard = ({ playerId, playerName, discord, canManage }: { play
                         icon={<Unlink />}
                         disabled={unlink.isPending}
                         onClick={() => ask({
-                            title: `Unlink @${discord.username} from ${playerName}?`,
+                            title: `Unlink ${discord.username ? `@${discord.username}` : 'their Discord account'} from ${playerName}?`,
                             body: 'They can\'t sign in to the site with it any more, and it could sign up as a new player.',
                             confirm: 'Unlink',
                             danger: true,

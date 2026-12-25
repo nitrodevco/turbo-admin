@@ -34,7 +34,8 @@ const guessDeviceName = () => {
 /**
  * Where a setup link lands (`/setup#token=...`): the player makes the passkey they will sign in
  * with, from any browser, and is signed in. The token is read once and taken out of the address
- * bar; finishing spends it, and replaces any passkeys the player had.
+ * bar; finishing spends it, and replaces any passkeys the player had. A player with no Discord
+ * account linked may give theirs, to sign in to the hotel itself with.
  */
 export const SetupPage = () => {
     const navigate = useNavigate();
@@ -42,6 +43,7 @@ export const SetupPage = () => {
     const [ token ] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'));
     const [ info, setInfo ] = useState<SetupInfoResponse | null>(null);
     const [ deviceName, setDeviceName ] = useState(guessDeviceName);
+    const [ discordId, setDiscordId ] = useState('');
     const [ busy, setBusy ] = useState(false);
     const [ error, setError ] = useState<unknown>(token === null ? new Error('This page needs a setup link. Ask an admin for one.') : null);
 
@@ -66,13 +68,15 @@ export const SetupPage = () => {
         setBusy(true);
 
         try {
-            const ceremony = await post<Ceremony<Record<string, unknown>>>('/setup/passkey', { token });
+            const discord = discordId.trim() || null;
+            const ceremony = await post<Ceremony<Record<string, unknown>>>('/setup/passkey', { token, discordId: discord });
             const credential = await createPasskey(ceremony.options);
             const response = await post<SessionResponse>('/setup/complete', {
                 token,
                 ceremonyId: ceremony.ceremonyId,
                 credential,
                 passkeyName: deviceName,
+                discordId: discord,
             });
 
             signIn(toSession(response));
@@ -108,6 +112,19 @@ export const SetupPage = () => {
                         onChange={event => setDeviceName(event.target.value)}
                         maxLength={64}
                     />
+                    {/* A server from before it answers nothing here, and would drop the id unsaid. */}
+                    {info.discordLinked === false && (
+                        <Field
+                            label="Your Discord user ID (optional)"
+                            name="discord"
+                            value={discordId}
+                            onChange={event => setDiscordId(event.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            placeholder="123456789012345678"
+                            hint="Signs you in to the hotel with Discord as this player. In Discord, turn on Settings > Advanced > Developer Mode, then right-click your name and pick Copy User ID."
+                        />
+                    )}
                     <Button type="submit" className="w-full" disabled={busy || !passkeysSupported()}>
                         {busy ? 'Waiting for your passkey…' : 'Create passkey and sign in'}
                     </Button>

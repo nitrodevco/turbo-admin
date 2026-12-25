@@ -126,6 +126,8 @@ export interface SetupInfoResponse {
     playerName: string;
     /** Finishing the setup replaces the passkeys the player already has. */
     replacesExisting: boolean;
+    /** Whether they have a Discord account linked, which signs them in to the hotel; the page offers to link one when not. */
+    discordLinked: boolean;
 }
 
 export interface AccountPasskey {

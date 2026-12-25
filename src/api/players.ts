@@ -48,6 +48,7 @@ export interface PlayerSanctionItem {
 
 export interface PlayerDiscordInfo {
     id: string;
+    /** As of their last sign-in with it; empty for one linked while they were set up as an admin and not used yet. */
     username: string;
     linkedAtUtc: string;
     /** Their sign-ins to the public site that have not ended. */
