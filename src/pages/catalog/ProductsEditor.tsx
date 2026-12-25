@@ -2,7 +2,7 @@ import { Award, Bot, Crown, PawPrint, Sofa, Sparkles, SquareStack, Trash2 } from
 import { type ReactNode, useMemo, useState } from 'react';
 
 import { badgeUrl, useClientAssets } from '#/api/assets';
-import { type CatalogFurniture, type CatalogProductInput, type EditableKind, type Membership, useFurnitureSearch } from '#/api/catalog';
+import { type CatalogFurniture, type EditableKind, type Membership, useFurnitureSearch } from '#/api/catalog';
 import { useProductLookup } from '#/api/gamedata';
 import { SearchInput } from '#/components/SearchInput';
 import { Chip, IconButton, Input, Labeled, Segmented, Select, Textarea, Thumb } from '#/components/ui';
@@ -10,7 +10,7 @@ import { cx } from '#/lib/cx';
 
 import { lengthOf } from './labels';
 import { ProductIcon } from './ProductIcon';
-import { type ProductDraft, productDraft } from './products';
+import { blankProduct, type ProductDraft, productDraft, UPGRADE } from './products';
 
 /** What the editor offers to add, in the order the row of buttons shows them. */
 const KINDS: { type: EditableKind; label: string; icon: ReactNode; blurb: string }[] = [
@@ -20,22 +20,25 @@ const KINDS: { type: EditableKind; label: string; icon: ReactNode; blurb: string
     { type: 'effect', label: 'Effect', icon: <Sparkles />, blurb: 'An avatar effect, by its number.' },
     { type: 'pet', label: 'Pet', icon: <PawPrint />, blurb: 'A pet; the buyer names it and picks its breed.' },
     { type: 'robot', label: 'Bot', icon: <Bot />, blurb: 'A bot wearing a figure.' },
-    { type: 'club', label: 'Membership', icon: <Crown />, blurb: 'Days of Habbo Club or Builders Club; sold on its own.' },
+    { type: 'club', label: 'Membership', icon: <Crown />, blurb: 'Days of Habbo Club or Builders Club, or a higher Builders Club furni limit; sold on its own.' },
 ];
+
+/** A Builders Club upgrade among the memberships: furni on top of a member's limit, not days. */
+const UPGRADE_CHOICE = 'upgrade';
 
 const MEMBERSHIPS = [
     { value: 'HabboClub', label: 'Habbo Club' },
     { value: 'BuildersClub', label: 'Builders Club' },
+    { value: UPGRADE_CHOICE, label: 'Furni limit' },
 ];
 
-const blank = (type: EditableKind): CatalogProductInput => ({
-    type,
-    definitionId: null,
-    extraParam: type === 'pet' ? '0' : null,
-    quantity: 1,
-    subscription: type === 'club' ? 'HabboClub' : null,
-    subscriptionDays: type === 'club' ? 31 : 0,
-});
+/** The most furni one upgrade adds, as the server takes it. */
+const UPGRADE_MAX = 100_000;
+
+/** Changing what a membership is keeps its days, but for an upgrade, which has none. */
+const asMembership = (product: ProductDraft, value: string): ProductDraft => (value === UPGRADE_CHOICE
+    ? { ...product, ...UPGRADE }
+    : { ...product, subscription: value as Membership, subscriptionDays: product.subscriptionDays || 31, furniLimitIncrease: 0 });
 
 /**
  * Picking furniture by the start of its class name or its id: the item a product gives (of its
@@ -180,19 +183,36 @@ const ProductFields = ({ product, onChange, disabled, locked }: { product: Produ
         case 'club':
             return (
                 <div className="flex flex-col gap-2">
-                    <Segmented label="Membership" value={product.subscription ?? 'HabboClub'} onChange={value => set('subscription', value as Membership)} options={MEMBERSHIPS} disabled={disabled} />
-                    <div className="flex items-end gap-2">
-                        <Labeled label="Days" className="w-28" hint={lengthOf(product.subscriptionDays)}>
-                            <Input type="number" min={1} max={3650} value={product.subscriptionDays} onChange={event => set('subscriptionDays', Math.min(3650, Math.max(1, Number(event.target.value) || 1)))} disabled={disabled} className="font-mono" aria-label="Days" />
-                        </Labeled>
-                        <div className="flex flex-wrap gap-1 pb-0.5">
-                            {[ 31, 93, 186, 372 ].map(days => (
-                                <Chip key={days} active={product.subscriptionDays === days} disabled={disabled} onClick={() => set('subscriptionDays', days)}>
-                                    {lengthOf(days)}
-                                </Chip>
-                            ))}
-                        </div>
-                    </div>
+                    <Segmented label="Membership" value={product.furniLimitIncrease > 0 ? UPGRADE_CHOICE : product.subscription ?? 'HabboClub'} onChange={value => onChange(asMembership(product, value))} options={MEMBERSHIPS} disabled={disabled} />
+                    {product.furniLimitIncrease > 0
+                        ? (
+                                <div className="flex items-end gap-2">
+                                    <Labeled label="More furni" className="w-28" hint="Members only.">
+                                        <Input type="number" min={1} max={UPGRADE_MAX} value={product.furniLimitIncrease} onChange={event => set('furniLimitIncrease', Math.min(UPGRADE_MAX, Math.max(1, Math.floor(Number(event.target.value)) || 1)))} disabled={disabled} className="font-mono" aria-label="More furni" />
+                                    </Labeled>
+                                    <div className="flex flex-wrap gap-1 pb-0.5">
+                                        {[ 45, 250, 600 ].map(furni => (
+                                            <Chip key={furni} active={product.furniLimitIncrease === furni} disabled={disabled} onClick={() => set('furniLimitIncrease', furni)}>
+                                                {furni}
+                                            </Chip>
+                                        ))}
+                                    </div>
+                                </div>
+                            )
+                        : (
+                                <div className="flex items-end gap-2">
+                                    <Labeled label="Days" className="w-28" hint={lengthOf(product.subscriptionDays)}>
+                                        <Input type="number" min={1} max={3650} value={product.subscriptionDays} onChange={event => set('subscriptionDays', Math.min(3650, Math.max(1, Number(event.target.value) || 1)))} disabled={disabled} className="font-mono" aria-label="Days" />
+                                    </Labeled>
+                                    <div className="flex flex-wrap gap-1 pb-0.5">
+                                        {[ 31, 93, 186, 372 ].map(days => (
+                                            <Chip key={days} active={product.subscriptionDays === days} disabled={disabled} onClick={() => set('subscriptionDays', days)}>
+                                                {lengthOf(days)}
+                                            </Chip>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                 </div>
             );
     }
@@ -210,8 +230,8 @@ interface ProductsEditorProps {
 
 /**
  * What an offer gives: one thing or a bundle of them, each with its own fields - an item and how
- * many, a badge, an effect, a pet type, a bot's figure, or days of a membership. A membership is
- * sold on its own; the rest mix freely. Removing the last one isn't allowed: an offer gives
+ * many, a badge, an effect, a pet type, a bot's figure, days of a membership or a Builders Club
+ * upgrade. A membership is sold on its own; the rest mix freely. Removing the last one isn't allowed: an offer gives
  * something.
  */
 export const ProductsEditor = ({ products, onChange, disabled, locked, allowed }: ProductsEditorProps) => {
@@ -265,7 +285,7 @@ export const ProductsEditor = ({ products, onChange, disabled, locked, allowed }
                                 type="button"
                                 disabled={blocked !== null}
                                 title={blocked ?? kind.blurb}
-                                onClick={() => onChange([ ...products, productDraft(blank(kind.type)) ])}
+                                onClick={() => onChange([ ...products, productDraft(blankProduct(kind.type)) ])}
                                 className="flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs transition hover:-translate-y-0.5 hover:border-accent hover:text-accent disabled:pointer-events-none disabled:opacity-40 [&>svg]:size-3.5"
                             >
                                 {kind.icon}

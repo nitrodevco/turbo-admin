@@ -1,4 +1,4 @@
-import type { CatalogHistoryItem, PageDisplay } from '#/api/catalog';
+import type { CatalogHistoryItem, Membership, PageDisplay } from '#/api/catalog';
 import { plural } from '#/lib/plural';
 
 const DAYS_PER_MONTH = 31;
@@ -29,27 +29,41 @@ export const lengthOf = (days: number) => {
     return parts.join(' and ');
 };
 
-const LENGTH_NAME = /^(habbo_club|builders_club)_(\d+)_(month|months|days?)$/;
+/** What a membership offer gives in words: its length, or the furni an upgrade adds. */
+export const membershipSize = (days: number, furniLimitIncrease: number) =>
+    furniLimitIncrease > 0 ? `${furniLimitIncrease.toLocaleString()} more furni` : lengthOf(days);
+
+const LENGTH_NAME = /^(habbo_club|builders_club|loyalty_bc)_(\d{1,6})_(month|day)s?(?:_|$)/;
+const UPGRADE_NAME = /^builders_club_addon_(\d{1,6})furnis?(?:_|$)/;
+
+/** What a membership's name key says it gives. */
+export interface NamedMembership {
+    subscription: Membership;
+    days: number;
+    furniLimitIncrease: number;
+}
 
 /**
- * The membership a length name key says, as the server names memberships by their length:
- * `habbo_club_3_months` is 93 days of Habbo Club, `builders_club_45_days` 45 of Builders Club.
- * Null for any other name key.
+ * The membership a name key says, as Habbo and the server name them: `habbo_club_3_months` is 93
+ * days of Habbo Club, `builders_club_31_days` and `loyalty_bc_31_days` 31 of Builders Club, and
+ * `builders_club_addon_250furnis` 250 more furni for its members. Null for any other name key.
  */
-export const membershipOfName = (name: string): { subscription: 'HabboClub' | 'BuildersClub'; days: number } | null => {
+export const membershipOfName = (name: string): NamedMembership | null => {
+    const upgrade = Number(UPGRADE_NAME.exec(name.trim())?.[1] ?? 0);
+
+    if (upgrade > 0)
+        return { subscription: 'BuildersClub', days: 0, furniLimitIncrease: upgrade };
+
     const match = LENGTH_NAME.exec(name.trim());
+    const count = Number(match?.[2] ?? 0);
 
-    if (!match)
-        return null;
-
-    const count = Number(match[2]);
-
-    if (!(count > 0))
+    if (!match || !(count > 0))
         return null;
 
     return {
-        subscription: match[1] === 'builders_club' ? 'BuildersClub' : 'HabboClub',
-        days: match[3]!.startsWith('month') ? count * DAYS_PER_MONTH : count,
+        subscription: match[1] === 'habbo_club' ? 'HabboClub' : 'BuildersClub',
+        days: match[3] === 'month' ? count * DAYS_PER_MONTH : count,
+        furniLimitIncrease: 0,
     };
 };
 

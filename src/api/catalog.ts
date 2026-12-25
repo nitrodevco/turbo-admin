@@ -98,6 +98,8 @@ export interface CatalogProduct {
     limited: CatalogLimited | null;
     subscriptionType: Membership | null;
     subscriptionDays: number;
+    /** The furni a Builders Club upgrade adds to the limit; 0 for anything else. */
+    furniLimitIncrease: number;
 }
 
 export interface CatalogOffer {
@@ -188,6 +190,7 @@ export interface CatalogProductInput {
     quantity: number;
     subscription: Membership | null;
     subscriptionDays: number;
+    furniLimitIncrease: number;
 }
 
 interface Saved {

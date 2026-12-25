@@ -1,12 +1,12 @@
 import type { CatalogOffer, CatalogTree } from '#/api/catalog';
 
-import { lengthOf } from './labels';
+import { membershipSize } from './labels';
 
 /** What an offer gives, in a few words: the item, the badge, the membership, or what else it is. */
 export const givesOf = (offer: Pick<CatalogOffer, 'products'>) =>
     offer.products.map((x) => {
         if (x.subscriptionType)
-            return `${x.subscriptionType === 'BuildersClub' ? 'Builders Club' : 'Habbo Club'}, ${lengthOf(x.subscriptionDays)}`;
+            return `${x.subscriptionType === 'BuildersClub' ? 'Builders Club' : 'Habbo Club'}, ${membershipSize(x.subscriptionDays, x.furniLimitIncrease)}`;
 
         if (x.type === 'effect')
             return `effect ${x.extraParam ?? '?'}`;
