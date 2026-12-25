@@ -96,19 +96,23 @@ export interface GamedataStatus {
     latestFigures: HabboFigureVersion | null;
     /** Absent from a server older than the panel. */
     latestVariables?: HabboVariableVersion | null;
+    canManage: boolean;
+    /** Where clients find the files, whole and without a trailing slash (`<publicUrl>/<file>/0`); null when the hotel set none. */
+    publicUrl?: string | null;
+}
+
+/** The files the hotel builds for its clients, as they are now. */
+export interface GamedataFiles {
     furnitureData: GamedataFile;
     externalTexts: GamedataFile;
     productData: GamedataFile;
     figureData: GamedataFile;
     externalVariables: GamedataFile;
-    /** The figure and effect maps, built from the clothing and effect bundles. Absent from a server older than the panel. */
-    figureMap?: GamedataFile;
-    effectMap?: GamedataFile;
-    /** The variables that carry each file's address, by file (`furnidata_json`): those that follow it. Absent from a server older than the panel. */
-    fileKeys?: Record<string, string[]>;
-    canManage: boolean;
-    /** The gamedata host's public address, without a trailing slash; null when the hotel set none. */
-    publicUrl?: string | null;
+    /** The figure and effect maps, built from the clothing and effect bundles. */
+    figureMap: GamedataFile;
+    effectMap: GamedataFile;
+    /** The variables that carry each file's address, by file (`furnidata_json`): those that follow it. */
+    fileKeys: Record<string, string[]>;
 }
 
 /** The files the hotel builds, by the name their addresses give them. */
@@ -339,10 +343,11 @@ export interface VendingRepairInput {
     items: { id: number; version: string; useDefaultUsagePolicy: boolean }[];
 }
 
-export const useVendingRepairPreview = (page = 0, enabled = true) => useQuery({
-    queryKey: [ 'gamedata', 'furniture', 'vending-repair', page ],
-    queryFn: () => api<VendingRepairPage>(`/gamedata/furniture/vending-repair?page=${page}`),
-    enabled,
+/** Of these definitions, the known vending machines without their hand items, and what each would be given. */
+export const useVendingRepairPreview = (ids: number[], page: number) => useQuery({
+    queryKey: [ 'gamedata', 'furniture', 'vending-repair', ids, page ],
+    queryFn: () => post<VendingRepairPage>('/gamedata/furniture/vending-repair/preview', { ids, page }),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -365,6 +370,12 @@ export const useFurnitureList = (text: string, type: 'floor' | 'wall' | '', tag:
     placeholderData: keepPreviousData,
 });
 
+/** The ids of every definition a search finds, on all its pages: what "Select all" selects. */
+export const useFurnitureIds = () => useMutation({
+    mutationFn: ({ text, type, tag }: { text: string; type: 'floor' | 'wall' | ''; tag: FurnitureTag | '' }) =>
+        api<number[]>(`/gamedata/furniture/list/ids?${new URLSearchParams({ q: text, type, tag })}`),
+});
+
 /**
  * How long a review of Habbo's changes is taken as it is. Working one out reads the whole release
  * on the server, so it is not asked for again on every visit or window focus; anything that
@@ -379,6 +390,13 @@ export const useGamedataStatus = (enabled = true) => useQuery({
     queryFn: () => api<GamedataStatus>('/gamedata'),
     enabled,
     // Not asked again on every page or window focus; a change made here asks for it at once.
+    staleTime: 30_000,
+});
+
+/** The files clients are sent. The server builds each that changed to answer, all of them after a restart: only for a page that shows them. */
+export const useGamedataFiles = () => useQuery({
+    queryKey: [ 'gamedata', 'files' ],
+    queryFn: () => api<GamedataFiles>('/gamedata/files'),
     staleTime: 30_000,
 });
 
@@ -600,20 +618,20 @@ export interface HabboValuesPreview {
     release: HabboRelease | null;
 }
 
-/** How many definitions differ from Habbo in these fields. */
-export const useHabboValuesPreview = (fields: string[]) => useQuery({
-    queryKey: [ 'gamedata', 'habbo-values', fields ],
-    queryFn: () => api<HabboValuesPreview>(`/gamedata/furniture/habbo-values?${new URLSearchParams({ fields: fields.join(',') })}`),
+/** How many of these definitions differ from Habbo in these fields. */
+export const useHabboValuesPreview = (fields: string[], ids: number[]) => useQuery({
+    queryKey: [ 'gamedata', 'habbo-values', fields, ids ],
+    queryFn: () => post<HabboValuesPreview>('/gamedata/furniture/habbo-values/preview', { fields, ids }),
     enabled: fields.length > 0,
     placeholderData: keepPreviousData,
 });
 
-/** Puts Habbo's values back in these fields, over the hotel's, for all of Habbo's furniture. */
+/** Puts Habbo's values back in these fields, over the hotel's, for those of these definitions Habbo has. */
 export const useTakeHabboValues = () => {
     const refresh = useRefresh();
 
     return useMutation({
-        mutationFn: (fields: string[]) => post<{ changeSet: ChangeSet | null }>('/gamedata/furniture/habbo-values', { fields }),
+        mutationFn: (input: { fields: string[]; ids: number[] }) => post<{ changeSet: ChangeSet | null }>('/gamedata/furniture/habbo-values', input),
         onSuccess: refresh,
     });
 };

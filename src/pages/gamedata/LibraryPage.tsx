@@ -34,8 +34,6 @@ export const LibraryPage = () => {
     const [ tab, toTab ] = usePathTab(TABS.map(x => x.value));
     const found = useFoundKey();
     const [ uploading, setUploading ] = useState(false);
-    // Until the assets answer, their bundles are shown as to someone who may not change them.
-    const canManageAssets = !!state.assets?.canManage;
 
     if (toTab)
         return toTab;
@@ -52,13 +50,13 @@ export const LibraryPage = () => {
                 <GamedataLoaded state={state}>
                     {status => (
                         <>
-                            <RunningJob canManage={canManageAssets} />
+                            <RunningJob canManage={state.canManage} />
                             {tab === 'furniture' && <FurnitureTab key={found} status={status} />}
                             {tab === 'clothing' && <FiguresTab key={found} status={status} />}
-                            {tab === 'effects' && <BundleKindTab key={found} kind="effect" status={status} canManage={canManageAssets} />}
-                            {tab === 'pets' && <PetsTab key={found} status={status} canManage={canManageAssets} />}
+                            {tab === 'effects' && <BundleKindTab key={found} kind="effect" status={status} canManage={state.canManage} />}
+                            {tab === 'pets' && <PetsTab key={found} status={status} canManage={state.canManage} />}
                             {tab === 'hand-items' && <HandItemsPage />}
-                            {tab === 'badges' && <BundleKindTab key={found} kind="badge" status={status} canManage={canManageAssets} />}
+                            {tab === 'badges' && <BundleKindTab key={found} kind="badge" status={status} canManage={state.canManage} />}
                         </>
                     )}
                 </GamedataLoaded>

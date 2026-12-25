@@ -483,18 +483,20 @@ export const useCancelJob = () => {
     });
 };
 
-export const useAssetChecks = () => useQuery({
+export const useAssetChecks = (enabled = true) => useQuery({
     queryKey: [ 'assets', 'checks' ],
     queryFn: () => api<{ items: AssetCheck[] }>('/assets/checks'),
+    enabled,
 });
 
-export const useBundles = (kind: BundleKind, q: string, status: BundleStatus, page: number) => useQuery({
+export const useBundles = (kind: BundleKind, q: string, status: BundleStatus, page: number, enabled = true) => useQuery({
     queryKey: [ 'assets', 'bundles', kind, q, status, page ],
     queryFn: () => {
         const params = new URLSearchParams({ kind, q, status, page: String(page) });
 
         return api<{ items: AssetBundle[]; total: number; pageSize: number }>(`/assets/bundles?${params}`);
     },
+    enabled,
     placeholderData: keepPreviousData,
 });
 

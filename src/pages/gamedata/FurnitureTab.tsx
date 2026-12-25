@@ -1,13 +1,12 @@
-import { ChevronRight, Cpu, RotateCcw, Wand2, Wrench, X } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
+import { ChevronRight, ListChecks } from 'lucide-react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { type BundleKind, useBundles } from '#/api/bundles';
-import { FILES, FURNITURE_KINDS, FURNITURE_TAGS, type FurnitureListItem, type FurnitureTag, type GamedataStatus, useFurnitureList, useImport, useImportPreview, useLogicTypes, useSetLogic } from '#/api/gamedata';
-import { ask } from '#/components/confirm';
+import { FILES, FURNITURE_KINDS, FURNITURE_TAGS, type FurnitureListItem, type FurnitureTag, furnitureTag, type GamedataStatus, useFurnitureIds, useFurnitureList, useImport, useImportPreview } from '#/api/gamedata';
 import { ListToolbar } from '#/components/ListToolbar';
 import { SearchInput } from '#/components/SearchInput';
-import { toast, toastError } from '#/components/toast';
+import { toastError } from '#/components/toast';
 import { Badge, Button, CHECK_CLASS, EmptyState, ErrorNotice, Loading, Select } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { formatBytes } from '#/lib/format';
@@ -18,10 +17,9 @@ import { FurniThumb } from '#/pages/catalog/ProductIcon';
 
 import { WaitingFromHabbo } from './frame';
 import { FurnitureEditor } from './FurnitureEditor';
-import { HabboValuesPanel } from './HabboValuesPanel';
-import { LogicSelect } from './LogicSelect';
+import { FILTER_GROUPS, type FurnitureFilter, startSearch, UNUSED } from './furnitureFilter';
 import { FieldChanges, HabboUpdate, ReviewItem } from './parts';
-import { VendingRepairPanel } from './VendingRepairPanel';
+import { SelectionBar } from './SelectionBar';
 
 /** Habbo's newest release: what taking its furniture in would change. */
 export const HabboFurniture = ({ status, defaultOpen }: { status: GamedataStatus; defaultOpen?: boolean }) => {
@@ -96,10 +94,10 @@ const LogicCell = ({ item }: { item: FurnitureListItem }) => {
 };
 
 const DefinitionRow = ({ item, onOpen, picked, onPick }: { item: FurnitureListItem; onOpen: () => void; picked?: boolean; onPick?: (picked: boolean) => void }) => (
-    <li className="flex items-center">
+    <li className={cx('flex items-center transition-colors', picked && 'bg-accent-soft/50')}>
         {onPick && (
-            <label className="grid shrink-0 cursor-pointer place-items-center self-stretch pl-3 sm:pl-4" title="Pick it, to give several a logic at once">
-                <input type="checkbox" checked={!!picked} onChange={event => onPick(event.target.checked)} aria-label={`Pick ${item.className}`} className={CHECK_CLASS} />
+            <label className="grid shrink-0 cursor-pointer place-items-center self-stretch pl-3 sm:pl-4">
+                <input type="checkbox" checked={!!picked} onChange={event => onPick(event.target.checked)} aria-label={`Select ${item.className}`} className={CHECK_CLASS} />
             </label>
         )}
         <button
@@ -125,122 +123,71 @@ const DefinitionRow = ({ item, onOpen, picked, onPick }: { item: FurnitureListIt
     </li>
 );
 
-/** A tag to narrow the list by, with how many of those found carry it. */
-const TagChip = ({ label, count, tone, active, title, onClick }: { label: string; count: number | undefined; tone?: string; active: boolean; title?: string; onClick: () => void }) => (
-    <button
-        type="button"
-        title={title}
-        aria-pressed={active}
-        onClick={onClick}
-        className={cx(
-            'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors sm:min-h-7',
-            active ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:border-accent hover:text-accent',
-        )}
-    >
-        {tone && <span className={cx('size-1.5 rounded-full', tone)} aria-hidden />}
-        {label}
-        <span className="font-semibold tabular-nums">{(count ?? 0).toLocaleString()}</span>
-    </button>
-);
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/**
- * Logics for many at once: a logic for the picked definitions, and, with the wrong logic filter
- * on, the matching logic for every definition it lists. One change set each, in the history.
- */
-const LogicBar = ({ picked, mismatched, onDone }: { picked: number[]; mismatched: number; onDone: () => void }) => {
-    const { data: logics } = useLogicTypes();
-    const set = useSetLogic();
-    const [ logic, setLogic ] = useState('');
-    const done = (count: number | undefined) => {
-        toast(count ? `${plural(count, 'logic')} changed. Rooms load them as they reload.` : 'Every one already had that logic.');
-        onDone();
-    };
-    const run = (input: { ids?: number[]; logic?: string }) => set.mutate(input, { onSuccess: result => done(result.changeSet?.changeCount), onError: toastError });
+/** The states a furniture can be in, to narrow the list by, each with how many of those found are in it. */
+const FilterSelect = ({ value, counts, searched, onChange }: { value: FurnitureFilter; counts: Partial<Record<FurnitureTag, number>> | undefined; searched: number | undefined; onChange: (value: FurnitureFilter) => void }) => {
+    const counted = (label: string, count: number | undefined) => (counts ? `${label} (${(count ?? 0).toLocaleString()})` : label);
 
     return (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-accent-soft/50 px-3 py-2.5 text-ui sm:px-4 [&>svg]:size-4 [&>svg]:shrink-0">
-            {picked.length > 0
-                ? (
-                        <>
-                            <Cpu className="text-accent" />
-                            <span className="font-medium">{`${picked.length} picked`}</span>
-                            <span className="w-full sm:w-60"><LogicSelect value={logic} logics={logics} onChange={setLogic} /></span>
-                            <Button
-                                disabled={!logic || set.isPending}
-                                onClick={() => ask({ title: `Give ${picked.length} furniture the logic ${logic}?`, body: 'Rooms load the new logic as they reload. It can be rolled back from the history.', confirm: 'Change logic' }, () => run({ ids: picked, logic }))}
-                            >
-                                Set logic
-                            </Button>
-                            <Button variant="secondary" icon={<Wand2 />} disabled={set.isPending} title="Each its own: the logic the server has under its classname or its asset file's logic" onClick={() => run({ ids: picked })}>Matching logic</Button>
-                            <Button variant="ghost" icon={<X />} onClick={onDone}>Clear</Button>
-                        </>
-                    )
-                : (
-                        <>
-                            <Wand2 className="text-bad" />
-                            <span className="min-w-0 flex-1">{`${mismatched} furniture run as plain furniture where the server has their logic.`}</span>
-                            <Button
-                                icon={<Wand2 />}
-                                disabled={set.isPending}
-                                onClick={() => ask({ title: `Use the matching logic for all ${mismatched}?`, body: 'Each gets the logic the server has under its classname or its asset file\'s logic. Rooms load it as they reload; it can be rolled back from the history.', confirm: 'Use matching logic' }, () => run({}))}
-                            >
-                                Use the matching logic for all
-                            </Button>
-                        </>
-                    )}
-        </div>
+        <Select aria-label="State" value={value} onChange={event => onChange(event.target.value as FurnitureFilter)} className="w-full sm:w-56">
+            <option value="">{counted('Any state', searched)}</option>
+            {FILTER_GROUPS.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                    {group.tags.map(tag => <option key={tag} value={tag}>{counted(sentence(furnitureTag(tag).label), counts?.[tag])}</option>)}
+                    {group.label === 'Bundles' && <option value={UNUSED}>Unused bundles</option>}
+                </optgroup>
+            ))}
+        </Select>
     );
 };
 
-/** The filter that lists the furniture bundles no definition is drawn from, instead of definitions. */
-const UNUSED = 'unused-bundles';
-
-/**
- * The filter a link opens the list with: a tag (`?tag=no-bundle`), or what the bundles' own list
- * was opened with before it was merged in (`?status=unused`, `?status=failed`).
- */
-const startFilter = (params: URLSearchParams): FurnitureTag | '' | typeof UNUSED => {
-    const tag = params.get('tag');
-
-    if (FURNITURE_TAGS.some(x => x.value === tag))
-        return tag as FurnitureTag;
-
-    if (params.get('status') === 'unused')
-        return UNUSED;
-
-    return params.get('status') === 'failed' ? 'bundle-failed' : '';
-};
-
-const TONE_DOTS: Record<string, string> = { red: 'bg-bad', amber: 'bg-warn', accent: 'bg-accent-solid', green: 'bg-good', neutral: 'bg-muted' };
+/** What the state chosen means, over the list. */
+const FilterMeaning = ({ filter }: { filter: Exclude<FurnitureFilter, ''> }) => (
+    <p className="border-b border-line bg-subtle/40 px-3 py-2 text-xs text-muted sm:px-4">
+        {filter === UNUSED ? 'Furniture bundles no definition is drawn from. They do no harm; they are only kept and published.' : furnitureTag(filter).meaning}
+    </p>
+);
 
 /** Every definition, found by words, kind and tag; one opens in the editor. */
 const Definitions = ({ status }: { status: GamedataStatus }) => {
     const [ params ] = useSearchParams();
-    // Opened from the search: what it found, and the piece picked there.
-    const [ text, setText ] = useState(() => params.get('q') ?? '');
+    const [ start ] = useState(() => startSearch(params));
+    const [ text, setText ] = useState(start.text);
     const [ type, setType ] = useState<'' | 'floor' | 'wall'>('');
-    const [ tag, setTag ] = useState<FurnitureTag | '' | typeof UNUSED>(() => startFilter(params));
+    const [ tag, setTag ] = useState(start.filter);
     const [ page, setPage ] = useState(0);
+    // Opened from the search: the piece picked there.
     const [ open, setOpen ] = useState<number | null>(() => Number(params.get('id')) || null);
-    const [ bulk, setBulk ] = useState(false);
-    const [ vendingRepair, setVendingRepair ] = useState(false);
-    const [ picked, setPicked ] = useState<Set<number>>(() => new Set());
+    // Kept while the list is searched, narrowed and paged through.
+    const [ picked, setPicked ] = useState<ReadonlySet<number>>(() => new Set());
+    const pickedIds = useMemo(() => [ ...picked ], [ picked ]);
+    const found = useFurnitureIds();
     const q = useDeferredValue(text.trim());
     const unused = tag === UNUSED;
     const { data, error, isFetching } = useFurnitureList(q, type, unused ? '' : tag, unused ? 0 : page);
-    const { data: unusedBundles } = useBundles('furniture', unused ? q : '', 'unused', unused ? page : 0);
+    const { data: unusedBundles } = useBundles('furniture', q, 'unused', page, unused);
     const pageSize = (unused ? unusedBundles?.pageSize : data?.pageSize) ?? 60;
     const [ bundle, setBundle ] = useState<{ kind: BundleKind; name: string } | null>(null);
 
-    const pick = (next: FurnitureTag | '' | typeof UNUSED) => {
-        setTag(next);
-        setPage(0);
-    };
+    const onPage = data?.items.map(x => x.id) ?? [];
+    const pickedOnPage = onPage.filter(id => picked.has(id)).length;
+
+    const pick = (ids: number[], on: boolean) => setPicked((current) => {
+        const next = new Set(current);
+
+        for (const id of ids) {
+            if (on)
+                next.add(id);
+            else
+                next.delete(id);
+        }
+
+        return next;
+    });
 
     return (
         <>
-            {bulk && <HabboValuesPanel onClose={() => setBulk(false)} />}
-            {status.canManage && vendingRepair && <div className="mb-4"><VendingRepairPanel onClose={() => setVendingRepair(false)} /></div>}
             <section className="card overflow-clip">
                 <ListToolbar
                     watch={[ q, type, tag, page ]}
@@ -270,39 +217,28 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                         <option value="floor">Floor</option>
                         <option value="wall">Wall</option>
                     </Select>
-                    {status.canManage && !bulk && (
-                        <Button variant="ghost" icon={<RotateCcw />} title="Put Habbo's values back in chosen fields, for every furniture Habbo has" onClick={() => setBulk(true)}>
-                            Use Habbo's values
-                        </Button>
-                    )}
-                    {status.canManage && !vendingRepair && (
-                        <Button variant="ghost" icon={<Wrench />} title="Preview and repair known vending definitions missing hand items" onClick={() => setVendingRepair(true)}>
-                            Repair vending
+                    <FilterSelect
+                        value={tag}
+                        counts={data?.tagCounts}
+                        searched={data?.searched}
+                        onChange={(next) => {
+                            setTag(next);
+                            setPage(0);
+                        }}
+                    />
+                    {status.canManage && !unused && (
+                        <Button
+                            variant="secondary"
+                            icon={<ListChecks />}
+                            title="Select every furniture found, on all pages"
+                            disabled={!data?.total || found.isPending}
+                            onClick={() => found.mutate({ text: q, type, tag }, { onSuccess: ids => pick(ids, true), onError: toastError })}
+                        >
+                            {data?.total ? `Select all ${data.total.toLocaleString()}` : 'Select all'}
                         </Button>
                     )}
                 </ListToolbar>
-                <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2.5 sm:px-4">
-                    <TagChip label="All" count={data?.searched} active={tag === ''} onClick={() => pick('')} />
-                    {FURNITURE_TAGS.map(x => (
-                        <TagChip
-                            key={x.value}
-                            label={x.label}
-                            title={x.meaning}
-                            tone={TONE_DOTS[x.tone]}
-                            count={data?.tagCounts[x.value]}
-                            active={tag === x.value}
-                            onClick={() => pick(tag === x.value ? '' : x.value)}
-                        />
-                    ))}
-                    <TagChip
-                        label="unused bundles"
-                        title="Furniture bundles no definition is drawn from. They do no harm; they are only kept and published."
-                        tone="bg-warn"
-                        count={unusedBundles?.total}
-                        active={unused}
-                        onClick={() => pick(unused ? '' : UNUSED)}
-                    />
-                </div>
+                {tag && <FilterMeaning filter={tag} />}
 
                 {unused && (
                     <>
@@ -339,9 +275,6 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                     </>
                 )}
 
-                {!unused && status.canManage && (picked.size > 0 || (tag === 'logic-mismatch' && (data?.total ?? 0) > 0)) && (
-                    <LogicBar picked={[ ...picked ]} mismatched={tag === 'logic-mismatch' ? data?.total ?? 0 : 0} onDone={() => setPicked(new Set())} />
-                )}
                 {!unused && error && <div className="p-4"><ErrorNotice error={error} /></div>}
                 {!unused && !data && !error && <Loading />}
                 {!unused && data && data.items.length === 0 && (
@@ -349,16 +282,34 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                 )}
                 {!unused && data && data.items.length > 0 && (
                     <>
-                        <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs font-medium text-muted md:flex">
-                            {status.canManage && <span className="w-4 shrink-0" />}
-                            <span className="w-10 shrink-0" />
-                            <span className="flex-1">Furniture</span>
-                            <span className="hidden w-28 shrink-0 xl:block">Line</span>
-                            <span className="hidden w-40 shrink-0 lg:block">Logic</span>
-                            <span className="w-36 shrink-0 text-right">Bundle</span>
-                            <span className="w-16 shrink-0 text-right">Sprite</span>
-                            <span className="w-12 shrink-0" />
-                            <span className="w-4 shrink-0" />
+                        <div className={cx('items-center border-b border-line text-xs font-medium text-muted', status.canManage ? 'flex' : 'hidden md:flex')}>
+                            {status.canManage && (
+                                <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-3 self-stretch pl-3 sm:min-h-0 sm:pl-4">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Select this page"
+                                        title="Select this page"
+                                        checked={pickedOnPage === onPage.length}
+                                        ref={(box) => {
+                                            if (box)
+                                                box.indeterminate = pickedOnPage > 0 && pickedOnPage < onPage.length;
+                                        }}
+                                        onChange={event => pick(onPage, event.target.checked)}
+                                        className={CHECK_CLASS}
+                                    />
+                                    <span className="md:hidden">This page</span>
+                                </label>
+                            )}
+                            <div className="hidden min-w-0 flex-1 items-center gap-3 px-4 py-2 md:flex">
+                                <span className="w-10 shrink-0" />
+                                <span className="flex-1">Furniture</span>
+                                <span className="hidden w-28 shrink-0 xl:block">Line</span>
+                                <span className="hidden w-40 shrink-0 lg:block">Logic</span>
+                                <span className="w-36 shrink-0 text-right">Bundle</span>
+                                <span className="w-16 shrink-0 text-right">Sprite</span>
+                                <span className="w-12 shrink-0" />
+                                <span className="w-4 shrink-0" />
+                            </div>
                         </div>
                         <ul className={cx('divide-y divide-line transition-opacity', isFetching && 'opacity-70')}>
                             {data.items.map(item => (
@@ -367,12 +318,13 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                                     item={item}
                                     onOpen={() => setOpen(item.id)}
                                     picked={picked.has(item.id)}
-                                    onPick={status.canManage ? on => setPicked(current => (on ? new Set(current).add(item.id) : new Set([ ...current ].filter(x => x !== item.id)))) : undefined}
+                                    onPick={status.canManage ? on => pick([ item.id ], on) : undefined}
                                 />
                             ))}
                         </ul>
                     </>
                 )}
+                {!unused && status.canManage && picked.size > 0 && <SelectionBar ids={pickedIds} onClear={() => setPicked(new Set())} />}
             </section>
 
             <FurnitureEditor id={open} canManage={status.canManage} onClose={() => setOpen(null)} />

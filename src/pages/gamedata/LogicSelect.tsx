@@ -31,16 +31,17 @@ const optionsOf = (logics: string[], current: string): Option[] => {
 /**
  * A drop-down of the room object logics the server has registered, found by typing: furniture's
  * first, then the wired boxes'. A name none registered can still be kept (the furniture then
- * behaves as plain furniture), typed in and taken with Enter.
+ * behaves as plain furniture), typed in and taken with Enter. `inline` opens its list in the page
+ * rather than over it, for a short dialog, whose edge would cut it off.
  */
-export const LogicSelect = ({ value, logics, onChange, disabled }: { value: string; logics: string[] | undefined; onChange: (value: string) => void; disabled?: boolean }) => {
+export const LogicSelect = ({ value, logics, onChange, disabled, inline }: { value: string; logics: string[] | undefined; onChange: (value: string) => void; disabled?: boolean; inline?: boolean }) => {
     const [ open, setOpen ] = useState(false);
     const [ text, setText ] = useState('');
     const [ active, setActive ] = useState(0);
     const box = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const id = useId();
-    const registered = !logics || logics.includes(value);
+    const registered = !value || !logics || logics.includes(value);
 
     const shown = useMemo(() => {
         const words = text.trim().toLowerCase();
@@ -123,7 +124,7 @@ export const LogicSelect = ({ value, logics, onChange, disabled }: { value: stri
             </button>
 
             {open && (
-                <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-pop">
+                <div className={cx('mt-1 overflow-hidden rounded-xl border border-line bg-surface', !inline && 'absolute inset-x-0 top-full z-20 shadow-pop')}>
                     <div className="flex items-center gap-2 border-b border-line px-3">
                         <Search className="size-4 shrink-0 text-muted" aria-hidden />
                         <input
