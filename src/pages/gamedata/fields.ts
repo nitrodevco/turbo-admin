@@ -77,6 +77,8 @@ export const SPECIAL_TYPES: { value: number; label: string }[] = [
     { value: 21, label: 'Monsterplant rebreed' },
     { value: 22, label: 'Monsterplant fertilize' },
     { value: 23, label: 'Purchasable clothing' },
+    { value: 24, label: 'Furni chest' },
+    { value: 25, label: 'Coins chest' },
 ];
 
 /** Who may use a furniture (usagepolicy), as the server's FurnitureUsageType numbers them. */
