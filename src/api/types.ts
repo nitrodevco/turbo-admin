@@ -128,6 +128,8 @@ export interface SetupInfoResponse {
     replacesExisting: boolean;
     /** Whether they have a Discord account linked, which signs them in to the hotel; the page offers to link one when not. */
     discordLinked: boolean;
+    /** The link of the hotel's owner, who is nobody yet: they pick their username on the page first. */
+    needsAccount: boolean;
 }
 
 export interface AccountPasskey {

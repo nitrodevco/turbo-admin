@@ -1,12 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { post } from '#/api/client';
+import { ApiError, post } from '#/api/client';
 import type { SessionResponse, SetupInfoResponse } from '#/api/types';
 import { AuthCard } from '#/components/AuthCard';
 import { Button, ErrorNotice, Field, WarningNotice } from '#/components/ui';
 
 import { toSession, useSession } from './session';
+import { SetupDone } from './SetupDone';
 import { type Ceremony, createPasskey, passkeysSupported } from './webauthn';
 
 /** What a device is likely called, as a starting name for its passkey. */
@@ -35,13 +36,19 @@ const guessDeviceName = () => {
  * Where a setup link lands (`/setup#token=...`): the player makes the passkey they will sign in
  * with, from any browser, and is signed in. The token is read once and taken out of the address
  * bar; finishing spends it, and replaces any passkeys the player had. A player with no Discord
- * account linked may give theirs, to sign in to the hotel itself with.
+ * account linked may give theirs, to sign in to the hotel itself with. On the link the server's
+ * own setup hands out they pick their username too, which makes them the hotel's owner.
  */
 export const SetupPage = () => {
     const navigate = useNavigate();
     const signIn = useSession(state => state.signIn);
     const [ token ] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'));
     const [ info, setInfo ] = useState<SetupInfoResponse | null>(null);
+    const [ name, setName ] = useState('');
+    /** The name they picked that a player of the hotel has, who may be them. */
+    const [ taken, setTaken ] = useState<string | null>(null);
+    const [ isOwner, setIsOwner ] = useState(false);
+    const [ isDone, setIsDone ] = useState(false);
     const [ deviceName, setDeviceName ] = useState(guessDeviceName);
     const [ discordId, setDiscordId ] = useState('');
     const [ busy, setBusy ] = useState(false);
@@ -54,9 +61,29 @@ export const SetupPage = () => {
         window.history.replaceState(null, '', window.location.pathname);
 
         post<SetupInfoResponse>('/setup/info', { token })
-            .then(setInfo)
+            .then((answer) => {
+                setInfo(answer);
+                setIsOwner(answer.needsAccount);
+            })
             .catch(setError);
     }, [ token ]);
+
+    const title = () => {
+        if (isOwner)
+            return 'Create your account';
+
+        return info?.replacesExisting ? 'Replace your passkey' : 'Set up your passkey';
+    };
+
+    const submitLabel = () => {
+        if (busy)
+            return 'Waiting for your passkey…';
+
+        if (taken !== null)
+            return `I am ${taken}`;
+
+        return isOwner ? 'Create account' : 'Create passkey and sign in';
+    };
 
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
@@ -68,6 +95,21 @@ export const SetupPage = () => {
         setBusy(true);
 
         try {
+            if (info.needsAccount) {
+                try {
+                    setInfo(await post<SetupInfoResponse>('/setup/account', { token, name: name.trim(), isExisting: taken !== null }));
+                    setTaken(null);
+                } catch (reason) {
+                    if (!(reason instanceof ApiError) || reason.status !== 409)
+                        throw reason;
+
+                    setTaken(name.trim());
+                    setBusy(false);
+
+                    return;
+                }
+            }
+
             const discord = discordId.trim() || null;
             const ceremony = await post<Ceremony<Record<string, unknown>>>('/setup/passkey', { token, discordId: discord });
             const credential = await createPasskey(ceremony.options);
@@ -80,25 +122,66 @@ export const SetupPage = () => {
             });
 
             signIn(toSession(response));
-            navigate('/', { replace: true });
+
+            if (isOwner)
+                setIsDone(true);
+            else
+                navigate('/', { replace: true });
         } catch (reason) {
             setError(reason);
             setBusy(false);
         }
     };
 
+    if (isDone && info)
+        return <SetupDone playerName={info.playerName} />;
+
     return (
-        <AuthCard title={info?.replacesExisting ? 'Replace your passkey' : 'Set up your passkey'}>
+        <AuthCard title={title()}>
             {error !== null && <div className="mb-4"><ErrorNotice error={error} /></div>}
             {info && (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {isOwner && (
+                        <p className="text-sm text-muted">
+                            You own this hotel, so your account has every permission in it.
+                        </p>
+                    )}
                     <p className="text-sm text-muted">
-                        You will sign in as
+                        You will sign in
                         {' '}
-                        <strong className="text-ink">{info.playerName}</strong>
-                        {' '}
+                        {!info.needsAccount && (
+                            <>
+                                as
+                                {' '}
+                                <strong className="text-ink">{info.playerName}</strong>
+                                {' '}
+                            </>
+                        )}
                         with a passkey, and nothing else: Face ID, Touch ID, Windows Hello, your phone or a security key.
                     </p>
+                    {info.needsAccount && (
+                        <Field
+                            label="Username"
+                            name="username"
+                            value={name}
+                            onChange={(event) => {
+                                setName(event.target.value);
+                                setTaken(null);
+                            }}
+                            autoComplete="off"
+                            autoFocus
+                            required
+                            hint="Who you are in the hotel."
+                        />
+                    )}
+                    {taken !== null && (
+                        <WarningNotice>
+                            The hotel already has a player called
+                            {' '}
+                            <strong>{taken}</strong>
+                            . If that is you, go on and they become the owner. If not, pick another username.
+                        </WarningNotice>
+                    )}
                     {info.replacesExisting && (
                         <WarningNotice>
                             This removes all your current passkeys. Only the one you make now will sign you in.
@@ -126,7 +209,7 @@ export const SetupPage = () => {
                         />
                     )}
                     <Button type="submit" className="w-full" disabled={busy || !passkeysSupported()}>
-                        {busy ? 'Waiting for your passkey…' : 'Create passkey and sign in'}
+                        {submitLabel()}
                     </Button>
                 </form>
             )}
