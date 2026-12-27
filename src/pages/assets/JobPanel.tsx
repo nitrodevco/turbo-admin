@@ -2,6 +2,7 @@ import { ChevronDown, Square } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { type AssetJob, useCancelJob } from '#/api/bundles';
+import { type ClientJob, useCancelClientJob } from '#/api/clientReleases';
 import { type PluginJob, useCancelPluginJob } from '#/api/plugins';
 import { ask } from '#/components/confirm';
 import { toastError } from '#/components/toast';
@@ -11,6 +12,8 @@ import { plural } from '#/lib/plural';
 import { formatDateTime, fromNow } from '#/lib/time';
 
 const STATUS_TONES: Record<AssetJob['status'], BadgeTone> = { running: 'accent', done: 'green', failed: 'red', canceled: 'amber' };
+
+type AnyJob = AssetJob | PluginJob | ClientJob;
 
 /** What a job came to, in a line. */
 const Result = ({ result }: { result: string | null }) =>
@@ -47,24 +50,27 @@ const JobLog = ({ log, running }: { log: string[]; running: boolean }) => {
 };
 
 /**
- * A sync, a publish, or a plugin check or update: how far it has got, what it is doing now, and
+ * A sync, a publish, a client deploy, or a plugin check or update: how far it has got, what it is doing now, and
  * its log; once it has ended, how. Staff who manage the assets (or the plugins) can stop one that
  * runs. `compact` keeps the log folded, for the tabs that show the job above their own content.
  */
-const KIND_NAMES: Record<AssetJob['kind'] | PluginJob['kind'], string> = {
+const KIND_NAMES: Record<AnyJob['kind'], string> = {
     sync: 'Sync from Habbo',
     publish: 'Publish',
     'client-build': 'Build from the client',
     'plugin-check': 'Plugin check',
     'plugin-update': 'Plugin update',
+    'client-deploy': 'Client deploy',
 };
 
-export const JobPanel = ({ job, canManage, compact = false, actions }: { job: AssetJob | PluginJob; canManage: boolean; compact?: boolean; actions?: ReactNode }) => {
+export const JobPanel = ({ job, canManage, compact = false, actions }: { job: AnyJob; canManage: boolean; compact?: boolean; actions?: ReactNode }) => {
     const running = job.status === 'running';
     const [ logOpen, setLogOpen ] = useState(!compact && running);
     const assetCancel = useCancelJob();
     const pluginCancel = useCancelPluginJob();
-    const cancel = job.kind.startsWith('plugin-') ? pluginCancel : assetCancel;
+    const clientCancel = useCancelClientJob();
+    const cancel = job.kind === 'client-deploy' ? clientCancel : job.kind.startsWith('plugin-') ? pluginCancel : assetCancel;
+    const stopped = job.kind === 'client-deploy' ? 'Players keep the client they have.' : 'What it has done so far is kept; the next one picks up from there.';
     const share = job.total > 0 ? Math.min(1, job.done / job.total) : running ? 0 : 1;
     const when = running ? `started ${fromNow(job.startedAt)}` : job.finishedAt ? `ended ${fromNow(job.finishedAt)}` : `started ${fromNow(job.startedAt)}`;
 
@@ -88,7 +94,7 @@ export const JobPanel = ({ job, canManage, compact = false, actions }: { job: As
                             variant="danger"
                             icon={<Square />}
                             disabled={cancel.isPending}
-                            onClick={() => ask(`Stop the ${KIND_NAMES[job.kind].toLowerCase()}? What it has done so far is kept; the next one picks up from there.`, () => cancel.mutate(undefined, { onError: toastError }))}
+                            onClick={() => ask(`Stop the ${KIND_NAMES[job.kind].toLowerCase()}? ${stopped}`, () => cancel.mutate(undefined, { onError: toastError }))}
                         >
                             Stop
                         </Button>

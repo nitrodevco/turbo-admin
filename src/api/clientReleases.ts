@@ -1,0 +1,149 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { postFile } from './bundles';
+import { api, post, put, remove } from './client';
+import type { PublishTarget, PublishTargetInput } from './targets';
+
+/** One build of the client the hotel has. */
+export interface ClientRelease {
+    id: number;
+    /** The build's own name: its commit, or when it was built. */
+    build: string;
+    /** Uploaded here, or sent by a build with the build token. */
+    source: 'upload' | 'build';
+    size: number;
+    playerId: number;
+    playerName: string | null;
+    createdAt: string;
+    /** What the targets have now. */
+    live: boolean;
+    /** When it last went live, with which packet ids, and whether with the encryption key. */
+    publishedAt: string | null;
+    revision: string | null;
+    encrypted: boolean;
+    /** Why this server can't publish it; null when it can. */
+    problem: string | null;
+}
+
+export interface ClientTarget extends PublishTarget {
+    publishedAt: string | null;
+    /** The packet ids of the client it has; null when none was published, or a switch was cut short. */
+    revision: string | null;
+}
+
+/** A deploy: one runs at a time, and the last one is kept until the next. */
+export interface ClientJob {
+    kind: 'client-deploy';
+    id: string;
+    title: string;
+    status: 'running' | 'done' | 'failed' | 'canceled';
+    phase: string;
+    total: number;
+    done: number;
+    failed: number;
+    log: string[];
+    result: string | null;
+    error: string | null;
+    startedAt: string;
+    finishedAt: string | null;
+}
+
+export interface ClientOverview {
+    /** The packet ids the server speaks, and a client must say in its hello. */
+    revision: string;
+    /** Shuffled ids waiting for a client that has them, if any. */
+    pendingRevision: string | null;
+    /** When the waiting ids are spoken, while players are being warned. */
+    activatesAtUtc: string | null;
+    /** Whether clients are given a key to encrypt their connection with, so a shuffle makes a new one too. */
+    encrypts: boolean;
+    shuffleOnRelease: boolean;
+    deployOnArrival: boolean;
+    /** Whether the hotel has a hook that has a client built somewhere else. */
+    hookConfigured: boolean;
+    buildTokenConfigured: boolean;
+    job: ClientJob | null;
+    /** Newest first. */
+    releases: ClientRelease[];
+    targets: ClientTarget[];
+    uploadMaxBytes: number;
+    canManage: boolean;
+}
+
+/** The settings this page changes, saved through the settings API. */
+export const CLIENT_SETTINGS = {
+    shuffleOnRelease: 'Turbo:ClientUpdate:ShuffleOnRelease',
+    deployOnArrival: 'Turbo:ClientUpdate:DeployOnArrival',
+    hook: 'Turbo:ClientUpdate:DeployUrl',
+} as const;
+
+const KEY = [ 'client' ];
+
+const RUNNING_REFETCH_MS = 1000;
+/** While ids wait, or a build may send a release, neither of which the page is told of. */
+const IDLE_REFETCH_MS = 10_000;
+
+/** The job as `JobPanel` shows any: named by its kind, and with nothing that fails by itself. */
+const read = (client: Omit<ClientOverview, 'job'> & { job: Omit<ClientJob, 'kind' | 'failed'> | null }): ClientOverview =>
+    ({ ...client, job: client.job && { ...client.job, kind: 'client-deploy', failed: 0 } });
+
+type Answer = Parameters<typeof read>[0];
+
+export const useClient = () => useQuery({
+    queryKey: KEY,
+    queryFn: async () => read(await api<Answer>('/client')),
+    refetchInterval: query => (query.state.data?.job?.status === 'running' ? RUNNING_REFETCH_MS : IDLE_REFETCH_MS),
+});
+
+/** A change: the server answers with the whole page as it is afterwards. */
+const useChange = <T = void>(change: (input: T) => Promise<Answer>) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (input: T) => read(await change(input)),
+        onSuccess: client => queryClient.setQueryData(KEY, client),
+        // Refused because something changed meanwhile: the page shows what.
+        onError: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    });
+};
+
+export const useUploadRelease = () => useChange((file: File) => postFile<Answer>('/client/releases', file, 'application/zip'));
+
+export const useDeleteRelease = () => useChange((id: number) => remove<Answer>(`/client/releases/${id}`));
+
+/** Publishes a release, or, with none named, the live one again (and has the hook's client built). */
+export const useDeployClient = () => useChange((deploy: { releaseId: number | null; shuffle: boolean }) => post<Answer>('/client/deploy', deploy));
+
+export const useCancelClientJob = () => useChange(() => post<Answer>('/client/job/cancel'));
+
+/** Draws new packet ids and, while the hotel encrypts, a new key; both wait for a client that has them. */
+export const useShuffle = () => useChange(() => post<Answer>('/client/shuffle'));
+
+/** Brings what waits into use without waiting for a build that is made somewhere else. */
+export const useActivateShuffle = () => useChange(() => post<Answer>('/client/activate'));
+
+export const useDiscardShuffle = () => useChange(() => remove<Answer>('/client/pending'));
+
+export const useSaveClientTarget = () => useChange(({ id, input }: { id: number | null; input: PublishTargetInput }) =>
+    id === null ? post<Answer>('/client/targets', input) : put<Answer>(`/client/targets/${id}`, input));
+
+export const useDeleteClientTarget = () => useChange((id: number) => remove<Answer>(`/client/targets/${id}`));
+
+export const useForgetClientHostKey = () => useChange((id: number) => post<Answer>(`/client/targets/${id}/forget-host-key`));
+
+export const useTestClientTarget = () => useMutation({
+    mutationFn: (id: number) => post<{ ok: boolean; message: string }>(`/client/targets/${id}/test`),
+});
+
+/**
+ * Has the hotel make a new build token and save it. The answer is the only time the token is
+ * shown; the one before it stops working at once.
+ */
+export const useMakeBuildToken = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => post<{ token: string }>('/client/build-token'),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    });
+};

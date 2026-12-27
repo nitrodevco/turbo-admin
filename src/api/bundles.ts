@@ -5,6 +5,7 @@ import { saveFile } from '#/lib/download';
 
 import { ADMIN_API, answerFrom, api, apiBlob, ApiError, MESSAGES, post, put, remove } from './client';
 import { useMe } from './queries';
+import type { PublishTarget, PublishTargetInput } from './targets';
 
 /**
  * The asset bundles the client draws furniture, effects and pets from: kept on this server, taken
@@ -19,8 +20,6 @@ import { useMe } from './queries';
 export type BundleKind = 'furniture' | 'figure' | 'effect' | 'pet' | 'template' | 'room' | 'furni-icon' | 'catalog-icon' | 'badge' | 'catalog-image' | 'sound' | 'library-image';
 
 export type BundleStatus = 'all' | 'ok' | 'failed' | 'unused';
-
-export type TargetProtocol = 'folder' | 'ftp' | 'ftps' | 'sftp';
 
 export const BUNDLE_KINDS: { value: BundleKind; label: string; one: string }[] = [
     { value: 'furniture', label: 'Furniture', one: 'furniture' },
@@ -48,16 +47,6 @@ export const bundleNoun = (kind: BundleKind) => {
 
     return isBundleKind(kind) ? `${one} bundle` : one;
 };
-
-export const PROTOCOLS: { value: TargetProtocol; label: string }[] = [
-    { value: 'folder', label: 'Folder' },
-    { value: 'ftp', label: 'FTP' },
-    { value: 'ftps', label: 'FTPS' },
-    { value: 'sftp', label: 'SFTP' },
-];
-
-/** The port a protocol uses when the target's is 0. */
-export const DEFAULT_PORTS: Record<TargetProtocol, number> = { folder: 0, ftp: 21, ftps: 21, sftp: 22 };
 
 /** A sync or a publish: one runs at a time, and the last one is kept until the next. */
 export interface AssetJob {
@@ -149,23 +138,7 @@ export interface AssetPublishEntry {
     purgeError: string | null;
 }
 
-export interface AssetTarget {
-    id: number;
-    name: string;
-    protocol: TargetProtocol;
-    host: string;
-    port: number;
-    user: string;
-    hasPassword: boolean;
-    remotePath: string;
-    publicUrl: string;
-    allowSelfSigned: boolean;
-    /** The Cloudflare zone purged after a publish; empty when it purges none. */
-    cloudflareZoneId: string;
-    /** Whether it has a Cloudflare API token (never the token). */
-    hasCloudflareToken: boolean;
-    /** The SFTP host key trusted on first connection, once there has been one. */
-    hostKey: string | null;
+export interface AssetTarget extends PublishTarget {
     /** How many files (bundles, icons, pictures) it lacks or holds an older copy of: what a publish sends. */
     pending: number;
     lastPublish: AssetPublishEntry | null;
@@ -278,23 +251,6 @@ export interface AssetCompare {
     items: AssetComparison[];
     /** The files pending as changed, when every one was asked (the largest are compared). */
     total: number;
-}
-
-export interface AssetTargetInput {
-    name: string;
-    protocol: TargetProtocol;
-    host: string;
-    port: number;
-    user: string;
-    /** Null keeps the saved one; empty clears it. */
-    password: string | null;
-    remotePath: string;
-    publicUrl: string;
-    allowSelfSigned: boolean;
-    /** Empty: no purge after a publish. */
-    cloudflareZoneId: string;
-    /** Null keeps the saved one; empty clears it. */
-    cloudflareToken: string | null;
 }
 
 const JOB_KEY = [ 'asset-job' ];
@@ -582,8 +538,11 @@ const refusal = async (response: Response, token: string | undefined) => {
     return new ApiError(response.status, message ?? MESSAGES[response.status] ?? `The server answered ${response.status}.`);
 };
 
-const send = async (path: string, init: RequestInit) => {
+const send = async (path: string, init: RequestInit, type?: string) => {
     const { token, headers } = authHeaders();
+
+    if (type)
+        headers.set('Content-Type', type);
 
     let response: Response;
 
@@ -606,6 +565,10 @@ const send = async (path: string, init: RequestInit) => {
  */
 export const postForm = async <T>(path: string, form: FormData) =>
     answerFrom<T>(await send(path, { method: 'POST', body: form }));
+
+/** Sends one file as the request's whole body, for a route that reads it as it arrives. */
+export const postFile = async <T>(path: string, file: Blob, type: string) =>
+    answerFrom<T>(await send(path, { method: 'POST', body: file }, type));
 
 /** A gamedata file an upload was found to be, by what it holds. */
 export type GamedataFileKind = 'furnidata' | 'productdata' | 'figuredata' | 'figuremap' | 'effectmap' | 'texts' | 'variables';
@@ -761,7 +724,7 @@ export const useSaveTarget = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, input }: { id: number | null; input: AssetTargetInput }) =>
+        mutationFn: ({ id, input }: { id: number | null; input: PublishTargetInput }) =>
             id === null ? post<AssetTarget>('/assets/targets', input) : put<AssetTarget>(`/assets/targets/${id}`, input),
         onSuccess: () => refresh(queryClient),
     });

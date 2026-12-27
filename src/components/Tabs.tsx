@@ -106,7 +106,8 @@ export const Tabs = ({ value, tabs, onChange, ids, rule = true, label, className
     const group = tabs.map(tab => tab.value).join('|');
     const [ line, setLine ] = useState<Line | null>(() => lastLines.get(group) ?? null);
 
-    // Measured when the choice changes and whenever the chosen tab's size does (a count that grows).
+    // Measured when the choice changes and whenever a tab's size does: a count that comes in widens
+    // its own tab, or moves the ones after it.
     useEffect(() => {
         const active = list.current?.querySelector<HTMLElement>('[data-active]');
 
@@ -120,7 +121,8 @@ export const Tabs = ({ value, tabs, onChange, ids, rule = true, label, className
             setLine(measured);
         });
 
-        observer.observe(active);
+        for (const tab of list.current?.querySelectorAll('a, button') ?? [])
+            observer.observe(tab);
 
         // A row wider than a phone scrolls sideways: the chosen tab is brought into sight. Only the
         // row moves; scrollIntoView would scroll the window too, to a row below the fold.

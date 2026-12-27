@@ -249,7 +249,7 @@ const NOTICE_TONES = {
 const Notice = ({ tone, role, children }: { tone: keyof typeof NOTICE_TONES; role?: 'alert' | 'status'; children: ReactNode }) => (
     <div role={role} className={cx('flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm text-ink [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0', NOTICE_TONES[tone].box)}>
         {NOTICE_TONES[tone].icon}
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 flex-1 wrap-anywhere">{children}</div>
     </div>
 );
 

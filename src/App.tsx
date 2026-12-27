@@ -21,6 +21,7 @@ import { DiscountsPage } from '#/pages/catalog/DiscountsPage';
 import { SongsPage } from '#/pages/catalog/SongsPage';
 import { VouchersPage } from '#/pages/catalog/VouchersPage';
 import { ChatlogPage } from '#/pages/ChatlogPage';
+import { ClientPage } from '#/pages/client/ClientPage';
 import { CommandLogPage } from '#/pages/CommandLogPage';
 import { ConsolePage } from '#/pages/ConsolePage';
 import { ContentPage } from '#/pages/content/ContentPage';
@@ -39,7 +40,6 @@ import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
-import { PacketIdsPage } from '#/pages/PacketIdsPage';
 import { GroupPage } from '#/pages/permissions/GroupPage';
 import { GroupsPage } from '#/pages/permissions/GroupsPage';
 import { LogPage, NodesPage, SearchPage } from '#/pages/permissions/LookupPages';
@@ -130,7 +130,9 @@ export const App = () => (
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
-            <Route path="packet-ids" element={<PacketIdsPage />} />
+            <Route path="client/:tab?" element={<ClientPage />} />
+            {/* Where the packet ids were before they became a tab of the client's page. */}
+            <Route path="packet-ids" element={<Navigate to="/client/packet-ids" replace />} />
             <Route path="plugins" element={<PluginsPage />} />
             <Route path="plugins/schedule" element={<PluginSchedulePage />} />
             <Route path="plugins/ai" element={<PluginAiPage />} />
