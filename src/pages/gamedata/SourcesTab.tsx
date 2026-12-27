@@ -422,7 +422,7 @@ const HtmlClientContent = ({ client, build, canManage }: { client: HabboClientSt
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                 <Tile label="Libraries in the release" value={followed ? followed.libraries.length : null} unit="libraries" detail={followed && <span className="text-muted">{`${followed.fileCount.toLocaleString()} files · ${megabytes(followed.size)}`}</span>} />
                 <Tile label="Releases kept" value={client.releases.length} unit="releases" detail={<span className="text-muted">{megabytes(client.releases.reduce((sum, x) => sum + x.size, 0))}</span>} />
-                <Tile label="Client bundles built" value={build ? own.length : null} unit="bundles" detail={<span className="text-muted">avatar, Variable FX, texts, chat</span>} when={updated(own)} />
+                <Tile label="Client bundles built" value={build ? own.length : null} unit="bundles" detail={<span className="text-muted">avatar, Variable FX, texts, sounds, chat</span>} when={updated(own)} />
                 <Tile
                     label="Window templates built"
                     value={build ? templates.length : null}

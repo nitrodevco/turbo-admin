@@ -379,7 +379,7 @@ export const useFetchPictures = (path: string) => {
 /** One bundle built from Habbo's HTML client. */
 export interface HabboClientBuiltLibrary {
     library: string;
-    kind: 'avatar' | 'variable-fx' | 'texts' | 'chat' | 'template' | 'window-manager';
+    kind: 'avatar' | 'variable-fx' | 'texts' | 'sounds' | 'chat' | 'template' | 'window-manager';
     /** The hotel's own upload stands in its place: a build leaves it alone. */
     uploaded: boolean;
     size: number;
