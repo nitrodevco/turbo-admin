@@ -1,4 +1,4 @@
-import { Gavel, MessageSquareWarning, MicOff, Repeat2, Unplug } from 'lucide-react';
+import { Gavel, Lock, LockOpen, MessageSquareWarning, MicOff, Repeat2, Unplug } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { type PlayerDetailResponse, type PlayerRestriction, usePlayerAbilities } from '#/api/players';
@@ -132,18 +132,38 @@ const RestrictionSheet = ({ action, open, onClose, title, holds, restriction, du
 };
 
 /**
- * A mute or a trade lock as a row of the controls, as a room's switches are: what it is and
- * whether it holds now, and a button that opens its sheet (for how long, or lifting it).
+ * A mute or a lock as a row of the controls, as a room's switches are: what it is and whether it
+ * holds now (`holds`, in words), and the button that changes it.
  */
-const RestrictionRow = ({ label, restriction, held, icon, busy, onOpen }: { label: string; restriction: PlayerRestriction | null; held: string; icon: ReactNode; busy: boolean; onOpen: () => void }) => (
+const ControlRow = ({ label, holds, button, icon, busy, onClick }: { label: string; holds: string | null; button: string; icon: ReactNode; busy: boolean; onClick: () => void }) => (
     <div className="flex min-h-12 items-center justify-between gap-4 py-1.5">
         <span className="min-w-0">
             <span className="block text-sm">{label}</span>
-            <span className={restriction ? 'block text-xs text-warn' : 'block text-xs text-muted'}>{restriction ? `${held}, ${restrictionLabel(restriction)}` : 'Not now'}</span>
+            <span className={holds ? 'block text-xs text-warn' : 'block text-xs text-muted'}>{holds ?? 'Not now'}</span>
         </span>
-        <Button small variant="secondary" icon={icon} disabled={busy} onClick={onOpen}>{restriction ? 'Change' : label}</Button>
+        <Button small variant="secondary" icon={icon} disabled={busy} onClick={onClick}>{button}</Button>
     </div>
 );
+
+/** A mute or a trade lock, which last as long as they are set for: its button opens its sheet (for how long, or lifting it). */
+const RestrictionRow = ({ label, restriction, held, ...row }: { label: string; restriction: PlayerRestriction | null; held: string; icon: ReactNode; busy: boolean; onClick: () => void }) => (
+    <ControlRow {...row} label={label} holds={restriction && `${held}, ${restrictionLabel(restriction)}`} button={restriction ? 'Change' : label} />
+);
+
+/** Habbo's account safety lock, which has no length: on until it is lifted, by the one button. */
+const SafetyLockRow = ({ player, action }: { player: PlayerDetailResponse; action: PlayerAction }) => {
+    const lift = () => action.run({ action: 'unsafetylock' });
+    const lock = () => action.run({ action: 'safetylock' }, {
+        title: `Safety lock ${player.name}'s account?`,
+        body: 'They can\'t buy, gift, sell or trade until it is lifted, and their client tells them so.',
+        confirm: 'Lock',
+        danger: true,
+    });
+
+    return player.safetyLocked
+        ? <ControlRow label="Safety lock" holds="Locked, until lifted" button="Lift" icon={<LockOpen />} busy={action.busy} onClick={lift} />
+        : <ControlRow label="Safety lock" holds={null} button="Safety lock" icon={<Lock />} busy={action.busy} onClick={lock} />;
+};
 
 /** A message for them, as a room's alert is for everyone in it: a moderator's warning or a plain pop-up. Only while they are online, as in the hotel. */
 const AlertForm = ({ player, action, warn, alert }: { player: PlayerDetailResponse; action: PlayerAction; warn: boolean; alert: boolean }) => {
@@ -184,11 +204,11 @@ const AlertForm = ({ player, action, warn, alert }: { player: PlayerDetailRespon
 
 /**
  * What staff may do to a player, beside their page as a room's controls are beside the room's:
- * muting them and locking their trading (each row saying what holds), an alert, and in the danger
- * zone banning them (or lifting the ban) and closing their connection while they are online. Each
- * is the hotel's own command, run as the staff member, so the same permissions and the command log
- * apply, and a player who outranks them is refused by the command itself. Only what they may do is
- * shown; what each did is told at the top of the page.
+ * muting them, locking their trading and safety locking their account (each row saying what
+ * holds), an alert, and in the danger zone banning them (or lifting the ban) and closing their
+ * connection while they are online. Each is the hotel's own command, run as the staff member, so
+ * the same permissions and the command log apply, and a player who outranks them is refused by the
+ * command itself. Only what they may do is shown; what each did is told at the top of the page.
  */
 export const PlayerControls = ({ player, action }: { player: PlayerDetailResponse; action: PlayerAction }) => {
     const { data: can } = usePlayerAbilities();
@@ -201,15 +221,16 @@ export const PlayerControls = ({ player, action }: { player: PlayerDetailRespons
     const banned = activeBan(player);
     const bans = can.ban || (can.unban && !!banned);
 
-    if (!can.silence && !can.tradelock && !can.warn && !can.alert && !bans && !can.disconnect)
+    if (!can.silence && !can.tradelock && !can.safetyLock && !can.warn && !can.alert && !bans && !can.disconnect)
         return null;
 
     return (
         <Panel title="Player controls">
-            {(can.silence || can.tradelock) && (
+            {(can.silence || can.tradelock || can.safetyLock) && (
                 <div className="divide-y divide-line px-4">
-                    {can.silence && <RestrictionRow label="Mute" held="Muted" restriction={player.silenced} icon={<MicOff />} busy={action.busy} onOpen={() => setOpen('mute')} />}
-                    {can.tradelock && <RestrictionRow label="Trade lock" held="Locked" restriction={player.tradeLocked} icon={<Repeat2 />} busy={action.busy} onOpen={() => setOpen('tradelock')} />}
+                    {can.silence && <RestrictionRow label="Mute" held="Muted" restriction={player.silenced} icon={<MicOff />} busy={action.busy} onClick={() => setOpen('mute')} />}
+                    {can.tradelock && <RestrictionRow label="Trade lock" held="Locked" restriction={player.tradeLocked} icon={<Repeat2 />} busy={action.busy} onClick={() => setOpen('tradelock')} />}
+                    {can.safetyLock && <SafetyLockRow player={player} action={action} />}
                 </div>
             )}
             {(can.warn || can.alert) && <AlertForm key={player.id} player={player} action={action} warn={can.warn} alert={can.alert} />}

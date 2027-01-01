@@ -15,7 +15,8 @@ It has:
 - **Rooms**: find any room, invisible ones too, by name, owner or id, and see its settings, who's
   in it right now, rights and bans. Only shown if you have `admin.rooms.view`. With the room
   permissions the hotel asks for, also edit its settings, kick, mute and ban people, lift bans,
-  remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert. Its
+  remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert; with
+  `admin.rooms.transfer`, give it to another player. Its
   Visitors tab lists who went into it lately. With `admin.rooms.export`, export a room as a
   JSON file to share it; with `admin.rooms.import`, import such a file as a new room, or one the QX
   script "Room Copy" saved of a room on Habbo.
@@ -25,11 +26,13 @@ It has:
   first), their furniture by kind (in their inventory and placed in rooms), how many pets and bots
   they have, and links to their logs (room visits and sanctions among them). Only shown if you
   have `admin.players.view`.
-  With the matching command permissions, warn, ban, silence, trade lock, disconnect them, change
+  With the matching command permissions, warn, ban, silence, trade lock or safety lock them,
+  disconnect them, change
   their balances, give or take badges and put furniture in their inventory, through the hotel's
   own commands. With
   `admin.players.create`, create new players; with `admin.tickets.issue`, give a player a login
-  ticket (single-use or reusable, timed or never running out) for players you outrank.
+  ticket (single-use or reusable, timed or never running out) for players you outrank; with
+  `admin.players.system`, mark one as a system account, which player-facing lists leave out.
 - **Catalog**: the page tree, each page drawn as the client draws it, and an editor beside it.
   With `catalog.manage`: drag pages about the tree and offers about their page or onto another
   page; pick icons and layouts by sight; fill a layout's pictures and words by name; build offers

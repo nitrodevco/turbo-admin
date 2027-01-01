@@ -255,6 +255,7 @@ export interface RoomAbilities {
     muteRoom: boolean;
     unload: boolean;
     alert: boolean;
+    /** Holds `admin.rooms.transfer`: may give the room to another player. */
     transferOwner: boolean;
     /** Owning the room or `room.furni.pickup_any`: may take its furniture back to their owners. */
     pickUpFurni: boolean;
