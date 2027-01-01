@@ -117,6 +117,7 @@ export const roomCalls = (id: number) => ({
     kickAll: () => post<RoomActionResponse>(`${room(id)}/kick-all`),
     setMuted: (muted: boolean) => put<RoomActionResponse>(`${room(id)}/muted`, { muted }),
     unload: () => post<RoomActionResponse>(`${room(id)}/unload`),
+    giveTo: (name: string) => put<RoomActionResponse>(`${room(id)}/owner`, { name }),
     alert: (message: string) => post<RoomActionResponse>(`${room(id)}/alert`, { message }),
     saveBot: (botId: number, bot: RoomBotRequest) => put<RoomActionResponse>(`${room(id)}/bots/${botId}`, bot),
     pickupBot: (botId: number) => post<RoomActionResponse>(`${room(id)}/bots/${botId}/pickup`),
