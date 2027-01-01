@@ -6,16 +6,12 @@ import { Button, ErrorNotice, Loading, PageBody, PageHeader, WarningNotice } fro
 import { fromNow } from '#/lib/time';
 import { JobPanel } from '#/pages/assets/JobPanel';
 
-import { BuildDialog } from './BuildDialog';
-import type { BuiltCommit } from './publishing';
-import { ReleasesPanel } from './ReleasesPanel';
-import { RepositoryPanel } from './RepositoryPanel';
+import { ReleasePanel } from './ReleasePanel';
 import { TargetsPanel } from './TargetsPanel';
 
-/** From where the client is built to where it goes, top to bottom, under the last deploy. */
+/** The client and where it goes, under the last deploy. */
 const ClientPanels = ({ client }: { client: ClientOverview }) => {
-    const { repository, job } = client;
-    const [ building, setBuilding ] = useState<{ commit: BuiltCommit | null } | null>(null);
+    const { job } = client;
     const [ target, setTarget ] = useState<ClientTarget | 'new' | null>(null);
 
     return (
@@ -30,22 +26,20 @@ const ClientPanels = ({ client }: { client: ClientOverview }) => {
                     </span>
                 </WarningNotice>
             )}
-            <RepositoryPanel client={client} onBuild={() => setBuilding({ commit: null })} />
-            <ReleasesPanel client={client} onBuildAgain={commit => setBuilding({ commit })} />
+            <ReleasePanel client={client} />
             <TargetsPanel client={client} editing={target} onEdit={setTarget} />
-            {building && repository && <BuildDialog repository={repository} client={client} commit={building.commit} onClose={() => setBuilding(null)} />}
         </>
     );
 };
 
 /**
- * The client players load: the repository it is built from, its releases with the packet ids and
- * key they go live with, and where it is published. Seen with `admin.settings.view`, changed with
+ * The client players load: the release that is live, the repository the next one is built from, and
+ * where it is published. Seen with `admin.settings.view`, changed with
  * `settings.manage`; choosing the repository takes `admin.client.repository` too.
  */
 export const ClientPage = () => {
     const { data: client, error } = useClient();
-    const live = client?.releases.find(x => x.live);
+    const live = client?.release;
 
     return (
         <>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, post, put, remove } from './client';
 import type { PublishTarget, PublishTargetInput } from './targets';
 
-/** A build of the client that was published. Only the live one has its files here. */
+/** The build of the client that players load. */
 export interface ClientRelease {
     id: number;
     /** The build's own name: its commit, or when it was built. */
@@ -17,8 +17,6 @@ export interface ClientRelease {
     branch: string | null;
     commitTitle: string | null;
     createdAt: string;
-    /** What the targets have now. */
-    live: boolean;
     /** When it last went live, with which packet ids, and whether with the encryption key. */
     publishedAt: string;
     revision: string | null;
@@ -82,8 +80,8 @@ export interface ClientOverview {
     /** Whether a push to the repository's branch is built and deployed by itself. */
     deployOnPush: boolean;
     job: ClientJob | null;
-    /** The last that went live, newest first. */
-    releases: ClientRelease[];
+    /** The one that is live; null before one is published. */
+    release: ClientRelease | null;
     targets: ClientTarget[];
     repository: ClientRepository | null;
     /** What the server lacks to build a client; null when it can. */
@@ -134,9 +132,6 @@ const useChange = <T = void>(change: (input: T) => Promise<Answer>) => {
         onError: () => queryClient.invalidateQueries({ queryKey: KEY }),
     });
 };
-
-/** Publishes the live release again. */
-export const usePublishAgain = () => useChange(() => post<Answer>('/client/deploy'));
 
 /** Builds a commit of the repository's branch and deploys it: the newest, or the one named, which turns auto deploy off. */
 export const useBuildClient = () => useChange((build: { commit: string | null }) => post<Answer>('/client/build', build));

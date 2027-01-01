@@ -169,7 +169,7 @@ const SECTIONS: NavSection[] = [
         label: 'Server',
         entries: [
             { label: 'Settings', icon: <SlidersHorizontal />, pages: [ 'settings' ], hint: 'How the server is set up' },
-            { label: 'Client', icon: <MonitorUp />, pages: [ 'client' ], hint: 'The client players load: building it from its git repository, the last releases and where they are published' },
+            { label: 'Client', icon: <MonitorUp />, pages: [ 'client' ], hint: 'The client players load: building it from its git repository, and where it is published' },
             { label: 'Database', icon: <DatabaseBackup />, pages: [ 'database' ], hint: 'Back up tables and download them as SQL' },
             PLUGINS,
             { label: 'Console', icon: <SquareTerminal />, pages: [ 'console' ], hint: 'Run the hotel\'s commands' },

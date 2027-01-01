@@ -7,7 +7,7 @@ import { Button, ErrorNotice, Field, Labeled, Select, WarningNotice } from '#/co
 import { fromNow } from '#/lib/time';
 
 import { NewPacketIdsNotice } from './NewPacketIdsNotice';
-import { type BuiltCommit, commitChoices, targetsOf } from './publishing';
+import { shortCommit, targetsOf } from './publishing';
 
 const NEWEST = '';
 const OTHER = 'other';
@@ -15,14 +15,12 @@ const OTHER = 'other';
 interface BuildDialogProps {
     repository: ClientRepository;
     client: ClientOverview;
-    /** The commit of an earlier release, to build that one again; null starts at the newest. */
-    commit: BuiltCommit | null;
     onClose: () => void;
 }
 
 /** Asks which commit of the branch goes live, and has it built and deployed. */
-export const BuildDialog = ({ repository, client, commit, onClose }: BuildDialogProps) => {
-    const [ choice, setChoice ] = useState(commit?.name ?? NEWEST);
+export const BuildDialog = ({ repository, client, onClose }: BuildDialogProps) => {
+    const [ choice, setChoice ] = useState(NEWEST);
     const [ typed, setTyped ] = useState('');
     const commits = useCommits();
     const build = useBuildClient();
@@ -40,8 +38,8 @@ export const BuildDialog = ({ repository, client, commit, onClose }: BuildDialog
                 <Labeled label="Commit" hint={commits.isPending ? 'Reading the branch\'s commits…' : undefined}>
                     <Select value={choice} onChange={event => setChoice(event.target.value)}>
                         <option value={NEWEST}>{`The newest of ${repository.branch}`}</option>
-                        {commitChoices(commits.data ?? [], commit).map(({ name, title, committedAt }) => (
-                            <option key={name} value={name}>{`${name} ${title}${committedAt ? ` (${fromNow(committedAt)})` : ''}`}</option>
+                        {commits.data?.map(({ hash, title, committedAt }) => (
+                            <option key={hash} value={shortCommit(hash)}>{`${shortCommit(hash)} ${title} (${fromNow(committedAt)})`}</option>
                         ))}
                         <option value={OTHER}>An older one, by its hash</option>
                     </Select>
