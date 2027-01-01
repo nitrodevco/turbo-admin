@@ -28,8 +28,6 @@ export interface MeResponse {
     id: number;
     name: string;
     sessionExpiresAtUtc: string;
-    /** Holds `permissions.manage`: may change groups and players lighter than their heaviest group. */
-    canManagePermissions: boolean;
     /** Holds `admin.passkeys.reset`: may give other staff a link to set up or replace their passkey. */
     canResetPasskeys: boolean;
     /** Holds `admin.rooms.view`: may find and inspect rooms. */
@@ -234,7 +232,6 @@ export interface RoomDetailResponse {
     idleAutokickTimeoutSeconds: number;
     muteAllPets: boolean;
     staffPick: boolean;
-    hiddenByBuildersClub: boolean;
     score: number;
     createdAtUtc: string;
     lastActiveUtc: string;
