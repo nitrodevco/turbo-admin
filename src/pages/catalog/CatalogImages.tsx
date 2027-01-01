@@ -46,9 +46,11 @@ interface PageLink {
 }
 
 /** The pages that show a picture or an icon, each a link to open it; one none shows says so. */
-const ShownOn = ({ pages, onOpenPage }: { pages: PageLink[]; onOpenPage: (id: number) => void }) => {
+const ShownOn = ({ pages, elsewhere = [], onOpenPage }: { pages: PageLink[]; elsewhere?: string[]; onOpenPage: (id: number) => void }) => {
     if (pages.length === 0)
-        return <span className="text-muted">On no page</span>;
+        return elsewhere.length > 0
+            ? <span className="line-clamp-2" title={elsewhere.join(', ')}>{`Used for ${elsewhere.slice(0, 2).join(', ')}${elsewhere.length > 2 ? ` and ${elsewhere.length - 2} more` : ''}`}</span>
+            : <span className="text-muted">On no page</span>;
 
     return (
         <span className="line-clamp-2">
@@ -81,7 +83,7 @@ const ImageCard = ({ image, canManage, onOpenPage, onReplace, onDelete }: { imag
         <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-xs">
             <span title={image.file} className="line-clamp-2 font-mono text-ui break-all text-ink">{image.name}</span>
             <span className="text-muted">{`${image.file.endsWith('.png') ? 'PNG' : 'GIF'} · ${sizeOf(image.size)}`}</span>
-            <ShownOn pages={image.pages} onOpenPage={onOpenPage} />
+            <ShownOn pages={image.pages} elsewhere={image.elsewhere} onOpenPage={onOpenPage} />
             {canManage && <CardActions name={image.name} onReplace={onReplace} onDelete={onDelete} />}
         </div>
     </li>
@@ -269,10 +271,12 @@ const PictureList = ({ tree, q, show, page, onPage, onOpenPage, adding, onAdded 
     const items = data?.items ?? [];
 
     const doDelete = (image: CatalogImage) => {
+        const shown = [ ...image.pages.map(x => x.title), ...image.elsewhere ];
+
         ask({
             title: `Delete ${image.name}?`,
-            body: image.pages.length > 0
-                ? `${image.pages.length === 1 ? 'A page shows' : `${image.pages.length} pages show`} it; they'll show nothing there. A picture from Habbo is taken again by the next sync while a page names it.`
+            body: shown.length > 0
+                ? `${shown.length === 1 ? `${shown[0]} shows` : `${shown.slice(0, 3).join(', ')}${shown.length > 3 ? ` and ${shown.length - 3} more` : ''} show`} it, and will show nothing there. A picture from Habbo is taken again by the next sync while something names it.`
                 : 'Its file goes from this server. Published copies stay until the assets are published again.',
             confirm: 'Delete',
             danger: true,
@@ -288,7 +292,7 @@ const PictureList = ({ tree, q, show, page, onPage, onOpenPage, adding, onAdded 
             {result.isPending && <Loading />}
             {data && items.length === 0 && (
                 <EmptyState framed icon={<Images />}>
-                    {q ? `No picture's name holds “${q}”.` : show === 'unused' ? 'Every picture is on a page.' : 'The catalog pictures folder is empty. Upload one, or a sync takes those the pages name from Habbo.'}
+                    {q ? `No picture's name holds “${q}”.` : show === 'unused' ? 'Every picture is used.' : 'The catalog pictures folder is empty. Upload one, or a sync takes those the pages name from Habbo.'}
                 </EmptyState>
             )}
             {items.length > 0 && (
