@@ -8,6 +8,8 @@ import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, Button, CopyButton, EmptyState, ErrorNotice, IconButton, Input, Labeled, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
 import { TargetForm, type TargetWords } from '#/pages/assets/TargetForm';
 
+import { ShuffleAhead, WaitingIds } from './NewPacketIds';
+import { publishingOf } from './publishing';
 import { SecretSetting, SettingSwitch } from './settings';
 
 const WORDS: TargetWords = {
@@ -174,11 +176,13 @@ const BuildToken = ({ set, disabled }: { set: boolean; disabled: boolean }) => {
     );
 };
 
-/** Where the client is published to, and what a build made somewhere else needs. */
+/** Where the client is published to, and what a build made somewhere else needs, its new packet ids among it. */
 export const TargetsTab = ({ client }: { client: ClientOverview }) => {
     const [ editing, setEditing ] = useState<ClientTarget | 'new' | null>(null);
     const save = useSaveClientTarget();
     const busy = client.job?.status === 'running';
+    // A hotel that publishes its own client has new ids with a deploy.
+    const elsewhere = client.targets.length === 0 || publishingOf(client) === 'hook';
 
     return (
         <>
@@ -196,6 +200,8 @@ export const TargetsTab = ({ client }: { client: ClientOverview }) => {
                     </div>
                 )}
             </Panel>
+
+            {client.pendingRevision !== null && <WaitingIds client={client} />}
 
             <Panel title="Client builds" description="For a client that is built by a machine of its own, such as a CI job or a static host.">
                 <div className="flex flex-col gap-4 p-4">
@@ -215,6 +221,7 @@ export const TargetsTab = ({ client }: { client: ClientOverview }) => {
                         placeholder="https://…"
                         disabled={!client.canManage}
                     />
+                    {elsewhere && <ShuffleAhead client={client} />}
                 </div>
             </Panel>
 

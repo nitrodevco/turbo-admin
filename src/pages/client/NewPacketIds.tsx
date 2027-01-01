@@ -1,14 +1,13 @@
 import { Play, Rocket, Shuffle, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { CLIENT_SETTINGS, type ClientOverview, useActivateShuffle, useDeployClient, useDiscardShuffle, useShuffle } from '#/api/clientReleases';
+import { type ClientOverview, useActivateShuffle, useDeployClient, useDiscardShuffle, useShuffle } from '#/api/clientReleases';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, Panel, WarningNotice } from '#/components/ui';
+import { Button, Labeled, Panel, WarningNotice } from '#/components/ui';
 import { formatClock } from '#/lib/time';
 
 import { publishingOf } from './publishing';
-import { SettingSwitch } from './settings';
 
 const SECOND_MS = 1000;
 
@@ -39,8 +38,8 @@ const HOW = {
     none: 'The next client build takes these ids. Once it says it is published, players are warned and the server speaks them.',
 };
 
-/** What waits, and bringing it into use. */
-const Waiting = ({ client }: { client: ClientOverview }) => {
+/** Shuffled ids that wait for a client, and bringing them into use. */
+export const WaitingIds = ({ client }: { client: ClientOverview }) => {
     const deploy = useDeployClient();
     const activate = useActivateShuffle();
     const discard = useDiscardShuffle();
@@ -66,7 +65,7 @@ const Waiting = ({ client }: { client: ClientOverview }) => {
     }, () => discard.mutate(undefined, { onSuccess: () => toast('Discarded.'), onError: toastError }));
 
     return (
-        <Panel title="Waiting for a client">
+        <Panel title="Packet ids waiting for a client">
             <div className="flex flex-col gap-3 p-4">
                 <span className="font-mono text-sm">{client.pendingRevision}</span>
                 {client.activatesAtUtc !== null
@@ -89,11 +88,10 @@ const Waiting = ({ client }: { client: ClientOverview }) => {
 };
 
 /**
- * The packet ids the hotel speaks and the key its clients encrypt with, which one shuffle replaces
- * together, with every release when the hotel says so. A hotel that publishes its own client has
- * no other use for a shuffle; one whose client is built somewhere else shuffles here first.
+ * New packet ids, and a new key, for a client the hotel doesn't publish itself: shuffled here
+ * first, they wait for a build that has them. A deploy of the hotel's own shuffles by itself.
  */
-export const PacketIds = ({ client }: { client: ClientOverview }) => {
+export const ShuffleAhead = ({ client }: { client: ClientOverview }) => {
     const shuffle = useShuffle();
     const busy = client.job?.status === 'running' || shuffle.isPending;
 
@@ -109,30 +107,15 @@ export const PacketIds = ({ client }: { client: ClientOverview }) => {
     }));
 
     return (
-        <>
-            <Panel
-                title="Packet ids and encryption key"
-                description="Every packet travels under an id of the hotel's own. A release goes live with a set of them, and a client with another set is turned away, so a script written for the old ids stops working."
-                actions={client.canManage && (client.targets.length === 0 || publishingOf(client) === 'hook') && (
-                    <Button variant="secondary" icon={<Shuffle />} disabled={busy} onClick={doShuffle}>{shuffle.isPending ? 'Shuffling…' : 'Shuffle now'}</Button>
-                )}
-            >
-                <div className="flex flex-col gap-3 p-4">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="text-muted">Spoken now</span>
-                        <span className="font-mono">{client.revision}</span>
-                        <Badge tone={client.encrypts ? 'green' : 'neutral'}>{client.encrypts ? 'encrypted' : 'not encrypted'}</Badge>
-                    </div>
-                    <SettingSwitch
-                        label="Shuffle on every release"
-                        hint={client.encrypts ? 'Every deploy draws new packet ids and makes a new encryption key.' : 'Every deploy draws new packet ids, and a new encryption key once the hotel encrypts, which is under Settings > Crypto.'}
-                        path={CLIENT_SETTINGS.shuffleOnRelease}
-                        checked={client.shuffleOnRelease}
-                        disabled={!client.canManage}
-                    />
-                </div>
-            </Panel>
-            {client.pendingRevision !== null && <Waiting client={client} />}
-        </>
+        <Labeled
+            label="Packet ids"
+            hint={`Shuffle before the client is built: the build takes the new ids${client.encrypts ? ' and encryption key' : ''}, and the server speaks them once it is published.`}
+            group
+        >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="font-mono text-sm">{client.revision}</span>
+                <Button variant="secondary" icon={<Shuffle />} disabled={!client.canManage || busy} onClick={doShuffle}>{shuffle.isPending ? 'Shuffling…' : 'Shuffle now'}</Button>
+            </div>
+        </Labeled>
     );
 };

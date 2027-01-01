@@ -1,15 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { postFile } from './bundles';
 import { api, post, put, remove } from './client';
 import type { PublishTarget, PublishTargetInput } from './targets';
 
-/** One build of the client the hotel has. */
+/** One build of the client: live now or before, or sent to the hotel and waiting to be deployed. Only the live and a waiting one have their files here. */
 export interface ClientRelease {
     id: number;
     /** The build's own name: its commit, or when it was built. */
     build: string;
-    /** Uploaded here, sent by a build with the build token, or built by the server from the repository. */
+    /** Sent by a build with the build token, or built by the server from the repository; `upload`, by staff, is only on releases from before. */
     source: 'upload' | 'build' | 'repository';
     size: number;
     playerId: number;
@@ -20,7 +19,7 @@ export interface ClientRelease {
     createdAt: string;
     /** What the targets have now. */
     live: boolean;
-    /** When it last went live, with which packet ids, and whether with the encryption key. */
+    /** When it last went live, with which packet ids, and whether with the encryption key; null for one that waits. */
     publishedAt: string | null;
     revision: string | null;
     encrypted: boolean;
@@ -90,21 +89,26 @@ export interface ClientOverview {
     hookConfigured: boolean;
     buildTokenConfigured: boolean;
     job: ClientJob | null;
-    /** Newest first. */
+    /** One that waits, then the last that went live, newest first. */
     releases: ClientRelease[];
     targets: ClientTarget[];
     repository: ClientRepository | null;
     /** What the server lacks to build a client; null when it can. */
     buildProblem: string | null;
-    uploadMaxBytes: number;
     canManage: boolean;
     /** Whether the viewer may choose what the server builds (`admin.client.repository`). */
     canChangeRepository: boolean;
 }
 
+/** A commit of the repository's branch. */
+export interface ClientCommit {
+    hash: string;
+    title: string;
+    committedAt: string;
+}
+
 /** The settings this page changes, saved through the settings API. */
 export const CLIENT_SETTINGS = {
-    shuffleOnRelease: 'Turbo:ClientUpdate:ShuffleOnRelease',
     deployOnArrival: 'Turbo:ClientUpdate:DeployOnArrival',
     deployOnPush: 'Turbo:ClientUpdate:DeployOnPush',
     hook: 'Turbo:ClientUpdate:DeployUrl',
@@ -140,15 +144,21 @@ const useChange = <T = void>(change: (input: T) => Promise<Answer>) => {
     });
 };
 
-export const useUploadRelease = () => useChange((file: File) => postFile<Answer>('/client/releases', file, 'application/zip'));
-
 export const useDeleteRelease = () => useChange((id: number) => remove<Answer>(`/client/releases/${id}`));
 
 /** Publishes a release, or, with none named, the live one again (and has the hook's client built). */
 export const useDeployClient = () => useChange((deploy: { releaseId: number | null; shuffle: boolean }) => post<Answer>('/client/deploy', deploy));
 
-/** Builds the newest commit of the repository's branch and deploys it. */
-export const useBuildClient = () => useChange((build: { shuffle: boolean }) => post<Answer>('/client/build', build));
+/** Builds a commit of the repository's branch and deploys it: the newest, or the one named, which turns auto deploy off. */
+export const useBuildClient = () => useChange((build: { commit: string | null; shuffle: boolean }) => post<Answer>('/client/build', build));
+
+/** The newest commits of the repository's branch, which the server asks its host for each time. */
+export const useCommits = () => useQuery({
+    queryKey: [ 'client-commits' ],
+    queryFn: () => api<ClientCommit[]>('/client/repository/commits'),
+    gcTime: 0,
+    retry: false,
+});
 
 export const useSaveRepository = () => useChange((input: ClientRepositoryInput) => put<Answer>('/client/repository', input));
 

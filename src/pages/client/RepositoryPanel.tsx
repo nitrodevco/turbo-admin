@@ -2,44 +2,17 @@ import { ExternalLink, GitBranch, Hammer, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { CLIENT_SETTINGS, type ClientOverview, type ClientRepository, useBuildClient, useForgetRepository } from '#/api/clientReleases';
+import { CLIENT_SETTINGS, type ClientOverview, type ClientRepository, useForgetRepository } from '#/api/clientReleases';
 import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
-import { Modal, ModalActions, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, Button, EmptyState, ErrorNotice, IconButton, Panel, WarningNotice } from '#/components/ui';
 
-import { deployedOf, shortCommit, targetsOf } from './publishing';
+import { deployedOf, shortCommit } from './publishing';
 import { RepositoryForm } from './RepositoryForm';
 import { SettingSwitch } from './settings';
-import { ShuffleChoice } from './ShuffleChoice';
 
 const NODE = 'admin.client.repository';
-
-/** Asks how the branch's newest commit goes live, and builds and deploys it. */
-const BuildDialog = ({ repository, client, onClose }: { repository: ClientRepository; client: ClientOverview; onClose: () => void }) => {
-    const [ shuffle, setShuffle ] = useState(client.shuffleOnRelease);
-    const build = useBuildClient();
-
-    return (
-        <Modal open onClose={onClose} title={`Build and deploy ${repository.branch}`} className="sm:h-fit! sm:max-w-lg">
-            <ModalBody
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    build.mutate({ shuffle }, { onSuccess: onClose });
-                }}
-            >
-                <p className="text-sm">{`The server builds the newest commit of ${repository.branch}, which takes a few minutes the first time, and publishes it to ${targetsOf(client)}.`}</p>
-                <ShuffleChoice client={client} shuffle={shuffle} onChange={setShuffle} />
-                {build.error && <ErrorNotice error={build.error} />}
-                <ModalActions>
-                    <Button variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" icon={<Hammer />} disabled={build.isPending}>Build and deploy</Button>
-                </ModalActions>
-            </ModalBody>
-        </Modal>
-    );
-};
 
 /** What choosing the repository takes, and where to grant it. */
 const MissingNode = () => {
@@ -96,9 +69,9 @@ const Details = ({ repository, client }: { repository: ClientRepository; client:
 };
 
 /** The git repository the server builds the client from: setting it, building its branch, and doing so at every push. */
-export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
+export const RepositoryPanel = ({ client, onBuild }: { client: ClientOverview; onBuild: () => void }) => {
     const { repository } = client;
-    const [ dialog, setDialog ] = useState<'edit' | 'build' | null>(null);
+    const [ editing, setEditing ] = useState(false);
     const forget = useForgetRepository();
     const busy = client.job?.status === 'running';
     const canChange = client.canManage && client.canChangeRepository;
@@ -106,7 +79,7 @@ export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
 
     const doForget = () => ask({
         title: 'Forget the repository?',
-        body: 'The server builds the client from it no more, and deletes its code and its access token here. The releases built from it stay.',
+        body: 'The server builds the client from it no more, and deletes its code and its access token here. The live release stays, and the earlier ones are only listed.',
         confirm: 'Forget',
     }, () => forget.mutate(undefined, { onSuccess: () => toast('Forgot the repository.'), onError: toastError }));
 
@@ -118,7 +91,7 @@ export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
                 <>
                     {canChange && (
                         <>
-                            <IconButton label="Edit" icon={<Pencil />} disabled={busy} onClick={() => setDialog('edit')} />
+                            <IconButton label="Edit" icon={<Pencil />} disabled={busy} onClick={() => setEditing(true)} />
                             <IconButton label="Forget" tone="bad" icon={<Trash2 />} disabled={busy || forget.isPending} onClick={doForget} />
                         </>
                     )}
@@ -126,7 +99,7 @@ export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
                         icon={<Hammer />}
                         disabled={busy || noTarget || client.buildProblem !== null}
                         title={client.buildProblem ?? (noTarget ? 'Add a target first' : undefined)}
-                        onClick={() => setDialog('build')}
+                        onClick={onBuild}
                     >
                         Build and deploy
                     </Button>
@@ -137,7 +110,7 @@ export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
                 <EmptyState>
                     <span className="flex flex-col items-center gap-3">
                         No repository yet. Set the client&apos;s, public or private, and the server builds and deploys it for you.
-                        {canChange && <Button icon={<GitBranch />} onClick={() => setDialog('edit')}>Set the repository</Button>}
+                        {canChange && <Button icon={<GitBranch />} onClick={() => setEditing(true)}>Set the repository</Button>}
                     </span>
                 </EmptyState>
             )}
@@ -158,8 +131,7 @@ export const RepositoryPanel = ({ client }: { client: ClientOverview }) => {
                     )}
                 </div>
             )}
-            {dialog === 'edit' && <RepositoryForm repository={repository} onClose={() => setDialog(null)} />}
-            {dialog === 'build' && repository && <BuildDialog repository={repository} client={client} onClose={() => setDialog(null)} />}
+            {editing && <RepositoryForm repository={repository} onClose={() => setEditing(false)} />}
         </Panel>
     );
 };

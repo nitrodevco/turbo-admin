@@ -68,15 +68,16 @@ It has:
   Every action is in the command log.
 - **Client** (under Server): the client players load. Under **Releases**, set the git repository and
   branch it is built from, with an access token for a private one (never shown): **Build and deploy** has
-  the server build the newest commit and publish it to every target, and **Auto deploy** does so by itself
-  at every push. Choosing the repository needs `admin.client.repository`, which no wildcard grants, as a build
-  runs that repository's code on the server. A build can also be uploaded as a zip, or come from
-  `yarn client:send`, and **Deploy** publishes any of them, or goes back to an earlier one. The page shows
-  the packet ids the server speaks now; **Shuffle on every release** gives every packet a new id and,
-  while the hotel encrypts, makes a new key with each deploy: the server then warns everyone online and
-  changes over. **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or FTP; with
-  the **build token** and the **build hook** of a client that is built somewhere else. Seen with
-  `admin.settings.view`, changed with `settings.manage`.
+  the server build the newest commit, or one you choose, and publish it to every target, and
+  **Auto deploy** does so by itself at every push, until you choose a commit. Choosing the repository needs
+  `admin.client.repository`, which no wildcard grants, as a build runs that repository's code on the
+  server. Below it are the last releases that were published, with their packet ids: **Publish again** for
+  the live one, **Build again** for an earlier one. With **Shuffle** ticked, a deploy gives every packet a
+  new id and, while the hotel encrypts, makes a new key: the server then warns everyone online and changes
+  over. How many releases are listed, and whether Shuffle is ticked to begin with, is under Settings
+  (`Turbo:ClientUpdate`). **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or
+  FTP; with the **build token**, the **build hook** and **Shuffle now** for a client that is built somewhere
+  else. Seen with `admin.settings.view`, changed with `settings.manage`.
 - **Console**: the operator commands you may run (`online`, `whois`, `ban`, `hotelalert`,
   `reload`, ...), run as you, with your permissions. Every use is logged like typing it in the
   hotel, and commands that need confirming ask first.
