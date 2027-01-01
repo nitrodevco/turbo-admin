@@ -1,13 +1,42 @@
-import { useClient } from '#/api/clientReleases';
-import { ErrorNotice, Loading, PageBody, PageHeader } from '#/components/ui';
-import { usePathTab } from '#/lib/tabs';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+
+import { type ClientOverview, type ClientTarget, useClient } from '#/api/clientReleases';
+import { Button, ErrorNotice, Loading, PageBody, PageHeader, WarningNotice } from '#/components/ui';
 import { fromNow } from '#/lib/time';
 import { JobPanel } from '#/pages/assets/JobPanel';
 
-import { ReleasesTab } from './ReleasesTab';
-import { TargetsTab } from './TargetsTab';
+import { BuildDialog } from './BuildDialog';
+import type { BuiltCommit } from './publishing';
+import { ReleasesPanel } from './ReleasesPanel';
+import { RepositoryPanel } from './RepositoryPanel';
+import { TargetsPanel } from './TargetsPanel';
 
-const TABS = [ 'releases', 'targets' ] as const;
+/** From where the client is built to where it goes, top to bottom, under the last deploy. */
+const ClientPanels = ({ client }: { client: ClientOverview }) => {
+    const { repository, job } = client;
+    const [ building, setBuilding ] = useState<{ commit: BuiltCommit | null } | null>(null);
+    const [ target, setTarget ] = useState<ClientTarget | 'new' | null>(null);
+
+    return (
+        <>
+            {/* The last one stays however it ended, so one that failed says why. */}
+            {job && <JobPanel key={job.id} job={job} canManage={client.canManage} compact />}
+            {client.canManage && client.targets.length === 0 && (
+                <WarningNotice>
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                        The client has nowhere to go yet. Add the folder or the web host players load it from.
+                        <Button variant="secondary" icon={<Plus />} small onClick={() => setTarget('new')}>Add a target</Button>
+                    </span>
+                </WarningNotice>
+            )}
+            <RepositoryPanel client={client} onBuild={() => setBuilding({ commit: null })} />
+            <ReleasesPanel client={client} onBuildAgain={commit => setBuilding({ commit })} />
+            <TargetsPanel client={client} editing={target} onEdit={setTarget} />
+            {building && repository && <BuildDialog repository={repository} client={client} commit={building.commit} onClose={() => setBuilding(null)} />}
+        </>
+    );
+};
 
 /**
  * The client players load: the repository it is built from, its releases with the packet ids and
@@ -15,38 +44,16 @@ const TABS = [ 'releases', 'targets' ] as const;
  * `settings.manage`; choosing the repository takes `admin.client.repository` too.
  */
 export const ClientPage = () => {
-    const [ tab, toTab ] = usePathTab(TABS);
     const { data: client, error } = useClient();
-
-    if (toTab)
-        return toTab;
-
     const live = client?.releases.find(x => x.live);
 
     return (
         <>
-            <PageHeader
-                title="Client"
-                description={client && (live ? `${live.build} is live, published ${fromNow(live.publishedAt)}` : 'No release is live')}
-                tabs={{
-                    items: [
-                        { value: 'releases', label: 'Releases', to: '/client/releases' },
-                        { value: 'targets', label: 'Targets', to: '/client/targets', ...(client && client.targets.length > 0 ? { count: client.targets.length } : {}) },
-                    ],
-                    value: tab,
-                }}
-            />
+            <PageHeader title="Client" description={client && (live ? `${live.build} is live, published ${fromNow(live.publishedAt)}` : 'No release is live')} />
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {!client && !error && <Loading />}
-                {client && (
-                    <>
-                        {/* On Releases, the last deploy however it ended, so one that failed says why; elsewhere only one running. */}
-                        {client.job && (tab === 'releases' || client.job.status === 'running') && <JobPanel key={client.job.id} job={client.job} canManage={client.canManage} compact />}
-                        {tab === 'releases' && <ReleasesTab client={client} />}
-                        {tab === 'targets' && <TargetsTab client={client} />}
-                    </>
-                )}
+                {client && <ClientPanels client={client} />}
             </PageBody>
         </>
     );

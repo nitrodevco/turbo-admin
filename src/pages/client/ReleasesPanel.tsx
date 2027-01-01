@@ -1,15 +1,13 @@
-import { Hammer, Plus, Rocket } from 'lucide-react';
+import { Hammer, Rocket } from 'lucide-react';
 import { useState } from 'react';
 
 import { type ClientOverview, type ClientRelease, usePublishAgain } from '#/api/clientReleases';
 import { Modal, ModalActions, ModalBody } from '#/components/Modal';
-import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, Panel, WarningNotice } from '#/components/ui';
+import { Ago, Badge, Button, EmptyState, ErrorNotice, Panel } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
 
-import { BuildDialog } from './BuildDialog';
 import { NewPacketIdsNotice } from './NewPacketIdsNotice';
 import { type BuiltCommit, canBuildAgain, targetsOf } from './publishing';
-import { RepositoryPanel } from './RepositoryPanel';
 
 /** Asks before the live release is published again, as it may disconnect everyone. */
 const PublishAgainDialog = ({ release, client, onClose }: { release: ClientRelease; client: ClientOverview; onClose: () => void }) => {
@@ -92,46 +90,29 @@ const ReleaseRow = ({ release, client, busy, onPublishAgain, onBuildAgain }: Rel
     );
 };
 
-/**
- * Making a release from the client's repository, from its newest commit or a chosen one, and the
- * last releases that went live.
- */
-export const ReleasesTab = ({ client }: { client: ClientOverview }) => {
-    const { repository } = client;
+/** The last releases that went live, newest first: the live one to publish again, an earlier one to build again. */
+export const ReleasesPanel = ({ client, onBuildAgain }: { client: ClientOverview; onBuildAgain: (commit: BuiltCommit) => void }) => {
     const [ publishing, setPublishing ] = useState<ClientRelease | null>(null);
-    const [ building, setBuilding ] = useState<{ commit: BuiltCommit | null } | null>(null);
     const busy = client.job?.status === 'running';
 
     return (
-        <>
-            {client.canManage && client.targets.length === 0 && (
-                <WarningNotice>
-                    <span className="flex flex-wrap items-center justify-between gap-2">
-                        The client has nowhere to go yet. Add the folder or the web host players load it from.
-                        <ButtonLink to="/client/targets" icon={<Plus />} small>Add a target</ButtonLink>
-                    </span>
-                </WarningNotice>
+        <Panel title="Releases" description="The last clients that were published, newest first. Only the live one's files are kept: an earlier one is built from its commit again.">
+            {client.releases.length === 0 && <EmptyState>No releases yet. Build one from the repository above.</EmptyState>}
+            {client.releases.length > 0 && (
+                <ul className="divide-y divide-line">
+                    {client.releases.map(release => (
+                        <ReleaseRow
+                            key={release.id}
+                            release={release}
+                            client={client}
+                            busy={busy}
+                            onPublishAgain={() => setPublishing(release)}
+                            onBuildAgain={() => onBuildAgain({ name: release.build, title: release.commitTitle ?? '' })}
+                        />
+                    ))}
+                </ul>
             )}
-            <RepositoryPanel client={client} onBuild={() => setBuilding({ commit: null })} />
-            <Panel title="Releases" description="The last clients that were published, newest first. Only the live one's files are kept: an earlier one is built from its commit again.">
-                {client.releases.length === 0 && <EmptyState>No releases yet. Build one from the repository above.</EmptyState>}
-                {client.releases.length > 0 && (
-                    <ul className="divide-y divide-line">
-                        {client.releases.map(release => (
-                            <ReleaseRow
-                                key={release.id}
-                                release={release}
-                                client={client}
-                                busy={busy}
-                                onPublishAgain={() => setPublishing(release)}
-                                onBuildAgain={() => setBuilding({ commit: { name: release.build, title: release.commitTitle ?? '' } })}
-                            />
-                        ))}
-                    </ul>
-                )}
-            </Panel>
             {publishing && <PublishAgainDialog release={publishing} client={client} onClose={() => setPublishing(null)} />}
-            {building && repository && <BuildDialog repository={repository} client={client} commit={building.commit} onClose={() => setBuilding(null)} />}
-        </>
+        </Panel>
     );
 };

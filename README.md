@@ -66,7 +66,7 @@ It has:
   a schedule and shows **update available**; **Update** and **Check now** run as a job with its log.
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
-- **Client** (under Server): the client players load. Under **Releases**, set the git repository and
+- **Client** (under Server): the client players load. Set the git repository and
   branch it is built from, with an access token for a private one (never shown): **Build and deploy** has
   the server build the newest commit, or one you choose, and publish it to every target, and
   **Auto deploy** does so by itself at every push, until you choose a commit. Choosing the repository needs
@@ -75,7 +75,7 @@ It has:
   the live one, **Build again** for an earlier one. Each deploy gives every packet a new id and, while the
   hotel encrypts, makes a new key: once every target has the client, the server warns everyone online and
   changes over. How many releases are listed, and whether a deploy does that, is under Settings
-  (`Turbo:ClientUpdate`). **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or
+  (`Turbo:ClientUpdate`). Below those, **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or
   FTP. Seen with `admin.settings.view`, changed with `settings.manage`.
 - **Console**: the operator commands you may run (`online`, `whois`, `ban`, `hotelalert`,
   `reload`, ...), run as you, with your permissions. Every use is logged like typing it in the

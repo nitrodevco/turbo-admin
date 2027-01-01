@@ -1,5 +1,4 @@
 import { ExternalLink, KeyRound, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 
 import { type ClientOverview, type ClientTarget, useDeleteClientTarget, useForgetClientHostKey, useSaveClientTarget, useTestClientTarget } from '#/api/clientReleases';
 import { addressOf, PROTOCOLS } from '#/api/targets';
@@ -120,9 +119,8 @@ const TargetCard = ({ target, revision, canManage, busy, onEdit }: { target: Cli
     );
 };
 
-/** Where the client is published to. */
-export const TargetsTab = ({ client }: { client: ClientOverview }) => {
-    const [ editing, setEditing ] = useState<ClientTarget | 'new' | null>(null);
+/** Where the client is published to. `editing` is the target whose form is open, or a new one's. */
+export const TargetsPanel = ({ client, editing, onEdit }: { client: ClientOverview; editing: ClientTarget | 'new' | null; onEdit: (target: ClientTarget | 'new' | null) => void }) => {
     const save = useSaveClientTarget();
     const busy = client.job?.status === 'running';
 
@@ -131,19 +129,19 @@ export const TargetsTab = ({ client }: { client: ClientOverview }) => {
             <Panel
                 title="Targets"
                 description="Where players load the client from. A deploy puts the same client at every one of them, or at none."
-                actions={client.canManage && <Button icon={<Plus />} onClick={() => setEditing('new')}>Add a target</Button>}
+                actions={client.canManage && <Button icon={<Plus />} onClick={() => onEdit('new')}>Add a target</Button>}
             >
                 {client.targets.length === 0 && <EmptyState>No targets yet. Add the folder your web server serves the client from, or a web host over SFTP, FTPS or FTP.</EmptyState>}
                 {client.targets.length > 0 && (
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
                         {client.targets.map(target => (
-                            <TargetCard key={target.id} target={target} revision={client.revision} canManage={client.canManage} busy={busy} onEdit={() => setEditing(target)} />
+                            <TargetCard key={target.id} target={target} revision={client.revision} canManage={client.canManage} busy={busy} onEdit={() => onEdit(target)} />
                         ))}
                     </div>
                 )}
             </Panel>
 
-            {editing && <TargetForm target={editing === 'new' ? null : editing} words={WORDS} save={save} onClose={() => setEditing(null)} />}
+            {editing && <TargetForm target={editing === 'new' ? null : editing} words={WORDS} save={save} onClose={() => onEdit(null)} />}
         </>
     );
 };
