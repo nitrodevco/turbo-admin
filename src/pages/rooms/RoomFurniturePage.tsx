@@ -53,7 +53,7 @@ const ItemRow = ({ item, open, onToggle, canPickUp, linkPlayers, onPickUp, picki
                     <div className="flex justify-between gap-3"><dt className="text-muted">Owner</dt><dd>{linkPlayers ? <TextLink inline to={`/players/${item.ownerId}`}>{item.ownerName}</TextLink> : item.ownerName}</dd></div>
                     <div className="flex justify-between gap-3">
                         <dt className="text-muted">Definition</dt>
-                        <dd><TextLink inline to={`/gamedata/library/furniture?q=${encodeURIComponent(item.className)}&id=${item.definitionId}`} className="font-mono">{`${item.className} (#${item.definitionId})`}</TextLink></dd>
+                        <dd><TextLink inline to={`/gamedata/library/furniture?q=${encodeURIComponent(item.className)}&id=${item.definitionId}`} className="font-mono">{`${item.className} (sprite ${item.spriteId})`}</TextLink></dd>
                     </div>
                     <div className="flex justify-between gap-3"><dt className="text-muted">Logic</dt><dd className="font-mono">{item.logic}</dd></div>
                     <div className="flex justify-between gap-3"><dt className="text-muted">Where</dt><dd className="font-mono">{item.wall ? 'on the wall' : `x ${item.x}, y ${item.y}, z ${item.z.toFixed(2)}, rotation ${item.rotation}`}</dd></div>

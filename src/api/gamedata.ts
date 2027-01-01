@@ -130,6 +130,7 @@ export interface FurnitureFieldChange {
 export interface FurnitureImportItem {
     productType: number;
     className: string;
+    spriteId: number;
     /** The definition it updates or clashes with; null for one being added. */
     definitionId: number | null;
     action: number;
@@ -198,6 +199,7 @@ export interface RollbackResult {
 export interface FurnitureSearchItem {
     id: number;
     name: string;
+    spriteId: number;
     type: string;
 }
 
@@ -221,7 +223,7 @@ export interface FurnitureDefinition {
     tags: FurnitureTag[];
     /** For the poster item, which has no bundle of its own (each placed poster loads poster<id>): how many poster bundles the hotel has; null for every other item. */
     posters: number | null;
-    /** The server's own columns (classname, logic, usagepolicy, cangroup, cansell, extradata), as a JSON object. */
+    /** The server's own columns (classname, id, logic, usagepolicy, cangroup, cansell, extradata), as a JSON object. */
     serverFields: string;
     /** The logic the server has for it, by its classname or its asset file's logic; null when only the default. */
     matchingLogic: string | null;
@@ -291,6 +293,7 @@ export interface FurnitureListItem {
     productType: number;
     className: string;
     name: string | null;
+    spriteId: number;
     furniLine: string | null;
     category: string | null;
     /** The bundle it is drawn from: its classname without the *N colour, as the client loads it (post.it as post_it). */

@@ -67,7 +67,7 @@ const GiveFields = ({ prize, furni, onChange, onPickFurni }: { prize: RewardTrac
                     <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                             <div className="mb-1.5 truncate font-mono text-sm">
-                                {current ?? <span className="text-warn">{prize.rewardTypeId && prize.rewardTypeId !== '0' ? `No ${type} furni ${prize.rewardTypeId} here` : 'Pick an item'}</span>}
+                                {current ?? <span className="text-warn">{prize.rewardTypeId ? `No ${type} furni of sprite ${prize.rewardTypeId} here` : 'Pick an item'}</span>}
                                 {prize.furnitureDefinitionId !== null && <span className="ml-2 text-2xs text-muted">#{prize.furnitureDefinitionId}</span>}
                             </div>
                             <ItemPicker
@@ -76,13 +76,13 @@ const GiveFields = ({ prize, furni, onChange, onPickFurni }: { prize: RewardTrac
                                 disabled={false}
                                 onPick={(item) => {
                                     onPickFurni(item.name);
-                                    onChange({ ...prize, furnitureDefinitionId: item.id, rewardTypeId: String(item.id) });
+                                    onChange({ ...prize, furnitureDefinitionId: item.id, rewardTypeId: String(item.spriteId) });
                                 }}
                             />
                         </div>
                         {amount()}
                     </div>
-                    <p className="text-xs text-muted">The client is sent the furni's id ({prize.rewardTypeId || 'none'}) for the prize's icon; the player is given {prize.furnitureDefinitionId !== null ? 'this furni' : 'the furni of that id'}.</p>
+                    <p className="text-xs text-muted">The client is sent the furni's sprite ({prize.rewardTypeId || 'none'}) for its icon; the player is given {prize.furnitureDefinitionId !== null ? 'this furni' : 'the hotel\'s furni of that sprite'}.</p>
                 </div>
             );
         }

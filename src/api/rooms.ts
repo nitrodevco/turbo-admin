@@ -49,6 +49,7 @@ export interface RoomFurnitureItem {
     definitionId: number;
     className: string;
     name: string | null;
+    spriteId: number;
     wall: boolean;
     logic: string;
     ownerId: number;

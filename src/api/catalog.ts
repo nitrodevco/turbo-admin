@@ -90,6 +90,7 @@ export interface CatalogProduct {
     type: ProductKind;
     definitionId: number | null;
     definitionName: string | null;
+    spriteId: number | null;
     extraParam: string | null;
     quantity: number;
     limited: CatalogLimited | null;
@@ -133,6 +134,7 @@ export interface CatalogPageDetail {
 export interface CatalogFurniture {
     id: number;
     name: string;
+    spriteId: number;
     type: 'floor' | 'wall';
 }
 
@@ -339,6 +341,7 @@ export interface AuditFurni {
     id: number;
     name: string;
     publicName: string | null;
+    spriteId: number;
     type: 'floor' | 'wall';
     line: string | null;
     category: string | null;

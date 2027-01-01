@@ -98,13 +98,14 @@ const SECTIONS: Section[] = [
     { id: 'behaviour', title: 'Behaviour', icon: <Settings2 />, keys: [ 'logic', 'usagepolicy', 'states', 'customparams', 'extradata' ] },
     { id: 'trading', title: 'Trading', icon: <Store />, keys: [ 'tradeable', 'recyclable', 'cangroup', 'cansell' ] },
     { id: 'client', title: 'Client', icon: <Palette />, keys: [ 'revision', 'partcolors', 'adurl' ] },
-    { id: 'identity', title: 'Identity', icon: <Fingerprint />, keys: [ 'classname' ] },
+    { id: 'identity', title: 'Identity', icon: <Fingerprint />, keys: [ 'classname', 'id' ] },
 ];
 
 /** Longer words for some fields, under their controls. */
 const HINTS: Record<string, string> = {
     logic: 'A new logic reaches furniture already in a room when the room loads again.',
     classname: 'The bundle and the icon follow it: change it only to point at another library.',
+    id: 'The client tells furniture apart by its sprite id and special type.',
     extradata: 'Named JSON sections: a crackable\'s rewards, a vending machine\'s items, a crafting table\'s recipes…',
     states: 'Read from Habbo\'s asset file when it is taken in.',
     directions: 'The ways it can face, 0 to 7, separated by commas: read from Habbo\'s asset file when it is taken in. Empty, it faces any way.',
@@ -298,7 +299,7 @@ const Overview = ({ definition, item, draft, differing, canManage, onUseHabbo, o
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                         <Badge>{FURNITURE_KINDS[definition.productType] ?? 'furniture'}</Badge>
-                        <span title="The number the client knows it by"><Badge>{`id ${definition.id}`}</Badge></span>
+                        <Badge>{`sprite ${String(item.id)}`}</Badge>
                         {typeof draft.furniline === 'string' && draft.furniline && <Badge>{draft.furniline}</Badge>}
                         {definition.tags.map((tag) => {
                             const info = furnitureTag(tag);

@@ -90,7 +90,7 @@ export const HabboFurniture = ({ status, defaultOpen }: { status: GamedataStatus
                                     <FieldChanges fields={item.fields} />
                                 </div>
                             )
-                        : item.fields.length === 0 ? <span className="text-xs text-muted">new</span> : <FieldChanges fields={item.fields} />}
+                        : item.fields.length === 0 ? <span className="text-xs text-muted">new, sprite {item.spriteId}</span> : <FieldChanges fields={item.fields} />}
                 </ReviewItem>
             ))}
         </HabboUpdate>
@@ -161,7 +161,7 @@ const DefinitionRow = ({ item, onOpen, picked, onPick }: { item: FurnitureListIt
             <span className="hidden w-28 shrink-0 truncate text-xs text-muted xl:block" title={item.furniLine ?? undefined}>{item.furniLine || '-'}</span>
             <LogicCell item={item} />
             <BundleCell item={item} />
-            <span className="hidden w-16 shrink-0 text-right text-xs text-muted tabular-nums md:block">{item.id}</span>
+            <span className="hidden w-16 shrink-0 text-right text-xs text-muted tabular-nums md:block">{item.spriteId}</span>
             <span className="hidden w-12 shrink-0 md:block"><Badge>{FURNITURE_KINDS[item.productType] ?? '?'}</Badge></span>
             <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
         </button>
@@ -399,7 +399,7 @@ const Definitions = ({ status }: { status: GamedataStatus }) => {
                             <span className="hidden w-28 shrink-0 xl:block">Line</span>
                             <span className="hidden w-40 shrink-0 lg:block">Logic</span>
                             <span className="w-36 shrink-0 text-right">Bundle</span>
-                            <span className="w-16 shrink-0 text-right" title="The number the client knows it by">Id</span>
+                            <span className="w-16 shrink-0 text-right">Sprite</span>
                             <span className="w-12 shrink-0" />
                             <span className="w-4 shrink-0" />
                         </div>
