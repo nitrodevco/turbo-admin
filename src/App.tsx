@@ -132,9 +132,10 @@ export const App = () => (
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="updates" element={<HotelUpdatesPage />} />
             <Route path="database" element={<DatabasePage />} />
-            <Route path="client/:tab?" element={<ClientPage />} />
-            {/* Where the packet ids were before they became a tab of the client's page. */}
-            <Route path="packet-ids" element={<Navigate to="/client/packet-ids" replace />} />
+            <Route path="client" element={<ClientPage />} />
+            {/* Its tabs, and the page of the packet ids, before they were all on that one. */}
+            <Route path="client/:tab" element={<Navigate to="/client" replace />} />
+            <Route path="packet-ids" element={<Navigate to="/client" replace />} />
             <Route path="plugins" element={<PluginsPage />} />
             <Route path="plugins/schedule" element={<PluginSchedulePage />} />
             <Route path="plugins/ai" element={<PluginAiPage />} />

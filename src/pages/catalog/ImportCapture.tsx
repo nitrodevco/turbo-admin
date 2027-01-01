@@ -1,8 +1,8 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, FileUp, Hammer, ImageOff, Layers, Sparkles, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
-import { catalogCalls, type CatalogTree, type ImportFeatured, type ImportPageChange, type ImportPlan, type ImportPlans, useCatalogEdit } from '#/api/catalog';
+import { catalogCalls, type CatalogTree, type ImportCurrency, type ImportFeatured, type ImportPageChange, type ImportPlan, type ImportPlans, useCatalogEdit } from '#/api/catalog';
 import { useFetchCatalogPictures } from '#/api/catalogImages';
 import { ask } from '#/components/confirm';
 import { celebrate, toast, toastError } from '#/components/toast';
@@ -154,6 +154,23 @@ const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean })
     );
 };
 
+/** The currencies an import adds for its prices: each with the name it gets, the number the client knows it by and how many offers are priced in it. */
+const CurrenciesView = ({ currencies }: { currencies: ImportCurrency[] }) => (
+    <section className="flex min-w-0 flex-col gap-3">
+        <h3 className="text-sm font-semibold">Currencies</h3>
+        <p className="text-xs text-muted">{plural(currencies.length, 'currency', 'currencies')} this hotel lacks, added under the name the client shows. Rename {currencies.length === 1 ? 'it' : 'them'} on the Content page.</p>
+        <ul className="card flex flex-col p-1.5">
+            {currencies.map(x => (
+                <li key={x.activityPointType} className="flex min-h-8 items-center gap-2 rounded-lg px-2 py-1 text-ui hover:bg-subtle">
+                    <span className={cx('w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-medium', ACTIONS.add.tone)}>{ACTIONS.add.label}</span>
+                    <span className="min-w-0 flex-1 truncate">{x.name}<span className="ml-2 font-mono text-2xs text-muted">activity points {x.activityPointType}</span></span>
+                    <span className="text-2xs text-muted">{plural(x.offers, 'offer')}</span>
+                </li>
+            ))}
+        </ul>
+    </section>
+);
+
 /** Habbo's featured items as they replace this hotel's: each with what it opens and when it ends, and what was left out and why. */
 const FeaturedView = ({ featured }: { featured: ImportFeatured }) => (
     <section className="flex min-w-0 flex-col gap-3">
@@ -198,16 +215,19 @@ const FeaturedView = ({ featured }: { featured: ImportFeatured }) => (
  * catalogue, the Builders Club, or both. A page the capture has becomes what the capture has, its
  * offers included, unless it is set safe from imports; the pages it lacks stay unless they are
  * asked to go. Planned first - the pages and offers to add, bring in line, move and remove, the
- * featured items, and what is left out and why - and nothing changes until it is imported, as one
- * step to undo, with a backup kept when it removes anything.
+ * currencies to add, the featured items, and what is left out and why - and nothing changes until
+ * it is imported, as one step to undo (but for the currencies, which stay), with a backup kept when
+ * it removes anything.
  */
 export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
     const [ capture, setCapture ] = useState<{ name: string; json: unknown } | null>(null);
     const [ readError, setReadError ] = useState<string | null>(null);
     const [ removeUnknownPages, setRemoveUnknownPages ] = useState(false);
+    const [ addMissingCurrencies, setAddMissingCurrencies ] = useState(false);
     const [ publish, setPublish ] = useState(true);
+    const queryClient = useQueryClient();
 
-    const request = () => ({ capture: capture?.json ?? null, removeUnknownPages, publish });
+    const request = () => ({ capture: capture?.json ?? null, removeUnknownPages, addMissingCurrencies, publish });
     const plan = useMutation({ mutationFn: () => catalogCalls.previewImport(request()) });
     const run = useCatalogEdit(() => catalogCalls.importCapture(request()));
     const data = plan.data;
@@ -232,6 +252,11 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
         plan.reset();
     };
 
+    const changeAddMissingCurrencies = (value: boolean) => {
+        setAddMissingCurrencies(value);
+        plan.reset();
+    };
+
     const apply = (button: HTMLElement) => {
         const plans = data ? plansOf(data) : [];
         const offersAdded = plans.reduce((sum, x) => sum + x.offersAdded, 0);
@@ -241,16 +266,20 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
         const pagesRemoved = plans.reduce((sum, x) => sum + x.pagesTakenOut.filter(p => p.action === 'remove').length, 0);
         const removes = offersRemoved > 0 || pagesRemoved > 0;
         const removed = removes ? ` ${plural(offersRemoved, 'offer')} and ${plural(pagesRemoved, 'page')} the capture does not have are deleted; the catalog is backed up first.` : '';
+        const currencies = data?.currencies.length ? ` ${plural(data.currencies.length, 'currency', 'currencies')} (${data.currencies.map(x => x.name).join(', ')}) added, in use at once and kept if the import is undone.` : '';
         const featured = data?.featured?.changes ? ` The front page's featured items become Habbo's ${data.featured.items.length}.` : '';
 
         ask({
             title: plans.length > 1 ? 'Import both catalogues?' : `Import the ${plans[0]?.catalog === 'NORMAL' ? 'normal' : 'Builders Club'} catalogue?`,
-            body: `${offersAdded.toLocaleString()} offers added, ${offersChanged.toLocaleString()} changed and ${offersMoved.toLocaleString()} moved.${removed}${featured}${publish ? ' It goes live as soon as it is saved, and can\'t be undone after that.' : ' It is one step to undo, and nothing goes live until you publish.'}`,
+            body: `${offersAdded.toLocaleString()} offers added, ${offersChanged.toLocaleString()} changed and ${offersMoved.toLocaleString()} moved.${removed}${currencies}${featured}${publish ? ' It goes live as soon as it is saved, and can\'t be undone after that.' : ' It is one step to undo, and nothing goes live until you publish.'}`,
             confirm: 'Import',
             danger: removes,
         }, () => {
             run.mutate([], {
                 onSuccess: (result) => {
+                    if (result.currencies.length > 0)
+                        void queryClient.invalidateQueries({ queryKey: [ 'content', 'currencies' ] });
+
                     const done = plansOf(result);
                     const saved = done.some(x => x.saved) || !!result.featured?.changes;
                     const pages = done.reduce((sum, x) => sum + x.pages.filter(p => p.action === 'add').length, 0);
@@ -287,6 +316,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                 </section>
 
                 <Switch label="Remove unknown pages" hint="Deletes the pages here that the capture doesn't have, hidden ones too, with their offers. A page the other catalogue shows as well only leaves this one, and a page that is safe from imports, or sells limited series, club gifts or memberships, stays. Off, they all stay." checked={removeUnknownPages} onChange={changeRemoveUnknownPages} />
+                <Switch label="Add missing currencies" hint={tree.canAddCurrencies ? 'Adds the activity points the capture\'s offers are priced in that this hotel has no currency for, under the name the client shows. Off, those offers cost only their credits.' : 'Needs permission to change the game\'s content. Without it, offers priced in a currency this hotel lacks cost only their credits.'} checked={addMissingCurrencies} disabled={!tree.canAddCurrencies} onChange={changeAddMissingCurrencies} />
                 <Switch label="Publish when imported" hint="Reloads the catalogue and tells every client online." checked={publish} onChange={setPublish} />
 
                 {plan.error && <ErrorNotice error={plan.error} />}
@@ -301,6 +331,7 @@ export const ImportCapture = ({ tree }: { tree: CatalogTree }) => {
                         Pick a capture and plan it. Every page shows here with what happens to it, and what is left out and why, before anything is made.
                     </EmptyState>
                 )}
+                {data && data.currencies.length > 0 && <CurrenciesView currencies={data.currencies} />}
                 {data && plansOf(data).map(x => <PlanView key={x.catalog} plan={x} canManage={tree.canManage} />)}
                 {data?.featured && <FeaturedView featured={data.featured} />}
                 {data && tree.canManage && data.changes && (

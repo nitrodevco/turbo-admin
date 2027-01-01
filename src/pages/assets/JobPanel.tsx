@@ -1,15 +1,14 @@
-import { ChevronDown, Square } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { Square } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { type AssetJob, useCancelJob } from '#/api/bundles';
 import { type ClientJob, useCancelClientJob } from '#/api/clientReleases';
 import { type PluginJob, useCancelPluginJob } from '#/api/plugins';
 import { ask } from '#/components/confirm';
-import { LogBox } from '#/components/LogBox';
+import { FoldedLog } from '#/components/FoldedLog';
 import { toastError } from '#/components/toast';
 import { Badge, type BadgeTone, Button, ErrorNotice, Panel } from '#/components/ui';
 import { cx } from '#/lib/cx';
-import { plural } from '#/lib/plural';
 import { formatDateTime, fromNow } from '#/lib/time';
 
 const STATUS_TONES: Record<AssetJob['status'], BadgeTone> = { running: 'accent', done: 'green', failed: 'red', canceled: 'amber' };
@@ -31,12 +30,11 @@ const KIND_NAMES: Record<AnyJob['kind'], string> = {
     'client-build': 'Build from the client',
     'plugin-check': 'Plugin check',
     'plugin-update': 'Plugin update',
-    'client-deploy': 'Client deploy',
+    'client-deploy': 'Client job',
 };
 
 export const JobPanel = ({ job, canManage, compact = false, actions }: { job: AnyJob; canManage: boolean; compact?: boolean; actions?: ReactNode }) => {
     const running = job.status === 'running';
-    const [ logOpen, setLogOpen ] = useState(!compact && running);
     const assetCancel = useCancelJob();
     const pluginCancel = useCancelPluginJob();
     const clientCancel = useCancelClientJob();
@@ -97,18 +95,7 @@ export const JobPanel = ({ job, canManage, compact = false, actions }: { job: An
                 </div>
                 {job.error && <ErrorNotice error={new Error(job.error)} />}
                 {!running && <Result result={job.result} />}
-                <div>
-                    <button
-                        type="button"
-                        aria-expanded={logOpen}
-                        onClick={() => setLogOpen(open => !open)}
-                        className="-mx-1 inline-flex min-h-9 items-center gap-1.5 rounded-md px-1 text-xs font-medium text-muted hover:text-ink"
-                    >
-                        <ChevronDown className={cx('size-3.5 transition-transform', !logOpen && '-rotate-90')} />
-                        {logOpen ? 'Hide the log' : `Show the log (${plural(job.log.length, 'line')})`}
-                    </button>
-                    {logOpen && <div className="mt-1.5"><LogBox text={job.log.join('\n')} running={running} /></div>}
-                </div>
+                <FoldedLog log={job.log} running={running} startOpen={!compact && running} />
             </div>
         </Panel>
     );

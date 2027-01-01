@@ -2,9 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, post, put } from './client';
 
-/** What updates on its own: the server, this panel and the website as one, the game client, and its imager. */
-export type HotelPart = 'hotel' | 'client' | 'imager';
-
 /** A change a newer version brings. */
 export interface UpdateCommit {
     repository: string;
@@ -13,13 +10,12 @@ export interface UpdateCommit {
     at: string;
 }
 
-/** A part as the updater last saw it (the server's `UpdatePartResponse`). */
-export interface UpdatePart {
-    part: HotelPart;
+/** What is live and what is newest, as the updater last saw it (the server's `UpdateVersionResponse`). */
+export interface UpdateVersion {
     /** `waiting` for a yes, as the newer version would not load a plugin or deletes data; `postponed` by staff, or because the hotel was closed. */
     state: 'current' | 'available' | 'waiting' | 'postponed' | 'failed';
     branch: string;
-    /** The commits that are live and newest; empty for a part that isn't live yet. */
+    /** The server's commits that are live and newest; the live one is empty while there is none. */
     live: string;
     liveAt: string | null;
     newest: string;
@@ -37,7 +33,6 @@ export type UpdateStep = 'building' | 'checking' | 'counting' | 'backingUp' | 'm
 
 /** The update under way. */
 export interface UpdateRun {
-    part: HotelPart;
     step: UpdateStep;
     since: string;
     /** Who asked for it; empty when it started by itself, or on the server. */
@@ -47,7 +42,6 @@ export interface UpdateRun {
 
 /** How the last update ended. */
 export interface UpdateResult {
-    part: HotelPart;
     outcome: 'updated' | 'nothing' | 'waiting' | 'postponed' | 'failed';
     at: string;
     by: string;
@@ -61,11 +55,13 @@ export interface HotelUpdates {
     /** Something was asked that it hasn't begun yet. */
     asked: boolean;
     checkedAt: string | null;
-    parts: UpdatePart[];
+    /** Null until the updater has said anything. */
+    version: UpdateVersion | null;
     running: UpdateRun | null;
     last: UpdateResult | null;
-    automatic: HotelPart[];
-    /** The time of day automatic updates wait for (`HH:mm`, by the server's clock); null for none. */
+    /** Whether the hotel updates by itself. */
+    automatic: boolean;
+    /** The time of day that waits for (`HH:mm`, by the server's clock); null for none. */
     at: string | null;
 }
 
@@ -87,13 +83,13 @@ const useChange = <T>(change: (value: T) => Promise<HotelUpdates>) => {
     });
 };
 
-/** Puts a part's newest version live; `anyway` also when it would not load a plugin that is installed, or deletes data. */
-export const useUpdateHotel = () => useChange((asked: { part: HotelPart; anyway: boolean }) => post<HotelUpdates>('/updates', asked));
+/** Puts the newest version live; `anyway` also when it would not load a plugin that is installed, or deletes data. */
+export const useUpdateHotel = () => useChange((asked: { anyway: boolean }) => post<HotelUpdates>('/updates', asked));
 
 /** Looks for newer versions now, which the updater does by itself every few minutes. */
 export const useCheckForUpdates = () => useChange(() => post<HotelUpdates>('/updates/check'));
 
-export const useSetAutomaticUpdates = () => useChange((automatic: { parts: HotelPart[]; at: string | null }) => put<HotelUpdates>('/updates/automatic', automatic));
+export const useSetAutomaticUpdates = () => useChange((automatic: { enabled: boolean; at: string | null }) => put<HotelUpdates>('/updates/automatic', automatic));
 
 /** What an update wrote: the end of it, when it is long. */
 export const useUpdateLog = (name: string, running: boolean) => useQuery({

@@ -70,18 +70,19 @@ It has:
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
 - **Updates** (under Server): on a server of your own, what is live and what is new of the hotel (the server, this
-  panel and the site, as one version), the client and the imager. Update now, follow it step by step, call its
-  countdown off, and choose what updates by itself and when. Only shown if you have
+  panel and the site, as one version). Update now, follow it step by step, call its countdown off, and choose
+  whether the hotel updates by itself and when. Only shown if you have
   `admin.server.update`, which no wildcard grants. A panel that is open when a newer one goes live says so
   at the top, with **Reload**.
-- **Client** (under Server): the client players load. **Releases** takes a build as a zip (or from
-  `yarn client:send`), and **Deploy** publishes one to every target, or goes back to an earlier one.
-  **Targets** are where it goes: a folder on the server, or SFTP, FTPS or FTP; with the **build
-  token** and the **build hook** of a client that is built somewhere else. **Packet ids** shows the
-  revision the server speaks, and **Shuffle now** gives every packet a new id and, while the hotel
-  encrypts, makes a new key; **Shuffle on every release** does it with each deploy. They wait until a
-  client with them is published, and the server then warns everyone online and changes over. Seen
-  with `admin.settings.view`, changed with `settings.manage`.
+- **Client** (under Server): the client players load. Set the git repository and
+  branch it is built from, with an access token for a private one (never shown): **Build and deploy** has
+  the server build the newest commit, or one you choose, and publish it to every target, and
+  **Auto deploy** does so by itself at every push, until you choose a commit. Choosing the repository needs
+  `admin.client.repository`, which no wildcard grants, as a build runs that repository's code on the
+  server. The same card shows the release that is live, with its packet ids. Each deploy gives every packet a
+  new id and, while the hotel encrypts, makes a new key: once every target has the client, the server warns
+  everyone online and changes over. Whether a deploy does that is under Settings (`Turbo:ClientUpdate`).
+  Below it, **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or FTP. Seen with `admin.settings.view`, changed with `settings.manage`.
 - **Console**: the operator commands you may run (`online`, `whois`, `ban`, `hotelalert`,
   `reload`, ...), run as you, with your permissions. Every use is logged like typing it in the
   hotel, and commands that need confirming ask first.

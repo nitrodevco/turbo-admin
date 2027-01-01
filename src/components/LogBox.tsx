@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * A job's log in the mono face, newest at the bottom. While the job runs it follows the newest
+ * A log in the mono face, newest at the bottom. While what writes it runs it follows the newest
  * line, unless the reader has scrolled up to read an older one.
  */
 export const LogBox = ({ text, running }: { text: string; running: boolean }) => {

@@ -176,7 +176,7 @@ export const ImportRoomPage = () => {
                     <div className="flex min-w-0 flex-col gap-4">
                         {preview.isPending && <Loading />}
                         {preview.error && <ErrorNotice error={preview.error} />}
-                        {plan && <PlanView plan={plan} />}
+                        {plan && <PlanView plan={build.data?.plan ?? plan} />}
                         {!plan && !preview.isPending && !preview.error && (
                             <EmptyState framed icon={<Hammer className="text-accent" />}>
                                 Pick a file. What would be built shows here first, with the furni this hotel doesn't have and anything left out.
