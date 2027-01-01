@@ -35,7 +35,7 @@ export interface Plugin {
     loadedAtUtc: string | null;
     /** Earlier versions kept to roll back to, newest first. */
     versions: string[];
-    /** The version on disk whose server code starts when the server restarts, as a plugin's with grains does; null when none waits. */
+    /** The version on disk whose server code starts when the server restarts, as a plugin's that requires a restart does; null when none waits. */
     waitingVersion: string | null;
 }
 
