@@ -36,6 +36,7 @@ import { BadgePartsPage } from '#/pages/groups/BadgePartsPage';
 import { GroupPage as GuildPage } from '#/pages/groups/GroupPage';
 import { GroupsPage as GuildsPage } from '#/pages/groups/GroupsPage';
 import { HotelViewPage } from '#/pages/hotel-view/HotelViewPage';
+import { HotelUpdatesPage } from '#/pages/HotelUpdatesPage';
 import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
@@ -129,6 +130,7 @@ export const App = () => (
             <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
+            <Route path="updates" element={<HotelUpdatesPage />} />
             <Route path="database" element={<DatabasePage />} />
             <Route path="client/:tab?" element={<ClientPage />} />
             {/* Where the packet ids were before they became a tab of the client's page. */}

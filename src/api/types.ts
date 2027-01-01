@@ -68,6 +68,8 @@ export interface MeResponse {
     canViewApprovals: boolean;
     /** Holds `admin.database.backup`: may back up the database's tables and download them as SQL. */
     canBackupDatabase: boolean;
+    /** Holds `admin.server.update`: may see what is new for the hotel, put it live and say what updates by itself. */
+    canUpdateServer: boolean;
     /** The group they are viewing as, or null when they are themselves. */
     preview: PermissionPreview | null;
 }

@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, PackagePlus, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, CloudDownload, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, PackagePlus, Palette, Plug, Puzzle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -7,7 +7,7 @@ import { useMe } from '#/api/queries';
 import type { MeResponse } from '#/api/types';
 import type { TabItem } from '#/components/Tabs';
 
-type Need = keyof Pick<MeResponse, 'canViewRooms' | 'canImportRooms' | 'canViewPlayers' | 'canViewPermissions' | 'canViewCommandLog' | 'canViewChatlog' | 'canViewCatalog' | 'canViewGamedata' | 'canViewSettings' | 'canViewContent' | 'canViewPlugins' | 'canResetPasskeys' | 'canManageRewardTracks' | 'canManageCampaigns' | 'canHandleReports' | 'canViewMessages' | 'canViewTelemetry' | 'canViewApprovals' | 'canBackupDatabase'>;
+type Need = keyof Pick<MeResponse, 'canViewRooms' | 'canImportRooms' | 'canViewPlayers' | 'canViewPermissions' | 'canViewCommandLog' | 'canViewChatlog' | 'canViewCatalog' | 'canViewGamedata' | 'canViewSettings' | 'canViewContent' | 'canViewPlugins' | 'canResetPasskeys' | 'canManageRewardTracks' | 'canManageCampaigns' | 'canHandleReports' | 'canViewMessages' | 'canViewTelemetry' | 'canViewApprovals' | 'canBackupDatabase' | 'canUpdateServer'>;
 
 /** One page of the panel: where `g` and its letter go, and what the search offers by name. */
 export interface NavItem {
@@ -72,6 +72,7 @@ const PAGES = {
     settings: { to: '/settings', label: 'Settings', icon: <SlidersHorizontal />, end: false, key: 'e', needs: 'canViewSettings' },
     client: { to: '/client', label: 'Client', icon: <MonitorUp />, end: false, needs: 'canViewSettings', words: 'release deploy publish upload build target folder ftp sftp packet ids shuffle rotate revision manifest headers encryption key token hook roll back' },
     database: { to: '/database', label: 'Database', icon: <DatabaseBackup />, end: false, needs: 'canBackupDatabase', words: 'backup sql dump export download tables mysql' },
+    hotelUpdates: { to: '/updates', label: 'Updates', icon: <CloudDownload />, end: false, needs: 'canUpdateServer', words: 'update upgrade version deploy automatic server panel website imager release restart new commits' },
     plugins: { to: '/plugins', label: 'Plugins', icon: <Plug />, end: true, key: 'i', needs: 'canViewPlugins' },
     pluginSchedule: { to: '/plugins/schedule', label: 'Schedule', icon: <CalendarClock />, end: false, needs: 'canViewPlugins' },
     pluginAi: { to: '/plugins/ai', label: 'AI', icon: <MessagesSquare />, end: false, needs: 'canViewPlugins' },
@@ -170,6 +171,7 @@ const SECTIONS: NavSection[] = [
         entries: [
             { label: 'Settings', icon: <SlidersHorizontal />, pages: [ 'settings' ], hint: 'How the server is set up' },
             { label: 'Client', icon: <MonitorUp />, pages: [ 'client' ], hint: 'The client players load: its releases, where they are published, and shuffling the packet ids' },
+            { label: 'Updates', icon: <CloudDownload />, pages: [ 'hotelUpdates' ], hint: 'Newer versions of the hotel: what they bring, putting them live, and what updates by itself' },
             { label: 'Database', icon: <DatabaseBackup />, pages: [ 'database' ], hint: 'Back up tables and download them as SQL' },
             PLUGINS,
             { label: 'Console', icon: <SquareTerminal />, pages: [ 'console' ], hint: 'Run the hotel\'s commands' },

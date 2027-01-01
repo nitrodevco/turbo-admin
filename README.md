@@ -66,6 +66,11 @@ It has:
   a schedule and shows **update available**; **Update** and **Check now** run as a job with its log.
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
+- **Updates** (under Server): on a server of your own, what is live and what is new of the hotel (the server, this
+  panel and the site, as one version), the client and the imager. Update now, follow it step by step, call its
+  countdown off, and choose what updates by itself and when. Only shown if you have
+  `admin.server.update`, which no wildcard grants. A panel that is open when a newer one goes live says so
+  at the top, with **Reload**.
 - **Client** (under Server): the client players load. **Releases** takes a build as a zip (or from
   `yarn client:send`), and **Deploy** publishes one to every target, or goes back to an earlier one.
   **Targets** are where it goes: a folder on the server, or SFTP, FTPS or FTP; with the **build

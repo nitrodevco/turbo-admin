@@ -19,6 +19,7 @@ import { Initials } from './Initials';
 import { useMoreSheet } from './moreSheet';
 import { type ShownEntry, useIsActive, useNav } from './nav';
 import { NavCount } from './NavCount';
+import { NewVersionBanner } from './NewVersionBanner';
 import { NotificationsBell } from './NotificationsBell';
 import { useShortcutsSheet } from './palette';
 import { MoreSheet, TabBar } from './PhoneNav';
@@ -213,6 +214,7 @@ export const Shell = () => {
             <ConfirmHost />
             <Toasts />
             <main ref={main} data-scroll-root className="flex min-h-0 min-w-0 flex-1 flex-col max-lg:overflow-y-auto max-lg:overscroll-contain lg:pb-[env(safe-area-inset-bottom)]">
+                <NewVersionBanner />
                 <PreviewBanner />
                 <PageErrorBoundary key={pageKeyOf(pathname)} resetKey={pathname}>
                     <Outlet />
