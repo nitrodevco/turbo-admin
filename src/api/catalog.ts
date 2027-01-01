@@ -50,6 +50,8 @@ export interface CatalogTree {
     currencies: CatalogCurrency[];
     layouts: string[];
     club: CatalogClubSummary;
+    /** May have an import add the currencies its prices are in: what the Content page asks of adding one. */
+    canAddCurrencies: boolean;
 }
 
 export type Membership = 'HabboClub' | 'BuildersClub';
@@ -489,19 +491,29 @@ export interface ImportRequest {
     capture: unknown;
     /** Delete the pages here that the capture does not have, with their offers; off, they stay. */
     removeUnknownPages: boolean;
+    /** Add the activity points its offers are priced in that this hotel has no currency for; off, those offers cost their credits only. */
+    addMissingCurrencies: boolean;
     publish: boolean;
 }
 
 /**
  * What importing a capture would do, or did, to each catalogue: null for one
  * it had nothing of. `featured` is the front page's featured items as Habbo's replace them, null
- * when it brought none (this hotel's stay).
+ * when it brought none (this hotel's stay). `currencies` are the ones added for its prices.
  */
 export interface ImportPlans {
     normal: ImportPlan | null;
     buildersClub: ImportPlan | null;
     featured: ImportFeatured | null;
+    currencies: ImportCurrency[];
     changes: boolean;
+}
+
+/** A currency this hotel lacks that `offers` of the capture's offers are priced in, and the name it is added under. */
+export interface ImportCurrency {
+    activityPointType: number;
+    name: string;
+    offers: number;
 }
 
 /** Habbo's featured items as they replace this hotel's, what was left out and why, and whether they differ from the ones saved now. */
