@@ -4,16 +4,15 @@ import { usePathTab } from '#/lib/tabs';
 import { fromNow } from '#/lib/time';
 import { JobPanel } from '#/pages/assets/JobPanel';
 
-import { PacketIdsTab } from './PacketIdsTab';
 import { ReleasesTab } from './ReleasesTab';
 import { TargetsTab } from './TargetsTab';
 
-const TABS = [ 'releases', 'targets', 'packet-ids' ] as const;
+const TABS = [ 'releases', 'targets' ] as const;
 
 /**
- * The client players load: the builds the hotel has and deploying one, where it is published, and
- * the packet ids and key it is published with. Seen with `admin.settings.view`, changed with
- * `settings.manage`.
+ * The client players load: the repository it is built from, its releases with the packet ids and
+ * key they go live with, and where it is published. Seen with `admin.settings.view`, changed with
+ * `settings.manage`; choosing the repository takes `admin.client.repository` too.
  */
 export const ClientPage = () => {
     const [ tab, toTab ] = usePathTab(TABS);
@@ -33,7 +32,6 @@ export const ClientPage = () => {
                     items: [
                         { value: 'releases', label: 'Releases', to: '/client/releases' },
                         { value: 'targets', label: 'Targets', to: '/client/targets', ...(client && client.targets.length > 0 ? { count: client.targets.length } : {}) },
-                        { value: 'packet-ids', label: 'Packet ids', to: '/client/packet-ids' },
                     ],
                     value: tab,
                 }}
@@ -47,7 +45,6 @@ export const ClientPage = () => {
                         {client.job && (tab === 'releases' || client.job.status === 'running') && <JobPanel key={client.job.id} job={client.job} canManage={client.canManage} compact />}
                         {tab === 'releases' && <ReleasesTab client={client} />}
                         {tab === 'targets' && <TargetsTab client={client} />}
-                        {tab === 'packet-ids' && <PacketIdsTab client={client} />}
                     </>
                 )}
             </PageBody>

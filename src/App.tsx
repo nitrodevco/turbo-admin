@@ -131,8 +131,8 @@ export const App = () => (
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
             <Route path="client/:tab?" element={<ClientPage />} />
-            {/* Where the packet ids were before they became a tab of the client's page. */}
-            <Route path="packet-ids" element={<Navigate to="/client/packet-ids" replace />} />
+            {/* Where the packet ids were before they became part of the client's releases. */}
+            <Route path="packet-ids" element={<Navigate to="/client/releases" replace />} />
             <Route path="plugins" element={<PluginsPage />} />
             <Route path="plugins/schedule" element={<PluginSchedulePage />} />
             <Route path="plugins/ai" element={<PluginAiPage />} />

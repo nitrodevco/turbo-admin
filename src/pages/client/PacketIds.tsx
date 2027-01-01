@@ -90,9 +90,10 @@ const Waiting = ({ client }: { client: ClientOverview }) => {
 
 /**
  * The packet ids the hotel speaks and the key its clients encrypt with, which one shuffle replaces
- * together: now, to wait for the next client, or with every release.
+ * together, with every release when the hotel says so. A hotel that publishes its own client has
+ * no other use for a shuffle; one whose client is built somewhere else shuffles here first.
  */
-export const PacketIdsTab = ({ client }: { client: ClientOverview }) => {
+export const PacketIds = ({ client }: { client: ClientOverview }) => {
     const shuffle = useShuffle();
     const busy = client.job?.status === 'running' || shuffle.isPending;
 
@@ -110,10 +111,10 @@ export const PacketIdsTab = ({ client }: { client: ClientOverview }) => {
     return (
         <>
             <Panel
-                title="Packet ids"
-                description="Every packet has a name; the id it travels under is the hotel's own. A client says which revision of them it has, and one with others is turned away, so a script written for the old ids stops working."
-                actions={client.canManage && (
-                    <Button icon={<Shuffle />} disabled={busy} onClick={doShuffle}>{shuffle.isPending ? 'Shuffling…' : 'Shuffle now'}</Button>
+                title="Packet ids and encryption key"
+                description="Every packet travels under an id of the hotel's own. A release goes live with a set of them, and a client with another set is turned away, so a script written for the old ids stops working."
+                actions={client.canManage && (client.targets.length === 0 || publishingOf(client) === 'hook') && (
+                    <Button variant="secondary" icon={<Shuffle />} disabled={busy} onClick={doShuffle}>{shuffle.isPending ? 'Shuffling…' : 'Shuffle now'}</Button>
                 )}
             >
                 <div className="flex flex-col gap-3 p-4">
@@ -124,7 +125,7 @@ export const PacketIdsTab = ({ client }: { client: ClientOverview }) => {
                     </div>
                     <SettingSwitch
                         label="Shuffle on every release"
-                        hint={client.encrypts ? 'Every deploy draws new packet ids and makes a new encryption key.' : 'Every deploy draws new packet ids.'}
+                        hint={client.encrypts ? 'Every deploy draws new packet ids and makes a new encryption key.' : 'Every deploy draws new packet ids, and a new encryption key once the hotel encrypts, which is under Settings > Crypto.'}
                         path={CLIENT_SETTINGS.shuffleOnRelease}
                         checked={client.shuffleOnRelease}
                         disabled={!client.canManage}

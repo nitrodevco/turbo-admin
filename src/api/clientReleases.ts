@@ -9,11 +9,14 @@ export interface ClientRelease {
     id: number;
     /** The build's own name: its commit, or when it was built. */
     build: string;
-    /** Uploaded here, or sent by a build with the build token. */
-    source: 'upload' | 'build';
+    /** Uploaded here, sent by a build with the build token, or built by the server from the repository. */
+    source: 'upload' | 'build' | 'repository';
     size: number;
     playerId: number;
     playerName: string | null;
+    /** What the server built it from; null for one built elsewhere. */
+    branch: string | null;
+    commitTitle: string | null;
     createdAt: string;
     /** What the targets have now. */
     live: boolean;
@@ -29,6 +32,28 @@ export interface ClientTarget extends PublishTarget {
     publishedAt: string | null;
     /** The packet ids of the client it has; null when none was published, or a switch was cut short. */
     revision: string | null;
+}
+
+/** The git repository the server builds the client from. Its access token is never sent. */
+export interface ClientRepository {
+    url: string;
+    branch: string;
+    /** The user name sent with the token; empty for the one most hosts take. */
+    user: string;
+    hasToken: boolean;
+    /** Where the branch was at `checkedAt`; null while it has not been read. */
+    headCommit: string | null;
+    checkedAt: string | null;
+    /** Why it could not be read then. */
+    error: string | null;
+}
+
+/** A repository as staff enter it: no `token` keeps the saved one while the host stays, an empty one clears it. */
+export interface ClientRepositoryInput {
+    url: string;
+    branch: string;
+    user: string;
+    token?: string;
 }
 
 /** A deploy: one runs at a time, and the last one is kept until the next. */
@@ -59,6 +84,8 @@ export interface ClientOverview {
     encrypts: boolean;
     shuffleOnRelease: boolean;
     deployOnArrival: boolean;
+    /** Whether a push to the repository's branch is built and deployed by itself. */
+    deployOnPush: boolean;
     /** Whether the hotel has a hook that has a client built somewhere else. */
     hookConfigured: boolean;
     buildTokenConfigured: boolean;
@@ -66,21 +93,27 @@ export interface ClientOverview {
     /** Newest first. */
     releases: ClientRelease[];
     targets: ClientTarget[];
+    repository: ClientRepository | null;
+    /** What the server lacks to build a client; null when it can. */
+    buildProblem: string | null;
     uploadMaxBytes: number;
     canManage: boolean;
+    /** Whether the viewer may choose what the server builds (`admin.client.repository`). */
+    canChangeRepository: boolean;
 }
 
 /** The settings this page changes, saved through the settings API. */
 export const CLIENT_SETTINGS = {
     shuffleOnRelease: 'Turbo:ClientUpdate:ShuffleOnRelease',
     deployOnArrival: 'Turbo:ClientUpdate:DeployOnArrival',
+    deployOnPush: 'Turbo:ClientUpdate:DeployOnPush',
     hook: 'Turbo:ClientUpdate:DeployUrl',
 } as const;
 
 const KEY = [ 'client' ];
 
 const RUNNING_REFETCH_MS = 1000;
-/** While ids wait, or a build may send a release, neither of which the page is told of. */
+/** While ids wait, or a build or a push may bring a release, none of which the page is told of. */
 const IDLE_REFETCH_MS = 10_000;
 
 /** The job as `JobPanel` shows any: named by its kind, and with nothing that fails by itself. */
@@ -113,6 +146,18 @@ export const useDeleteRelease = () => useChange((id: number) => remove<Answer>(`
 
 /** Publishes a release, or, with none named, the live one again (and has the hook's client built). */
 export const useDeployClient = () => useChange((deploy: { releaseId: number | null; shuffle: boolean }) => post<Answer>('/client/deploy', deploy));
+
+/** Builds the newest commit of the repository's branch and deploys it. */
+export const useBuildClient = () => useChange((build: { shuffle: boolean }) => post<Answer>('/client/build', build));
+
+export const useSaveRepository = () => useChange((input: ClientRepositoryInput) => put<Answer>('/client/repository', input));
+
+export const useForgetRepository = () => useChange(() => remove<Answer>('/client/repository'));
+
+/** The branches of the repository being entered, which the server reads with the token given or saved. */
+export const useFindBranches = () => useMutation({
+    mutationFn: (input: ClientRepositoryInput) => post<{ branches: string[]; default: string | null }>('/client/repository/branches', input),
+});
 
 export const useCancelClientJob = () => useChange(() => post<Answer>('/client/job/cancel'));
 
