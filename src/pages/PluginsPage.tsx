@@ -187,7 +187,7 @@ const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: 
             {plugin.error && <ErrorNotice error={new Error(plugin.error)} />}
             {plugin.waitingVersion && (
                 <WarningNotice>
-                    {`It has grains, so its code starts with the server: ${plugin.waitingVersion} starts when the server restarts${plugin.state === 'loaded' ? `, and ${plugin.version} runs until then` : ''}.`}
+                    {`It requires a restart to run new code: ${plugin.waitingVersion} starts when the server restarts${plugin.state === 'loaded' ? `, and ${plugin.version} runs until then` : ''}.`}
                 </WarningNotice>
             )}
             <dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[9rem_1fr]">
