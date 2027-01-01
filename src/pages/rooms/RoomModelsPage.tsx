@@ -9,7 +9,7 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
 import { toast } from '#/components/toast';
-import { Badge, Button, ButtonLink, CountInput, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, Switch, Textarea, TextLink, WarningNotice } from '#/components/ui';
+import { Badge, Button, ButtonLink, CountInput, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, Switch, Textarea, WarningNotice } from '#/components/ui';
 import { useHubTabs } from '#/layout/nav';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
@@ -210,7 +210,7 @@ export const RoomModelsPage = () => {
                         {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
                         {models.isPending && <Loading />}
                         {models.data && (models.data.models.length === 0
-                            ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : <>No room models yet, so no room can be created. The starter pack brings the layouts the client offers: install it on the <TextLink inline to="/plugins">Plugins page</TextLink>, or draw your own here.</>}</EmptyState>
+                            ? <EmptyState>{text ? 'No model matches.' : kind === 'own' ? 'No room has drawn a floor plan of its own.' : <>No room models yet, so no room can be created. A new hotel gets the layouts the client offers from <code>Turbo.Main setup --data room-models</code>; or draw your own here.</>}</EmptyState>
                             : (
                                     <ul className={cx('divide-y divide-line transition-opacity', models.isFetching && 'opacity-60')}>
                                         {models.data.models.map(x => (
