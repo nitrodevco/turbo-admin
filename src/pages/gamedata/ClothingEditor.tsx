@@ -424,9 +424,9 @@ const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChan
 };
 
 /** A piece to change - or, with none, one of the hotel's own to add. */
-const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number; colour: number; canManage: boolean; onDone: () => void }) => {
+const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number | null; colour: number; canManage: boolean; onDone: () => void }) => {
     const original = useMemo<Piece>(
-        () => (entry && read<Piece>(entry.data)) || { id: nextId, type, gender: 'U', club: 0, colorable: true, selectable: true, preselectable: false, sellable: false, parts: [ { id: nextId, type, colorable: true, index: 0, colorindex: 1 } ], hiddenlayers: [] },
+        () => (entry && read<Piece>(entry.data)) || { id: nextId ?? 0, type, gender: 'U', club: 0, colorable: true, selectable: true, preselectable: false, sellable: false, parts: [ { id: nextId ?? 0, type, colorable: true, index: 0, colorindex: 1 } ], hiddenlayers: [] },
         [ entry, nextId, type ],
     );
     const habbo = useMemo(() => (entry ? read<Piece>(entry.habboData) : null), [ entry ]);
@@ -531,7 +531,7 @@ const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry
 };
 
 /** A kind's pieces, filtered and a page at a time, each opening in place to change. */
-const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number; canManage: boolean }) => {
+const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number | null; canManage: boolean }) => {
     const type = kind.key;
     const colour = useFirstColour(kind);
     const [ text, setText ] = useState('');
@@ -580,7 +580,7 @@ const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number
                 >
                     {Object.entries(ACCESS_FILTERS).map(([ value, filter ]) => <option key={value} value={value}>{filter.label}</option>)}
                 </Select>
-                {canManage && <Button variant="secondary" icon={<Plus />} onClick={() => setOpen('')}>New piece</Button>}
+                {canManage && <Button variant="secondary" icon={<Plus />} disabled={nextId === null} title={nextId === null ? 'Every number the hotel has for its own clothing, 20000 to 99998, is taken.' : undefined} onClick={() => setOpen('')}>New piece</Button>}
             </ListToolbar>
             {open === '' && (
                 <div className="border-b border-line bg-subtle/40 p-4 sm:pl-11">

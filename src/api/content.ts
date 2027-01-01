@@ -541,7 +541,7 @@ export interface ChatStyle {
 export interface ChatStyleList {
     items: ChatStyle[];
     /** The client id a new style takes. */
-    nextId: number;
+    nextId: number | null;
     /** `habbo-free-flow-chat-com`, built from these; null until the first is drawable. */
     bundle: AssetBundle | null;
     /** The library's own bitmaps, not a style's, kept for the build. */

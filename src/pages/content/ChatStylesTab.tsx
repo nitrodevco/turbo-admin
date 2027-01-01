@@ -424,7 +424,7 @@ export const ChatStylesTab = ({ canManage }: { canManage: boolean }) => {
                                 : current && usedBy(current)}
                         actions={!changed && editing.id !== null && current && (
                             <>
-                                <Button variant="secondary" icon={<Copy />} disabled={!current.drawable} onClick={() => setDraft(draftOf(current, 'copy', normal, data.nextId))}>Make a copy</Button>
+                                <Button variant="secondary" icon={<Copy />} disabled={!current.drawable || data.nextId === null} title={data.nextId === null ? 'Every number the hotel has for its own bubbles, 500 to 999, is taken.' : undefined} onClick={() => setDraft(draftOf(current, 'copy', normal, data.nextId ?? 0))}>Make a copy</Button>
                                 {current.clientStyleId !== 0 && current.owners === 0 && (
                                     <IconButton
                                         label={`Delete ${current.assetId}`}

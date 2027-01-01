@@ -1097,7 +1097,7 @@ export interface FigureKindEntry {
 /** The kinds of clothing in Habbo's order, and the id a new piece takes. */
 export const useFigureKinds = () => useQuery({
     queryKey: [ 'gamedata', 'figures', 'kinds' ],
-    queryFn: () => api<{ kinds: FigureKindEntry[]; nextSetId: number }>('/gamedata/figures/kinds'),
+    queryFn: () => api<{ kinds: FigureKindEntry[]; nextSetId: number | null }>('/gamedata/figures/kinds'),
 });
 
 export const useSaveFigure = () => {
@@ -1145,7 +1145,7 @@ export interface FigurePalette {
 /** The palettes, and the next number no colour and no palette has: a colour's number is one of a kind across every palette. */
 export interface FigurePalettes {
     palettes: FigurePalette[];
-    nextColorId: number;
+    nextColorId: number | null;
     nextPaletteId: number;
 }
 
