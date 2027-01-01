@@ -53,11 +53,11 @@ export interface ClientRepositoryInput {
     token?: string;
 }
 
-/** The service that draws avatars, badges, pets and furniture, which the server builds with the client. */
+/** The service that draws avatars, badges, pets and furniture, with the imager of the live client's commit. */
 export interface ClientImager {
-    /** `absent`: the service does not run on the server. `down`: it does, and no imager starts. */
-    status: 'absent' | 'waiting' | 'starting' | 'running' | 'down';
-    /** The commit it was last given to run; null before one was built. */
+    /** `off`: the hotel has it turned off. `absent`: its service does not run on the server. `down`: that does, and no imager starts. */
+    status: 'off' | 'absent' | 'waiting' | 'starting' | 'running' | 'down';
+    /** The commit it was last given to run; null before one was built, and while it is off. */
     wanted: string | null;
     /** The commit that draws now, which is the one before while `problem` says why the wanted one can't. */
     running: string | null;
@@ -101,8 +101,6 @@ export interface ClientOverview {
     release: ClientRelease | null;
     targets: ClientTarget[];
     repository: ClientRepository | null;
-    /** Whether each build of the client makes its imager too. */
-    buildImager: boolean;
     imager: ClientImager;
     /** What the server lacks to build a client; null when it can. */
     buildProblem: string | null;
@@ -121,7 +119,7 @@ export interface ClientCommit {
 /** The settings this page changes, saved through the settings API. */
 export const CLIENT_SETTINGS = {
     deployOnPush: 'Turbo:ClientUpdate:DeployOnPush',
-    buildImager: 'Turbo:ClientUpdate:BuildImager',
+    runImager: 'Turbo:ClientUpdate:RunImager',
 } as const;
 
 const KEY = [ 'client' ];

@@ -30,7 +30,7 @@ const KIND_NAMES: Record<AnyJob['kind'], string> = {
     'client-build': 'Build from the client',
     'plugin-check': 'Plugin check',
     'plugin-update': 'Plugin update',
-    'client-deploy': 'Client deploy',
+    'client-deploy': 'Client job',
 };
 
 export const JobPanel = ({ job, canManage, compact = false, actions }: { job: AnyJob; canManage: boolean; compact?: boolean; actions?: ReactNode }) => {

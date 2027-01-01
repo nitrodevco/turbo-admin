@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 import { useSaveSetting } from '#/api/settings';
 import { toastError } from '#/components/toast';
 import { Switch } from '#/components/ui';
 
 /** One of the hotel's settings that is on or off, saved as it is switched. */
-export const SettingSwitch = ({ label, hint, path, checked, disabled }: { label: string; hint: string; path: string; checked: boolean; disabled: boolean }) => {
+export const SettingSwitch = ({ label, hint, path, checked, disabled }: { label: ReactNode; hint?: string; path: string; checked: boolean; disabled: boolean }) => {
     const queryClient = useQueryClient();
     const save = useSaveSetting();
 

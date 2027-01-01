@@ -28,15 +28,15 @@ const ClientPanels = ({ client }: { client: ClientOverview }) => {
                 </WarningNotice>
             )}
             <ReleasePanel client={client} />
-            {(client.buildImager || client.imager.wanted !== null) && <ImagerPanel client={client} />}
+            <ImagerPanel client={client} />
             <TargetsPanel client={client} editing={target} onEdit={setTarget} />
         </>
     );
 };
 
 /**
- * The client players load: the release that is live, the repository the next one is built from, the
- * imager built with it, and where it is published. Seen with `admin.settings.view`, changed with
+ * The client players load: the release that is live, the repository the next one is built from, its
+ * imager, and where it is published. Seen with `admin.settings.view`, changed with
  * `settings.manage`; choosing the repository takes `admin.client.repository` too.
  */
 export const ClientPage = () => {
