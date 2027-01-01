@@ -27,7 +27,7 @@ export const ClientPage = () => {
         <>
             <PageHeader
                 title="Client"
-                description={client && (live ? `${live.build} is live${live.publishedAt ? `, published ${fromNow(live.publishedAt)}` : ''}` : 'No release is live')}
+                description={client && (live ? `${live.build} is live, published ${fromNow(live.publishedAt)}` : 'No release is live')}
                 tabs={{
                     items: [
                         { value: 'releases', label: 'Releases', to: '/client/releases' },

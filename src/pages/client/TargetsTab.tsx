@@ -1,16 +1,12 @@
 import { ExternalLink, KeyRound, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { CLIENT_SETTINGS, type ClientOverview, type ClientTarget, useDeleteClientTarget, useForgetClientHostKey, useMakeBuildToken, useSaveClientTarget, useTestClientTarget } from '#/api/clientReleases';
+import { type ClientOverview, type ClientTarget, useDeleteClientTarget, useForgetClientHostKey, useSaveClientTarget, useTestClientTarget } from '#/api/clientReleases';
 import { addressOf, PROTOCOLS } from '#/api/targets';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Ago, Badge, Button, CopyButton, EmptyState, ErrorNotice, IconButton, Input, Labeled, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
+import { Ago, Badge, Button, EmptyState, ErrorNotice, IconButton, Panel, SuccessNotice } from '#/components/ui';
 import { TargetForm, type TargetWords } from '#/pages/assets/TargetForm';
-
-import { ShuffleAhead, WaitingIds } from './NewPacketIds';
-import { publishingOf } from './publishing';
-import { SecretSetting, SettingSwitch } from './settings';
 
 const WORDS: TargetWords = {
     name: 'Play',
@@ -124,65 +120,11 @@ const TargetCard = ({ target, revision, canManage, busy, onEdit }: { target: Cli
     );
 };
 
-/**
- * The build token: whether the hotel has one, and a button that has the hotel make a new one.
- * The token is shown here once, from the answer, and kept nowhere: leaving the page, or Done,
- * and it cannot be read again, only replaced.
- */
-const BuildToken = ({ set, disabled }: { set: boolean; disabled: boolean }) => {
-    const make = useMakeBuildToken();
-    const [ token, setToken ] = useState<string | null>(null);
-
-    const generate = () => make.mutate(undefined, {
-        onSuccess: made => setToken(made.token),
-        onError: toastError,
-    });
-
-    const doGenerate = () => {
-        if (!set) {
-            generate();
-
-            return;
-        }
-
-        ask({
-            title: 'Replace the build token?',
-            body: 'The token in use now stops working at once: client builds fail until their TURBO_BUILD_TOKEN is the new one.',
-            confirm: 'Generate',
-        }, generate);
-    };
-
-    return (
-        <Labeled label="Build token" hint="A client build signs in with it (TURBO_BUILD_TOKEN, in its .env) to send a release or to read the packet ids. Keep it like a password." group>
-            <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={set ? 'green' : 'neutral'}>{set ? 'Set' : 'Not set'}</Badge>
-                    <Button variant="secondary" icon={<KeyRound />} disabled={disabled || make.isPending} onClick={doGenerate}>
-                        {make.isPending ? 'Generating…' : set ? 'Generate a new build token' : 'Generate a build token'}
-                    </Button>
-                </div>
-                {token !== null && (
-                    <>
-                        <WarningNotice>Copy the token now. It is shown this once and cannot be read again, only replaced.</WarningNotice>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Input readOnly value={token} aria-label="The new build token" onFocus={event => event.target.select()} className="min-w-0 flex-1 font-mono" />
-                            <CopyButton text={token}>Copy</CopyButton>
-                            <Button variant="secondary" onClick={() => setToken(null)}>Done</Button>
-                        </div>
-                    </>
-                )}
-            </div>
-        </Labeled>
-    );
-};
-
-/** Where the client is published to, and what a build made somewhere else needs, its new packet ids among it. */
+/** Where the client is published to. */
 export const TargetsTab = ({ client }: { client: ClientOverview }) => {
     const [ editing, setEditing ] = useState<ClientTarget | 'new' | null>(null);
     const save = useSaveClientTarget();
     const busy = client.job?.status === 'running';
-    // A hotel that publishes its own client has new ids with a deploy.
-    const elsewhere = client.targets.length === 0 || publishingOf(client) === 'hook';
 
     return (
         <>
@@ -199,30 +141,6 @@ export const TargetsTab = ({ client }: { client: ClientOverview }) => {
                         ))}
                     </div>
                 )}
-            </Panel>
-
-            {client.pendingRevision !== null && <WaitingIds client={client} />}
-
-            <Panel title="Client builds" description="For a client that is built by a machine of its own, such as a CI job or a static host.">
-                <div className="flex flex-col gap-4 p-4">
-                    <BuildToken set={client.buildTokenConfigured} disabled={!client.canManage} />
-                    <SettingSwitch
-                        label="Deploy what a build sends"
-                        hint="A release a build sends (yarn client:send) goes live by itself. Whoever has the build token then decides what players run."
-                        path={CLIENT_SETTINGS.deployOnArrival}
-                        checked={client.deployOnArrival}
-                        disabled={!client.canManage}
-                    />
-                    <SecretSetting
-                        label="Build hook"
-                        hint="Only for a client the hotel can't publish itself: the address its host gives to build and publish it. The server calls it when the packet ids change."
-                        path={CLIENT_SETTINGS.hook}
-                        set={client.hookConfigured}
-                        placeholder="https://…"
-                        disabled={!client.canManage}
-                    />
-                    {elsewhere && <ShuffleAhead client={client} />}
-                </div>
             </Panel>
 
             {editing && <TargetForm target={editing === 'new' ? null : editing} words={WORDS} save={save} onClose={() => setEditing(null)} />}

@@ -1,37 +1,34 @@
-import { Hammer, Plus, Rocket, Trash2 } from 'lucide-react';
+import { Hammer, Plus, Rocket } from 'lucide-react';
 import { useState } from 'react';
 
-import { type ClientOverview, type ClientRelease, useDeleteRelease, useDeployClient } from '#/api/clientReleases';
-import { ask } from '#/components/confirm';
+import { type ClientOverview, type ClientRelease, usePublishAgain } from '#/api/clientReleases';
 import { Modal, ModalActions, ModalBody } from '#/components/Modal';
-import { toast, toastError } from '#/components/toast';
-import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Panel, WarningNotice } from '#/components/ui';
+import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, Panel, WarningNotice } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
 
 import { BuildDialog } from './BuildDialog';
+import { NewPacketIdsNotice } from './NewPacketIdsNotice';
 import { type BuiltCommit, canBuildAgain, targetsOf } from './publishing';
 import { RepositoryPanel } from './RepositoryPanel';
-import { ShuffleChoice } from './ShuffleChoice';
 
-/** Asks how a release goes live: with new packet ids or with the ones spoken now. */
-const DeployDialog = ({ release, client, onClose }: { release: ClientRelease; client: ClientOverview; onClose: () => void }) => {
-    const [ shuffle, setShuffle ] = useState(client.shuffleOnRelease);
-    const deploy = useDeployClient();
+/** Asks before the live release is published again, as it may disconnect everyone. */
+const PublishAgainDialog = ({ release, client, onClose }: { release: ClientRelease; client: ClientOverview; onClose: () => void }) => {
+    const publish = usePublishAgain();
 
     return (
-        <Modal open onClose={onClose} title={release.live ? `Publish ${release.build} again` : `Deploy ${release.build}`} className="sm:h-fit! sm:max-w-lg">
+        <Modal open onClose={onClose} title={`Publish ${release.build} again`} className="sm:h-fit! sm:max-w-lg">
             <ModalBody
                 onSubmit={(event) => {
                     event.preventDefault();
-                    deploy.mutate({ releaseId: release.id, shuffle }, { onSuccess: onClose });
+                    publish.mutate(undefined, { onSuccess: onClose });
                 }}
             >
-                <p className="text-sm">{`It goes to ${targetsOf(client)}.`}</p>
-                <ShuffleChoice client={client} shuffle={shuffle} onChange={setShuffle} />
-                {deploy.error && <ErrorNotice error={deploy.error} />}
+                <p className="text-sm">{`It goes to ${targetsOf(client)}, without being built again.`}</p>
+                <NewPacketIdsNotice client={client} />
+                {publish.error && <ErrorNotice error={publish.error} />}
                 <ModalActions>
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" icon={<Rocket />} disabled={deploy.isPending}>{release.live ? 'Publish again' : 'Deploy'}</Button>
+                    <Button type="submit" icon={<Rocket />} disabled={publish.isPending}>Publish again</Button>
                 </ModalActions>
             </ModalBody>
         </Modal>
@@ -44,13 +41,11 @@ interface ReleaseRowProps {
     release: ClientRelease;
     client: ClientOverview;
     busy: boolean;
-    onDeploy: () => void;
+    onPublishAgain: () => void;
     onBuildAgain: () => void;
 }
 
-const ReleaseRow = ({ release, client, busy, onDeploy, onBuildAgain }: ReleaseRowProps) => {
-    const remove = useDeleteRelease();
-    const waits = release.publishedAt === null;
+const ReleaseRow = ({ release, client, busy, onPublishAgain, onBuildAgain }: ReleaseRowProps) => {
     const noTarget = client.targets.length === 0 ? 'Add a target first' : undefined;
 
     return (
@@ -61,12 +56,11 @@ const ReleaseRow = ({ release, client, busy, onDeploy, onBuildAgain }: ReleaseRo
                     {release.commitTitle && <span className="min-w-0 truncate text-sm" title={release.commitTitle}>{release.commitTitle}</span>}
                     {release.live && <Badge tone="green">live</Badge>}
                     {release.live && release.encrypted && <Badge>encrypted</Badge>}
-                    {waits && <Badge tone="amber">waiting</Badge>}
                     {release.problem && <Badge tone="red">does not fit this server</Badge>}
                 </div>
                 <p className="mt-0.5 text-xs text-muted">
-                    {waits ? 'Came ' : 'Published '}
-                    <Ago at={release.publishedAt ?? release.createdAt} />
+                    {'Published '}
+                    <Ago at={release.publishedAt} />
                     {`, ${CAME[release.source]}`}
                     {release.branch && ` from ${release.branch}`}
                     {release.playerName && ` by ${release.playerName}`}
@@ -82,27 +76,15 @@ const ReleaseRow = ({ release, client, busy, onDeploy, onBuildAgain }: ReleaseRo
             </div>
             {client.canManage && (
                 <div className="flex shrink-0 items-center gap-1">
-                    {(release.live || waits) && (
-                        <Button variant={waits ? 'primary' : 'secondary'} icon={<Rocket />} disabled={busy || !!noTarget || release.problem !== null} title={noTarget} onClick={onDeploy}>
-                            {waits ? 'Deploy' : 'Publish again'}
+                    {release.live && (
+                        <Button variant="secondary" icon={<Rocket />} disabled={busy || !!noTarget || release.problem !== null} title={noTarget} onClick={onPublishAgain}>
+                            Publish again
                         </Button>
                     )}
                     {canBuildAgain(release, client.repository) && (
                         <Button variant="secondary" icon={<Hammer />} disabled={busy || !!noTarget || client.buildProblem !== null} title={client.buildProblem ?? noTarget} onClick={onBuildAgain}>
                             Build again
                         </Button>
-                    )}
-                    {waits && (
-                        <IconButton
-                            label="Delete"
-                            tone="bad"
-                            icon={<Trash2 />}
-                            disabled={busy || remove.isPending}
-                            onClick={() => ask(
-                                `Delete ${release.build}? It can't be deployed any more unless it is sent again.`,
-                                () => remove.mutate(release.id, { onSuccess: () => toast(`Deleted ${release.build}.`), onError: toastError }),
-                            )}
-                        />
                     )}
                 </div>
             )}
@@ -116,7 +98,7 @@ const ReleaseRow = ({ release, client, busy, onDeploy, onBuildAgain }: ReleaseRo
  */
 export const ReleasesTab = ({ client }: { client: ClientOverview }) => {
     const { repository } = client;
-    const [ deploying, setDeploying ] = useState<ClientRelease | null>(null);
+    const [ publishing, setPublishing ] = useState<ClientRelease | null>(null);
     const [ building, setBuilding ] = useState<{ commit: BuiltCommit | null } | null>(null);
     const busy = client.job?.status === 'running';
 
@@ -141,14 +123,14 @@ export const ReleasesTab = ({ client }: { client: ClientOverview }) => {
                                 release={release}
                                 client={client}
                                 busy={busy}
-                                onDeploy={() => setDeploying(release)}
+                                onPublishAgain={() => setPublishing(release)}
                                 onBuildAgain={() => setBuilding({ commit: { name: release.build, title: release.commitTitle ?? '' } })}
                             />
                         ))}
                     </ul>
                 )}
             </Panel>
-            {deploying && <DeployDialog release={deploying} client={client} onClose={() => setDeploying(null)} />}
+            {publishing && <PublishAgainDialog release={publishing} client={client} onClose={() => setPublishing(null)} />}
             {building && repository && <BuildDialog repository={repository} client={client} commit={building.commit} onClose={() => setBuilding(null)} />}
         </>
     );

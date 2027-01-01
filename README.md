@@ -72,12 +72,11 @@ It has:
   **Auto deploy** does so by itself at every push, until you choose a commit. Choosing the repository needs
   `admin.client.repository`, which no wildcard grants, as a build runs that repository's code on the
   server. Below it are the last releases that were published, with their packet ids: **Publish again** for
-  the live one, **Build again** for an earlier one. With **Shuffle** ticked, a deploy gives every packet a
-  new id and, while the hotel encrypts, makes a new key: the server then warns everyone online and changes
-  over. How many releases are listed, and whether Shuffle is ticked to begin with, is under Settings
+  the live one, **Build again** for an earlier one. Each deploy gives every packet a new id and, while the
+  hotel encrypts, makes a new key: once every target has the client, the server warns everyone online and
+  changes over. How many releases are listed, and whether a deploy does that, is under Settings
   (`Turbo:ClientUpdate`). **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or
-  FTP; with the **build token**, the **build hook** and **Shuffle now** for a client that is built somewhere
-  else. Seen with `admin.settings.view`, changed with `settings.manage`.
+  FTP. Seen with `admin.settings.view`, changed with `settings.manage`.
 - **Console**: the operator commands you may run (`online`, `whois`, `ban`, `hotelalert`,
   `reload`, ...), run as you, with your permissions. Every use is logged like typing it in the
   hotel, and commands that need confirming ask first.

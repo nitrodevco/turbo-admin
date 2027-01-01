@@ -70,7 +70,7 @@ const PAGES = {
     sanctions: { to: '/logs/sanctions', label: 'Sanctions', icon: <Gavel />, end: false, needs: 'canViewPlayers', words: 'bans banned cautions warnings moderation punishments' },
     permissionLog: { to: '/logs/permission-log', label: 'Permission log', icon: <History />, end: false, needs: 'canViewPermissions' },
     settings: { to: '/settings', label: 'Settings', icon: <SlidersHorizontal />, end: false, key: 'e', needs: 'canViewSettings' },
-    client: { to: '/client', label: 'Client', icon: <MonitorUp />, end: false, needs: 'canViewSettings', words: 'release deploy publish upload build git repository branch github gitlab token commit push auto deploy target folder ftp sftp packet ids shuffle rotate revision manifest headers encryption key token hook roll back' },
+    client: { to: '/client', label: 'Client', icon: <MonitorUp />, end: false, needs: 'canViewSettings', words: 'release deploy publish build git repository branch github gitlab token commit push auto deploy target folder ftp sftp packet ids shuffle revision encryption key roll back' },
     database: { to: '/database', label: 'Database', icon: <DatabaseBackup />, end: false, needs: 'canBackupDatabase', words: 'backup sql dump export download tables mysql' },
     plugins: { to: '/plugins', label: 'Plugins', icon: <Plug />, end: true, key: 'i', needs: 'canViewPlugins' },
     pluginSchedule: { to: '/plugins/schedule', label: 'Schedule', icon: <CalendarClock />, end: false, needs: 'canViewPlugins' },

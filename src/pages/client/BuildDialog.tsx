@@ -6,8 +6,8 @@ import { Modal, ModalActions, ModalBody } from '#/components/Modal';
 import { Button, ErrorNotice, Field, Labeled, Select, WarningNotice } from '#/components/ui';
 import { fromNow } from '#/lib/time';
 
+import { NewPacketIdsNotice } from './NewPacketIdsNotice';
 import { type BuiltCommit, commitChoices, targetsOf } from './publishing';
-import { ShuffleChoice } from './ShuffleChoice';
 
 const NEWEST = '';
 const OTHER = 'other';
@@ -20,11 +20,10 @@ interface BuildDialogProps {
     onClose: () => void;
 }
 
-/** Asks which commit of the branch goes live and how, and has it built and deployed. */
+/** Asks which commit of the branch goes live, and has it built and deployed. */
 export const BuildDialog = ({ repository, client, commit, onClose }: BuildDialogProps) => {
     const [ choice, setChoice ] = useState(commit?.name ?? NEWEST);
     const [ typed, setTyped ] = useState('');
-    const [ shuffle, setShuffle ] = useState(client.shuffleOnRelease);
     const commits = useCommits();
     const build = useBuildClient();
     const chosen = choice === OTHER ? typed.trim() : choice;
@@ -34,7 +33,7 @@ export const BuildDialog = ({ repository, client, commit, onClose }: BuildDialog
             <ModalBody
                 onSubmit={(event) => {
                     event.preventDefault();
-                    build.mutate({ commit: choice === NEWEST ? null : chosen, shuffle }, { onSuccess: onClose });
+                    build.mutate({ commit: choice === NEWEST ? null : chosen }, { onSuccess: onClose });
                 }}
             >
                 <p className="text-sm">{`The server builds it, which takes a few minutes the first time, and publishes it to ${targetsOf(client)}.`}</p>
@@ -65,7 +64,7 @@ export const BuildDialog = ({ repository, client, commit, onClose }: BuildDialog
                     />
                 )}
                 {choice !== NEWEST && client.deployOnPush && <WarningNotice>Auto deploy is turned off with it, so the next push does not replace this commit.</WarningNotice>}
-                <ShuffleChoice client={client} shuffle={shuffle} onChange={setShuffle} />
+                <NewPacketIdsNotice client={client} />
                 {build.error && <ErrorNotice error={build.error} />}
                 <ModalActions>
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
