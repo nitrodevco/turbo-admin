@@ -173,6 +173,15 @@ export const ReleasePanel = ({ client }: { client: ClientOverview }) => {
                             disabled={!client.canManage}
                         />
                     )}
+                    {repository && (
+                        <SettingSwitch
+                            label="Imager"
+                            hint="Every build makes the imager of the same commit too, and hands it to the service that draws avatars, badges, pets and furniture on this server."
+                            path={CLIENT_SETTINGS.buildImager}
+                            checked={client.buildImager}
+                            disabled={!client.canManage}
+                        />
+                    )}
                 </div>
             )}
             {building && repository && <BuildDialog repository={repository} client={client} onClose={() => setBuilding(false)} />}

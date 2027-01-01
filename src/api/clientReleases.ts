@@ -53,6 +53,23 @@ export interface ClientRepositoryInput {
     token?: string;
 }
 
+/** The service that draws avatars, badges, pets and furniture, which the server builds with the client. */
+export interface ClientImager {
+    /** `absent`: the service does not run on the server. `down`: it does, and no imager starts. */
+    status: 'absent' | 'waiting' | 'starting' | 'running' | 'down';
+    /** The commit it was last given to run; null before one was built. */
+    wanted: string | null;
+    /** The commit that draws now, which is the one before while `problem` says why the wanted one can't. */
+    running: string | null;
+    runningSince: string | null;
+    /** Where it listens on the server, for the web server in front of it. */
+    listensAt: string | null;
+    problem: string | null;
+    log: string[];
+    /** Where browsers find it; empty for nowhere. */
+    address: string;
+}
+
 /** A deploy: one runs at a time, and the last one is kept until the next. */
 export interface ClientJob {
     kind: 'client-deploy';
@@ -84,6 +101,9 @@ export interface ClientOverview {
     release: ClientRelease | null;
     targets: ClientTarget[];
     repository: ClientRepository | null;
+    /** Whether each build of the client makes its imager too. */
+    buildImager: boolean;
+    imager: ClientImager;
     /** What the server lacks to build a client; null when it can. */
     buildProblem: string | null;
     canManage: boolean;
@@ -98,9 +118,10 @@ export interface ClientCommit {
     committedAt: string;
 }
 
-/** The setting this page changes, saved through the settings API. */
+/** The settings this page changes, saved through the settings API. */
 export const CLIENT_SETTINGS = {
     deployOnPush: 'Turbo:ClientUpdate:DeployOnPush',
+    buildImager: 'Turbo:ClientUpdate:BuildImager',
 } as const;
 
 const KEY = [ 'client' ];
@@ -118,7 +139,7 @@ type Answer = Parameters<typeof read>[0];
 export const useClient = () => useQuery({
     queryKey: KEY,
     queryFn: async () => read(await api<Answer>('/client')),
-    refetchInterval: query => (query.state.data?.job?.status === 'running' ? RUNNING_REFETCH_MS : IDLE_REFETCH_MS),
+    refetchInterval: ({ state: { data } }) => (data?.job?.status === 'running' || data?.imager.status === 'starting' ? RUNNING_REFETCH_MS : IDLE_REFETCH_MS),
 });
 
 /** A change: the server answers with the whole page as it is afterwards. */
@@ -165,3 +186,19 @@ export const useForgetClientHostKey = () => useChange((id: number) => post<Answe
 export const useTestClientTarget = () => useMutation({
     mutationFn: (id: number) => post<{ ok: boolean; message: string }>(`/client/targets/${id}/test`),
 });
+
+/** Starts the imager anew with the hotel's settings as they are now; the one that runs goes on until it answers. */
+export const useRestartImager = () => useChange(() => post<Answer>('/client/imager/restart'));
+
+/** Where browsers find the imager, for the client and for the panel's own pictures. */
+export const useSaveImagerAddress = () => {
+    const queryClient = useQueryClient();
+
+    return useChange(async (url: string) => {
+        const answer = await put<Answer>('/client/imager/address', { url });
+
+        void queryClient.invalidateQueries({ queryKey: [ 'client-assets' ] });
+
+        return answer;
+    });
+};
