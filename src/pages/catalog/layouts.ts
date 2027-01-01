@@ -9,9 +9,10 @@
  * How the editor previews a page of the layout: offers in a grid, the picked one shown big
  * (`grid`); one offer and all it gives (`bundle`); the front page's featured items (`featured`);
  * a pet to name (`pets`); floors and wallpapers by pattern (`spaces`); the club window, from
- * memberships anywhere (`club`); the club gifts (`gifts`); or words and pictures alone (`info`).
+ * memberships anywhere (`club`); the Builders Club offers on the page itself (`builders`); the
+ * club gifts (`gifts`); or words and pictures alone (`info`).
  */
-export type LayoutKind = 'grid' | 'bundle' | 'featured' | 'pets' | 'spaces' | 'club' | 'gifts' | 'info';
+export type LayoutKind = 'grid' | 'bundle' | 'featured' | 'pets' | 'spaces' | 'club' | 'builders' | 'gifts' | 'info';
 
 export type LayoutGroup = 'Shop' | 'Front page' | 'Info' | 'Club' | 'Pets' | 'Groups' | 'Builders Club' | 'Hotel systems';
 
@@ -89,10 +90,10 @@ export const LAYOUTS: LayoutSpec[] = [
     { code: 'guild_custom_furni', title: 'Group furni', group: 'Groups', kind: 'grid', blurb: 'Furni in a group\'s colours; the buyer picks the group. Name it guild_custom_furni.', images: [ HEADER_IMAGE, TEASER_IMAGE ], texts: [ HEADER_TEXT, DESCRIPTION_TEXT ] },
     { code: 'guild_forum', title: 'Group forums', group: 'Groups', kind: 'grid', blurb: 'Buy a forum for a group; the first offer is picked for the buyer.', images: [ HEADER_IMAGE ], texts: [ HEADER_TEXT, DESCRIPTION_TEXT ] },
 
-    { code: 'builders_club_frontpage', title: 'Builders Club', group: 'Builders Club', kind: 'info', blurb: 'The Builders Club\'s own front page, with its membership.', ...DESCRIPTION_ONLY },
-    { code: 'builders_club_addons', title: 'Builders Club add-ons', group: 'Builders Club', kind: 'info', blurb: 'More Builders Club furni slots.', ...DESCRIPTION_ONLY },
+    { code: 'builders_club_frontpage', title: 'Builders Club', group: 'Builders Club', kind: 'info', blurb: 'What Builders Club is, with a button to the hotel\'s web shop.', ...DESCRIPTION_ONLY, offersNote: 'The client lists no offers here: the button opens the web shop. Sell memberships in the catalog on a Builders Club loyalty page.' },
+    { code: 'builders_club_addons', title: 'Builders Club add-ons', group: 'Builders Club', kind: 'builders', blurb: 'Upgrades that raise a member\'s Builders Club furni limit.', ...DESCRIPTION_ONLY, offersNote: 'Only Builders Club members can buy an upgrade.' },
     { code: 'recolorable_furniture', title: 'Recolorable furni', group: 'Builders Club', kind: 'grid', blurb: 'The recolorable building blocks (*_recolorable): a palette under the preview picks the colour a builder places each in.', images: [ HEADER_IMAGE, TEASER_IMAGE ], texts: [ HEADER_TEXT, DESCRIPTION_TEXT ], offersNote: 'Builders place these from the Builders Club, each in the colour picked from its palette below; the palettes are set on the server (Turbo:Rooms RecolorablePalettes).' },
-    { code: 'builders_club_loyalty', title: 'Builders Club loyalty', group: 'Builders Club', kind: 'info', blurb: 'Builders Club for loyalty points.', ...DESCRIPTION_ONLY },
+    { code: 'builders_club_loyalty', title: 'Builders Club loyalty', group: 'Builders Club', kind: 'builders', blurb: 'Builders Club memberships, sold in the catalog; Habbo\'s cost diamonds.', ...DESCRIPTION_ONLY },
 
     { code: 'marketplace', title: 'Marketplace', group: 'Hotel systems', kind: 'info', blurb: 'The player marketplace.', ...HEADER_ONLY, offersNote: 'The marketplace\'s listings, not offers.' },
     { code: 'marketplace_own_items', title: 'My marketplace items', group: 'Hotel systems', kind: 'info', blurb: 'A player\'s own marketplace listings.', ...HEADER_ONLY },
@@ -121,4 +122,4 @@ export const layoutOf = (code: string): LayoutSpec => BY_CODE.get(code) ?? {
 export const isKnownLayout = (code: string) => BY_CODE.has(code);
 
 /** Whether the layout sells its own offers, so they're worth arranging. */
-export const showsOffers = (spec: LayoutSpec) => spec.kind === 'grid' || spec.kind === 'bundle' || spec.kind === 'pets' || spec.kind === 'spaces';
+export const showsOffers = (spec: LayoutSpec) => spec.kind === 'grid' || spec.kind === 'bundle' || spec.kind === 'pets' || spec.kind === 'spaces' || spec.kind === 'builders';

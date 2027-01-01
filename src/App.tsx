@@ -22,6 +22,7 @@ import { RecyclerPage } from '#/pages/catalog/RecyclerPage';
 import { SongsPage } from '#/pages/catalog/SongsPage';
 import { VouchersPage } from '#/pages/catalog/VouchersPage';
 import { ChatlogPage } from '#/pages/ChatlogPage';
+import { ClientPage } from '#/pages/client/ClientPage';
 import { CommandLogPage } from '#/pages/CommandLogPage';
 import { ConsolePage } from '#/pages/ConsolePage';
 import { ContentPage } from '#/pages/content/ContentPage';
@@ -40,7 +41,6 @@ import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
-import { PacketIdsPage } from '#/pages/PacketIdsPage';
 import { GroupPage } from '#/pages/permissions/GroupPage';
 import { GroupsPage } from '#/pages/permissions/GroupsPage';
 import { LogPage, NodesPage, SearchPage } from '#/pages/permissions/LookupPages';
@@ -56,6 +56,7 @@ import { ReportPage } from '#/pages/reports/ReportPage';
 import { ReportsPage } from '#/pages/reports/ReportsPage';
 import { WordFilterPage } from '#/pages/reports/WordFilterPage';
 import { RewardTracksPage } from '#/pages/reward-tracks/RewardTracksPage';
+import { ImportRoomPage } from '#/pages/rooms/ImportRoomPage';
 import { RoomBotsPage } from '#/pages/rooms/RoomBotsPage';
 import { RoomFurniturePage } from '#/pages/rooms/RoomFurniturePage';
 import { RoomModelsPage } from '#/pages/rooms/RoomModelsPage';
@@ -90,6 +91,7 @@ export const App = () => (
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="rooms/models" element={<RoomModelsPage />} />
             <Route path="rooms/polls" element={<RoomPollsPage />} />
+            <Route path="rooms/import" element={<ImportRoomPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
             <Route path="rooms/:id/overview" element={<RoomPage />} />
             <Route path="rooms/:id/furniture" element={<RoomFurniturePage />} />
@@ -120,6 +122,7 @@ export const App = () => (
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
             <Route path="notices/:key?" element={<NoticesPage />} />
             <Route path="reward-tracks" element={<RewardTracksPage />} />
+            <Route path="reward-tracks/import" element={<RewardTracksPage importing />} />
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />
@@ -129,7 +132,10 @@ export const App = () => (
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
-            <Route path="packet-ids" element={<PacketIdsPage />} />
+            <Route path="client" element={<ClientPage />} />
+            {/* Its tabs, and the page of the packet ids, before they were all on that one. */}
+            <Route path="client/:tab" element={<Navigate to="/client" replace />} />
+            <Route path="packet-ids" element={<Navigate to="/client" replace />} />
             <Route path="plugins" element={<PluginsPage />} />
             <Route path="plugins/schedule" element={<PluginSchedulePage />} />
             <Route path="plugins/ai" element={<PluginAiPage />} />

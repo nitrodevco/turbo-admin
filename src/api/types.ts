@@ -28,13 +28,13 @@ export interface MeResponse {
     id: number;
     name: string;
     sessionExpiresAtUtc: string;
-    /** Holds `permissions.manage`: may change groups and players lighter than their heaviest group. */
-    canManagePermissions: boolean;
     /** Holds `admin.passkeys.reset`: may give other staff a link to set up or replace their passkey. */
     canResetPasskeys: boolean;
     /** Holds `admin.rooms.view`: may find and inspect rooms. */
     canViewRooms: boolean;
-    /** Holds `admin.rooms.export`: may put any room into a new plugin. */
+    /** Holds `admin.rooms.import`: may build rooms from a room file. */
+    canImportRooms: boolean;
+    /** Holds `admin.rooms.export`: may save any room as a room file. */
     canExportRooms: boolean;
     /** Holds `admin.permissions.view`: may see groups, players' permissions and the log. */
     canViewPermissions: boolean;
@@ -124,6 +124,10 @@ export interface SetupInfoResponse {
     playerName: string;
     /** Finishing the setup replaces the passkeys the player already has. */
     replacesExisting: boolean;
+    /** Whether they have a Discord account linked, which signs them in to the hotel; the page offers to link one when not. */
+    discordLinked: boolean;
+    /** The link of the hotel's owner, who is nobody yet: they pick their username on the page first. */
+    needsAccount: boolean;
 }
 
 export interface AccountPasskey {
@@ -228,7 +232,6 @@ export interface RoomDetailResponse {
     idleAutokickTimeoutSeconds: number;
     muteAllPets: boolean;
     staffPick: boolean;
-    hiddenByBuildersClub: boolean;
     score: number;
     createdAtUtc: string;
     lastActiveUtc: string;
@@ -252,6 +255,7 @@ export interface RoomAbilities {
     muteRoom: boolean;
     unload: boolean;
     alert: boolean;
+    /** Holds `admin.rooms.transfer`: may give the room to another player. */
     transferOwner: boolean;
     /** Owning the room or `room.furni.pickup_any`: may take its furniture back to their owners. */
     pickUpFurni: boolean;

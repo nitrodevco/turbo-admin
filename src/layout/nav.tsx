@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, Shuffle, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -7,7 +7,7 @@ import { useMe } from '#/api/queries';
 import type { MeResponse } from '#/api/types';
 import type { TabItem } from '#/components/Tabs';
 
-type Need = keyof Pick<MeResponse, 'canViewRooms' | 'canViewPlayers' | 'canViewPermissions' | 'canViewCommandLog' | 'canViewChatlog' | 'canViewCatalog' | 'canViewGamedata' | 'canViewSettings' | 'canViewContent' | 'canViewPlugins' | 'canResetPasskeys' | 'canManageRewardTracks' | 'canManageCampaigns' | 'canHandleReports' | 'canViewMessages' | 'canViewTelemetry' | 'canViewApprovals' | 'canBackupDatabase'>;
+type Need = keyof Pick<MeResponse, 'canViewRooms' | 'canImportRooms' | 'canViewPlayers' | 'canViewPermissions' | 'canViewCommandLog' | 'canViewChatlog' | 'canViewCatalog' | 'canViewGamedata' | 'canViewSettings' | 'canViewContent' | 'canViewPlugins' | 'canResetPasskeys' | 'canManageRewardTracks' | 'canManageCampaigns' | 'canHandleReports' | 'canViewMessages' | 'canViewTelemetry' | 'canViewApprovals' | 'canBackupDatabase'>;
 
 /** One page of the panel: where `g` and its letter go, and what the search offers by name. */
 export interface NavItem {
@@ -37,6 +37,7 @@ const PAGES = {
     rooms: { to: '/rooms', label: 'Rooms', icon: <House />, end: false, key: 'r', needs: 'canViewRooms' },
     roomModels: { to: '/rooms/models', label: 'Room models', icon: <LayoutGrid />, end: false, needs: 'canViewContent', words: 'floor plans heightmap' },
     roomPolls: { to: '/rooms/polls', label: 'Room polls', icon: <Vote />, end: false, needs: 'canViewContent', words: 'questions answers survey' },
+    roomImport: { to: '/rooms/import', label: 'Import', icon: <FileUp />, end: false, needs: 'canImportRooms', words: 'room copy build json file qx script habbo upload' },
     groups: { to: '/groups', label: 'Groups', icon: <Shield />, end: false, key: 'b', needs: 'canViewContent', words: 'guilds forums' },
     badgeParts: { to: '/groups/badge-parts', label: 'Badge parts', icon: <Puzzle />, end: false, needs: 'canViewContent' },
     catalog: { to: '/catalog', label: 'Catalog', icon: <Store />, end: false, key: 'c', needs: 'canViewCatalog' },
@@ -70,7 +71,7 @@ const PAGES = {
     sanctions: { to: '/logs/sanctions', label: 'Sanctions', icon: <Gavel />, end: false, needs: 'canViewPlayers', words: 'bans banned cautions warnings moderation punishments' },
     permissionLog: { to: '/logs/permission-log', label: 'Permission log', icon: <History />, end: false, needs: 'canViewPermissions' },
     settings: { to: '/settings', label: 'Settings', icon: <SlidersHorizontal />, end: false, key: 'e', needs: 'canViewSettings' },
-    packetIds: { to: '/packet-ids', label: 'Packet ids', icon: <Shuffle />, end: false, needs: 'canViewSettings', words: 'rotate revision manifest headers protocol client build deploy hello' },
+    client: { to: '/client', label: 'Client', icon: <MonitorUp />, end: false, needs: 'canViewSettings', words: 'release deploy publish build git repository branch github gitlab token commit push auto deploy target folder ftp sftp packet ids shuffle revision encryption key roll back' },
     database: { to: '/database', label: 'Database', icon: <DatabaseBackup />, end: false, needs: 'canBackupDatabase', words: 'backup sql dump export download tables mysql' },
     plugins: { to: '/plugins', label: 'Plugins', icon: <Plug />, end: true, key: 'i', needs: 'canViewPlugins' },
     pluginSchedule: { to: '/plugins/schedule', label: 'Schedule', icon: <CalendarClock />, end: false, needs: 'canViewPlugins' },
@@ -107,7 +108,7 @@ export interface NavSection {
 const OVERVIEW: NavEntry = { label: 'Overview', icon: <Gauge />, pages: [ 'dashboard', 'performance', 'clientHealth', 'usage' ], hint: 'The hotel now, how the server and the clients run, and what players use' };
 const LOGS: NavEntry = { label: 'Logs', icon: <ScrollText />, pages: [ 'commandLog', 'chatlog', 'messages', 'currencyLog', 'roomVisits', 'sanctions', 'permissionLog' ], hint: 'Commands run, chat in rooms, private messages, wallet changes, room visits, bans and cautions, permission changes' };
 const MODERATION: NavEntry = { label: 'Moderation', icon: <Flag />, pages: [ 'reports', 'wordFilter' ], hint: 'Calls for help players send, and the word filter' };
-const ROOMS: NavEntry = { label: 'Rooms', icon: <House />, pages: [ 'rooms', 'roomModels', 'roomPolls' ], hint: 'Rooms, who is in them, their settings, the models they are built on, and their polls' };
+const ROOMS: NavEntry = { label: 'Rooms', icon: <House />, pages: [ 'rooms', 'roomModels', 'roomPolls', 'roomImport' ], hint: 'Rooms, who is in them, their settings, the models they are built on, their polls, and importing one from a file' };
 const GROUPS: NavEntry = { label: 'Groups', icon: <Shield />, pages: [ 'groups', 'badgeParts' ], hint: 'Groups, their members, and badge parts' };
 const PLUGINS: NavEntry = { label: 'Plugins', icon: <Plug />, pages: [ 'plugins', 'pluginSchedule', 'pluginAi' ], hint: 'What the server loaded, turning it off or on, its scheduled tasks and AI' };
 const ACCESS: NavEntry = { label: 'Access', icon: <KeyRound />, pages: [ 'permissions', 'staff' ], hint: 'Groups, nodes and staff passkeys' };
@@ -169,7 +170,7 @@ const SECTIONS: NavSection[] = [
         label: 'Server',
         entries: [
             { label: 'Settings', icon: <SlidersHorizontal />, pages: [ 'settings' ], hint: 'How the server is set up' },
-            { label: 'Packet ids', icon: <Shuffle />, pages: [ 'packetIds' ], hint: 'Rotate the ids packets travel under and get a client built with them' },
+            { label: 'Client', icon: <MonitorUp />, pages: [ 'client' ], hint: 'The client players load: building it from its git repository, and where it is published' },
             { label: 'Database', icon: <DatabaseBackup />, pages: [ 'database' ], hint: 'Back up tables and download them as SQL' },
             PLUGINS,
             { label: 'Console', icon: <SquareTerminal />, pages: [ 'console' ], hint: 'Run the hotel\'s commands' },

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { planPluginInstall, planPluginRollback, type Plugin, type PluginActionResponse, type PluginSource, type PluginSourceActionResponse, useCheckPluginSource, useInstallPlugin, usePluginContent, usePluginContributions, usePlugins, useReloadPlugin, useRemovePluginSource, useRescanPlugins, useRollbackPlugin, useSetPluginEnabled, useUpdatePluginSource } from '#/api/plugins';
 import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
+import { RestartServer } from '#/components/RestartServer';
 import { OpenRow } from '#/components/RowList';
 import { Tabs } from '#/components/Tabs';
 import { toast, toastError } from '#/components/toast';
@@ -195,6 +196,11 @@ const PluginDetail = ({ plugin, source, canManage, canRollback, canUninstall }: 
     return (
         <div className="flex flex-col gap-3">
             {plugin.error && <ErrorNotice error={new Error(plugin.error)} />}
+            {plugin.waitingVersion && (
+                <WarningNotice>
+                    {`It requires a restart to run new code: ${plugin.waitingVersion} starts when the server restarts${plugin.state === 'loaded' ? `, and ${plugin.version} runs until then` : ''}.`}
+                </WarningNotice>
+            )}
             <dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[9rem_1fr]">
                 <dt className="text-muted">Key</dt>
                 <dd className="font-mono break-all">{plugin.key}</dd>
@@ -439,6 +445,7 @@ export const PluginsPage = () => {
     const [ editing, setEditing ] = useState<PluginSource | 'new' | null>(null);
     const [ packing, setPacking ] = useState(false);
     const loaded = data?.plugins.filter(plugin => plugin.state === 'loaded').length ?? 0;
+    const waiting = data?.plugins.filter(plugin => plugin.waitingVersion) ?? [];
     const canLink = !!data?.canInstall && data.uploadEnabled;
     const canUpload = !!data?.canManage && data.uploadEnabled;
     const uploadOff = 'Installing from the panel is off (Turbo:Plugin:UploadEnabled)';
@@ -478,6 +485,14 @@ export const PluginsPage = () => {
                     <WarningNotice>Installing plugins from the panel is off. The server allows it with Turbo:Plugin:UploadEnabled.</WarningNotice>
                 )}
                 {data && <MissingNodes canManage={data.canManage} canInstall={data.canInstall} canUninstall={data.canUninstall} uploadEnabled={data.uploadEnabled} />}
+                {waiting.length > 0 && (
+                    <WarningNotice>
+                        <div className="flex flex-col gap-3" data-testid="plugins-waiting">
+                            <span>{`${waiting.map(plugin => `${plugin.name} ${plugin.waitingVersion}`).join(', ')} ${waiting.length === 1 ? 'starts' : 'start'} when the server restarts.`}</span>
+                            <RestartServer compact />
+                        </div>
+                    </WarningNotice>
+                )}
                 {data?.job && <JobPanel job={data.job} canManage={data.canManage} compact={data.job.status !== 'running'} />}
                 {data && (data.sources.length > 0 || canLink) && (
                     <Panel
@@ -521,6 +536,7 @@ export const PluginsPage = () => {
                                             <span className="flex flex-wrap gap-1.5 sm:justify-end">
                                                 {sourceOf(plugin.key)?.updateAvailable && <Badge tone="accent">update available</Badge>}
                                                 {plugin.dev && <Badge>dev</Badge>}
+                                                {plugin.waitingVersion && <Badge tone="amber">waits for a restart</Badge>}
                                                 <Badge tone={PLUGIN_STATES[plugin.state].tone}>{PLUGIN_STATES[plugin.state].label}</Badge>
                                             </span>
                                         </div>

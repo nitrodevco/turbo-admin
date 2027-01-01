@@ -13,6 +13,7 @@ const KINDS: Record<HabboClientBuiltLibrary['kind'], string> = {
     avatar: 'avatar data',
     'variable-fx': 'Variable FX',
     texts: 'texts',
+    sounds: 'sounds',
     chat: 'chat styles',
     template: 'templates',
     'window-manager': 'templates and theme',

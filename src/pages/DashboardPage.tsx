@@ -1,9 +1,8 @@
-import { ChevronRight, Cpu, CupSoda, PlugZap, SlidersHorizontal } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { ChevronRight, PlugZap, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useCommandLog } from '#/api/commandLog';
-import { useFurnitureList } from '#/api/gamedata';
 import { useLive } from '#/api/live';
 import { type Plugin, usePlugins, useReloadPlugin } from '#/api/plugins';
 import { useDashboard, useHotelAbilities, useMe } from '#/api/queries';
@@ -184,61 +183,6 @@ const PluginAlerts = () => {
     return failed.length > 0 ? <FailedPlugins plugins={failed} canManage={data?.canManage ?? false} /> : null;
 };
 
-const ATTENTION_TONES = {
-    bad: { edge: 'border-bad-line', words: 'text-bad' },
-    warn: { edge: 'border-warn-line', words: 'text-warn' },
-};
-
-/**
- * A card at the top of the overview about something to see to: what it is in its tone (the
- * failed plugins' card has its title so), a line on it, and where to fix it.
- */
-const Attention = ({ tone, icon, title, link, children }: { tone: keyof typeof ATTENTION_TONES; icon: ReactNode; title: string; link: ReactNode; children: ReactNode }) => (
-    <section className={cx('card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5', ATTENTION_TONES[tone].edge)}>
-        <div className="min-w-0 flex-[1_1_16rem]">
-            <h2 className={cx('flex items-center gap-2 text-sm font-semibold [&>svg]:size-4', ATTENTION_TONES[tone].words)}>{icon}{title}</h2>
-            <div className="mt-0.5 text-xs text-muted">{children}</div>
-        </div>
-        {link}
-    </section>
-);
-
-/**
- * Furniture the server runs as plain furniture where it has their logic (a group forum terminal
- * that opens no forum): a line on the overview, to the library's list of them.
- */
-const LogicAlert = () => {
-    const { data } = useFurnitureList('', '', 'logic-mismatch', 0);
-    const count = data?.total ?? 0;
-
-    return count > 0 && (
-        <Attention
-            tone="bad"
-            icon={<Cpu />}
-            title={`${count} furniture ${count === 1 ? 'runs' : 'run'} with the wrong logic`}
-            link={<TextLink to="/gamedata/library/furniture?tag=logic-mismatch">Fix in the library</TextLink>}
-        >
-            The server has a logic for each, but runs it as plain furniture: in a room it does nothing of its own.
-        </Attention>
-    );
-};
-
-const VendingConfigAlert = () => {
-    const { data } = useFurnitureList('', 'floor', 'vending-config-missing', 0);
-    const count = data?.total ?? 0;
-
-    return count > 0 && (
-        <Attention
-            tone="warn"
-            icon={<CupSoda />}
-            title={`${count} vending ${count === 1 ? 'machine needs' : 'machines need'} hand items`}
-            link={<TextLink to="/gamedata/library/furniture?tag=vending-config-missing">Review vending machines</TextLink>}
-        >
-            Choose the items each machine gives in its furniture settings.
-        </Attention>
-    );
-};
-
 const NO_FILTER = { player: '', command: '', outcome: '', source: '' };
 
 /** The last few commands staff and the console ran, newest first: what has been done lately, a click from the whole log. */
@@ -293,7 +237,6 @@ export const DashboardPage = () => {
     const canViewRooms = useMe().data?.canViewRooms ?? false;
     const canViewCommandLog = useMe().data?.canViewCommandLog ?? false;
     const canViewPlugins = useMe().data?.canViewPlugins ?? false;
-    const canViewGamedata = useMe().data?.canViewGamedata ?? false;
     const canControl = useCanControlHotel();
     const live = useLive(state => state.connected);
     const now = useMinuteClock();
@@ -310,8 +253,6 @@ export const DashboardPage = () => {
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {canViewPlugins && <PluginAlerts />}
-                {canViewGamedata && <LogicAlert />}
-                {canViewGamedata && <VendingConfigAlert />}
                 {isPending && <Loading />}
                 {data && (
                     <>

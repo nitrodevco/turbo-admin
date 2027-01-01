@@ -91,6 +91,33 @@ export interface RewardTrackDetail {
     furni: RewardTrackPrizeFurni[];
 }
 
+/** One track of a capture, and what taking it in does. */
+export interface RewardTrackImportChange {
+    id: string;
+    action: 'added' | 'changed' | 'unchanged';
+    premiumChanged: boolean;
+    themeChanged: boolean;
+    tasksAdded: string[];
+    tasksChanged: string[];
+    tasksRemoved: string[];
+    prizesAdded: string[];
+    prizesChanged: string[];
+    prizesRemoved: string[];
+    warnings: string[];
+}
+
+export interface RewardTrackImportPlan {
+    tracks: RewardTrackImportChange[];
+    saved: boolean;
+    changes: boolean;
+}
+
+/** Habbo's `RewardTracks` message as its client read it, and the tracks of it to take in (all when empty). */
+export interface RewardTrackImportRequest {
+    capture: unknown;
+    only: string[] | null;
+}
+
 const KEY = [ 'reward-tracks' ];
 
 export const useRewardTracks = (enabled = true) => useQuery({
@@ -135,3 +162,8 @@ export const useSetRewardTrackEnabled = () => useTrackChange(async ({ id, enable
 
 /** Reads the tables again, after an edit made by hand. */
 export const useReloadRewardTracks = () => useTrackChange(() => post<{ tracks: RewardTrackListItem[] }>('/reward-tracks/reload'));
+
+export const useImportRewardTracks = () => useTrackChange((request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import', request));
+
+/** What taking a capture in would do; nothing changes. */
+export const previewRewardTrackImport = (request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import/preview', request);

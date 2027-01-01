@@ -1,9 +1,9 @@
 import { Check, Hammer, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { FILES, type GamedataFile, type GamedataStatus, useRebuild, useSetFileKey } from '#/api/gamedata';
+import { FILES, type GamedataFile, type GamedataStatus, useGamedataFiles, useRebuild, useSetFileKey } from '#/api/gamedata';
 import { PhoneLabel, Row, SortedRowList } from '#/components/RowList';
-import { Ago, Badge, Button, ErrorNotice, IconButton, Input, Panel, SuccessNotice } from '#/components/ui';
+import { Ago, Badge, Button, ErrorNotice, IconButton, Input, Loading, Panel, SuccessNotice } from '#/components/ui';
 import type { SortKeys } from '#/lib/sort';
 
 import { formatSize } from './labels';
@@ -86,14 +86,22 @@ const FILE_KEYS: SortKeys<FileRow> = {
  */
 export const ClientFiles = ({ status }: { status: GamedataStatus }) => {
     const rebuild = useRebuild();
+    const { data, error } = useGamedataFiles();
+
+    if (error)
+        return <ErrorNotice error={error} />;
+
+    if (!data)
+        return <Loading />;
+
     const files: FileRow[] = [
-        { what: 'Furniture data', file: status.furnitureData, setting: 'furnituredata.url' },
-        { what: 'Product data', file: status.productData, setting: 'productdata.url' },
-        { what: 'External texts', file: status.externalTexts, setting: 'gamedata.urls.externalTexts' },
-        { what: 'Figure data', file: status.figureData, setting: 'figuredata.url' },
-        { what: 'External variables', file: status.externalVariables, setting: 'nitro.config.url' },
-        ...(status.figureMap ? [ { what: 'Figure map', file: status.figureMap, setting: 'figuremap.url' } ] : []),
-        ...(status.effectMap ? [ { what: 'Effect map', file: status.effectMap, setting: 'effectmap.url' } ] : []),
+        { what: 'Furniture data', file: data.furnitureData, setting: 'furnituredata.url' },
+        { what: 'Product data', file: data.productData, setting: 'productdata.url' },
+        { what: 'External texts', file: data.externalTexts, setting: 'gamedata.urls.externalTexts' },
+        { what: 'Figure data', file: data.figureData, setting: 'figuredata.url' },
+        { what: 'External variables', file: data.externalVariables, setting: 'nitro.config.url' },
+        { what: 'Figure map', file: data.figureMap, setting: 'figuremap.url' },
+        { what: 'Effect map', file: data.effectMap, setting: 'effectmap.url' },
     ];
 
     return (
@@ -119,14 +127,14 @@ export const ClientFiles = ({ status }: { status: GamedataStatus }) => {
                 keys={FILE_KEYS}
             >
                 {(row) => {
-                    const keys = status.fileKeys?.[row.file.file];
+                    const keys = data.fileKeys[row.file.file];
 
                     return (
                         <Row key={row.file.file}>
                             <span className="min-w-0">
                                 <span className="block font-medium">{row.what}</span>
                                 {status.publicUrl
-                                    ? <a href={`${status.publicUrl}/gamedata/${row.file.file}/0`} target="_blank" rel="noreferrer" title="Open the file as clients load it" className="block truncate font-mono text-2xs text-muted hover:text-accent hover:underline">{status.publicUrl}/gamedata/{row.file.file}/0</a>
+                                    ? <a href={`${status.publicUrl}/${row.file.file}/0`} target="_blank" rel="noreferrer" title="Open the file as clients load it" className="block truncate font-mono text-2xs text-muted hover:text-accent hover:underline">{status.publicUrl}/{row.file.file}/0</a>
                                     : <span className="block truncate font-mono text-2xs text-muted" title="Set Turbo:Gamedata:PublicUrl to open it from here">/gamedata/{row.file.file}/0</span>}
                             </span>
                             {keys

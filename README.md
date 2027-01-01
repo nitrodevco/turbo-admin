@@ -15,21 +15,26 @@ It has:
 - **Rooms**: find any room, invisible ones too, by name, owner or id, and see its settings, who's
   in it right now, rights and bans. Only shown if you have `admin.rooms.view`. With the room
   permissions the hotel asks for, also edit its settings, kick, mute and ban people, lift bans,
-  remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert. Its
+  remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert; with
+  `admin.rooms.transfer`, give it to another player. Its
   Visitors tab lists who went into it lately. With `admin.rooms.export` and the Plugins page,
   Export puts a room into a pack to share it; another hotel installs the pack on its Plugins page,
   which needs `admin.rooms.import` there, and the room is built for its owner or the player named.
+  With `admin.rooms.import`, Import also builds a room from a single file, such as one the QX
+  script "Room Copy" saved of a room on Habbo.
 - **Players**: find any player by name or id, the online ones alone if you like, and see whether
   they're online and where (and a link to the room), their balances, sanctions, how many rooms they
   own (and a link to them), their profile, their badges (worn ones
   first), their furniture by kind (in their inventory and placed in rooms), how many pets and bots
   they have, and links to their logs (room visits and sanctions among them). Only shown if you
   have `admin.players.view`.
-  With the matching command permissions, warn, ban, silence, trade lock, disconnect them, change
+  With the matching command permissions, warn, ban, silence, trade lock or safety lock them,
+  disconnect them, change
   their balances, give or take badges and put furniture in their inventory, through the hotel's
   own commands. With
   `admin.players.create`, create new players; with `admin.tickets.issue`, give a player a login
-  ticket (single-use or reusable, timed or never running out) for players you outrank.
+  ticket (single-use or reusable, timed or never running out) for players you outrank; with
+  `admin.players.system`, mark one as a system account, which player-facing lists leave out.
 - **Catalog**: the page tree, each page drawn as the client draws it, and an editor beside it.
   With `catalog.manage`: drag pages about the tree and offers about their page or onto another
   page; pick icons and layouts by sight; fill a layout's pictures and words by name; build offers
@@ -66,13 +71,15 @@ It has:
   a schedule and shows **update available**; **Update** and **Check now** run as a job with its log.
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
-- **Packet ids** (under Server): the revision the server speaks, and **Rotate ids** to give every
-  packet a new id. Rotated ids wait: a client build fetches them with the **build token**
-  (**Generate a build token** makes one and shows it once), reports
-  back when it is done, and the server then warns everyone online and changes over. **Start the
-  client build** has the server call your host's **deploy address**; **Activate** changes over by
-  hand, for a host that does not report back. Seen with `admin.settings.view`, changed with
-  `settings.manage`.
+- **Client** (under Server): the client players load. Set the git repository and
+  branch it is built from, with an access token for a private one (never shown): **Build and deploy** has
+  the server build the newest commit, or one you choose, and publish it to every target, and
+  **Auto deploy** does so by itself at every push, until you choose a commit. Choosing the repository needs
+  `admin.client.repository`, which no wildcard grants, as a build runs that repository's code on the
+  server. The same card shows the release that is live, with its packet ids. Each deploy gives every packet a
+  new id and, while the hotel encrypts, makes a new key: once every target has the client, the server warns
+  everyone online and changes over. Whether a deploy does that is under Settings (`Turbo:ClientUpdate`).
+  Below it, **Targets** are where the client goes: a folder on the server, or SFTP, FTPS or FTP. Seen with `admin.settings.view`, changed with `settings.manage`.
 - **Console**: the operator commands you may run (`online`, `whois`, `ban`, `hotelalert`,
   `reload`, ...), run as you, with your permissions. Every use is logged like typing it in the
   hotel, and commands that need confirming ask first.

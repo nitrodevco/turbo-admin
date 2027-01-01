@@ -115,6 +115,7 @@ export const roomCalls = (id: number) => ({
     kickAll: () => post<RoomActionResponse>(`${room(id)}/kick-all`),
     setMuted: (muted: boolean) => put<RoomActionResponse>(`${room(id)}/muted`, { muted }),
     unload: () => post<RoomActionResponse>(`${room(id)}/unload`),
+    giveTo: (name: string) => put<RoomActionResponse>(`${room(id)}/owner`, { name }),
     alert: (message: string) => post<RoomActionResponse>(`${room(id)}/alert`, { message }),
     saveBot: (botId: number, bot: RoomBotRequest) => put<RoomActionResponse>(`${room(id)}/bots/${botId}`, bot),
     pickupBot: (botId: number) => post<RoomActionResponse>(`${room(id)}/bots/${botId}/pickup`),
@@ -137,4 +138,56 @@ export const useRoomAction = (id: number) => {
             void queryClient.invalidateQueries({ queryKey: [ 'rooms' ] });
         },
     });
+};
+
+/** A line about a room file, and how many times it applies. */
+export interface RoomCopyNote {
+    text: string;
+    count: number;
+}
+
+/** A furni of a room file this hotel does not have, and how many of it there are. */
+export interface RoomCopyMissingFurni {
+    name: string;
+    count: number;
+}
+
+/** What building a room from its file would make, and what it would leave out or change. */
+export interface RoomCopyPlan {
+    name: string;
+    description: string;
+    copiedFrom: string;
+    /** The hotel's model it is built on; null when it gets a floor plan of its own. */
+    model: string | null;
+    width: number;
+    length: number;
+    floorItems: number;
+    wallItems: number;
+    wiredBoxes: number;
+    bots: number;
+    pets: number;
+    missing: RoomCopyMissingFurni[];
+    notes: RoomCopyNote[];
+}
+
+export interface RoomCopyBuilt {
+    roomId: number;
+    name: string;
+    plan: RoomCopyPlan;
+}
+
+/** A room file, as a pack holds one or the QX script "Room Copy" saves one, and what to make of it here. */
+export interface RoomCopyRequest {
+    copy: unknown;
+    ownerName: string;
+    name: string;
+    /** 0 for none, when the room goes in a Public tab category instead. */
+    categoryId: number;
+    publicCategoryId: number;
+}
+
+/** Building a room from its file: what it would come to, which makes nothing, and the room itself. */
+export const roomCopyCalls = {
+    preview: (copy: unknown) => post<RoomCopyPlan>('/rooms/copies/preview', { copy }),
+    build: (request: RoomCopyRequest) => post<RoomCopyBuilt>('/rooms/copies', request),
 };

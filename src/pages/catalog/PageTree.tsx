@@ -1,7 +1,7 @@
 import { useDndContext } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, EyeOff, FolderOpen, FolderPlus, GripVertical, Hammer, Plus, Star } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, EyeOff, FolderOpen, FolderPlus, GripVertical, Hammer, Plus, ShieldCheck, Star } from 'lucide-react';
 import { type KeyboardEventHandler, type ReactNode, useState } from 'react';
 
 import { catalogIconUrl, useClientAssets } from '#/api/assets';
@@ -47,6 +47,7 @@ const Marks = ({ page }: { page: CatalogPageNode }) => (
         {page.folderOnly && <span title="Folder only: opens the pages under it"><FolderOpen className="size-3.5 shrink-0 text-muted" aria-label="folder only" /></span>}
         {page.display === 'invisible' && <span title="Hidden"><EyeOff className="size-3.5 shrink-0 text-muted" aria-label="hidden" /></span>}
         {inBuildersClub(page.display) && <span title={DISPLAY_LABELS[page.display]}><Hammer className="size-3.5 shrink-0 text-muted" aria-label={DISPLAY_LABELS[page.display]} /></span>}
+        {page.safeFromImports && <span title="Safe from imports"><ShieldCheck className="size-3.5 shrink-0 text-accent" aria-label="safe from imports" /></span>}
     </>
 );
 

@@ -24,6 +24,8 @@ export interface CatalogPageNode {
     offerCount: number;
     /** A heading with no page of its own, as Habbo's "Hot now": it only opens the pages under it. */
     folderOnly: boolean;
+    /** An import of Habbo's catalogue leaves it and its offers as they are. */
+    safeFromImports: boolean;
 }
 
 export interface CatalogCurrency {
@@ -48,6 +50,8 @@ export interface CatalogTree {
     currencies: CatalogCurrency[];
     layouts: string[];
     club: CatalogClubSummary;
+    /** May have an import add the currencies its prices are in: what the Content page asks of adding one. */
+    canAddCurrencies: boolean;
 }
 
 export type Membership = 'HabboClub' | 'BuildersClub';
@@ -96,6 +100,8 @@ export interface CatalogProduct {
     limited: CatalogLimited | null;
     subscriptionType: Membership | null;
     subscriptionDays: number;
+    /** The furni a Builders Club upgrade adds to the limit; 0 for anything else. */
+    furniLimitIncrease: number;
 }
 
 export interface CatalogOffer {
@@ -129,6 +135,8 @@ export interface CatalogPageDetail {
     minRank: number;
     /** A permission node a player needs to see it and the pages under it; null for none. */
     requiredNode: string | null;
+    /** An import of Habbo's catalogue leaves it and its offers as they are. */
+    safeFromImports: boolean;
 }
 
 export interface CatalogFurniture {
@@ -153,6 +161,8 @@ export interface CatalogPageInput {
     minRank?: number;
     /** Left out, a saved page keeps what it was; empty takes it off. */
     requiredNode?: string;
+    /** Left out, a saved page keeps what it was and a new one is a page an import can change. */
+    safeFromImports?: boolean;
 }
 
 export interface CatalogOfferInput {
@@ -182,6 +192,7 @@ export interface CatalogProductInput {
     quantity: number;
     subscription: Membership | null;
     subscriptionDays: number;
+    furniLimitIncrease: number;
 }
 
 interface Saved {
@@ -476,6 +487,101 @@ export interface BulkResult {
     failures: { key: string; error: string }[];
 }
 
+/** Habbo's catalogues to take in from a JSON capture of its client: the normal catalogue's index and pages, the Builders Club's, or both. */
+export interface ImportRequest {
+    capture: unknown;
+    /** Delete the pages here that the capture does not have, with their offers; off, they stay. */
+    removeUnknownPages: boolean;
+    /** Add the activity points its offers are priced in that this hotel has no currency for; off, those offers cost their credits only. */
+    addMissingCurrencies: boolean;
+    publish: boolean;
+}
+
+/**
+ * What importing a capture would do, or did, to each catalogue: null for one
+ * it had nothing of. `featured` is the front page's featured items as Habbo's replace them, null
+ * when it brought none (this hotel's stay). `currencies` are the ones added for its prices.
+ */
+export interface ImportPlans {
+    normal: ImportPlan | null;
+    buildersClub: ImportPlan | null;
+    featured: ImportFeatured | null;
+    currencies: ImportCurrency[];
+    changes: boolean;
+}
+
+/** A currency this hotel lacks that `offers` of the capture's offers are priced in, and the name it is added under. */
+export interface ImportCurrency {
+    activityPointType: number;
+    name: string;
+    offers: number;
+}
+
+/** Habbo's featured items as they replace this hotel's, what was left out and why, and whether they differ from the ones saved now. */
+export interface ImportFeatured {
+    items: ImportFeaturedItem[];
+    skipped: ImportSkip[];
+    changes: boolean;
+}
+
+/** A featured item to save; `note` says how a link to one of Habbo's offers became this one. */
+export interface ImportFeaturedItem {
+    position: number;
+    title: string;
+    image: string;
+    type: FeaturedLinkType;
+    value: string;
+    expiresAtUtc: string | null;
+    note: string | null;
+}
+
+/** A page of the capture and what happens to it; `remove` is a page here that it lacks, deleted, `out` one that only leaves that catalogue, and `safe` one set safe from imports, left as it is. */
+export interface ImportPageChange {
+    name: string;
+    title: string;
+    path: string;
+    action: 'add' | 'update' | 'unchanged' | 'out' | 'remove' | 'safe';
+    pageId: number | null;
+    fields: string[];
+    offersAdded: number;
+    offersChanged: number;
+    /** Offers of another page here moved onto it, where the capture has them now. */
+    offersMoved: number;
+    /** Offers of its own that the capture does not have on it, deleted. */
+    offersRemoved: number;
+}
+
+/** Part of the capture left out, and why. */
+export interface ImportSkip {
+    what: string;
+    reason: string;
+    offers: number;
+}
+
+/** What importing a capture would do, or did, to one catalogue; `category` is the tab the Builders Club's pages go under. */
+export interface ImportPlan {
+    catalog: 'NORMAL' | 'BUILDERS_CLUB';
+    category: string;
+    pages: ImportPageChange[];
+    pagesTakenOut: ImportPageChange[];
+    offersAdded: number;
+    offersChanged: number;
+    offersMoved: number;
+    offersRemoved: number;
+    /** Offers the capture does not have that stay: limited series, club gifts, memberships, and those of pages it never opened. */
+    offersKept: number;
+    offersUnchanged: number;
+    skipped: ImportSkip[];
+    missingClasses: string[];
+    /** Pictures the pages show that this hotel has no file of, by the names the pages give them. */
+    missingPictures: string[];
+    warnings: string[];
+    saved: boolean;
+    published: boolean;
+    unpublishedChanges: number;
+    changes: boolean;
+}
+
 /** A kept copy of the catalog's pages, offers and featured items, to roll back to. */
 export interface CatalogBackup {
     id: number;
@@ -594,6 +700,8 @@ export const catalogCalls = {
         return postForm<CatalogHistory>('/catalog/backups/restore', form);
     },
     reset: (removeLimited: boolean) => post<CatalogHistory>('/catalog/reset', { removeLimited }),
+    previewImport: (request: ImportRequest) => post<ImportPlans>('/catalog/import/preview', request),
+    importCapture: (request: ImportRequest) => post<ImportPlans>('/catalog/import', request),
 };
 
 /** A catalog edit; the tree and pages are read again once it lands, saved or not. */

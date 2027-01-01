@@ -7,17 +7,31 @@ import { toast } from '#/components/toast';
 import { Button, ErrorNotice, Input, Label, Labeled, Select, Switch, WarningNotice } from '#/components/ui';
 import { cx } from '#/lib/cx';
 
-import { lengthOf, membershipOfName } from './labels';
+import { lengthOf, membershipOfName, membershipSize } from './labels';
 import { LimitedSection } from './LimitedSection';
 import { givesOf } from './offers';
 import { ProductDataHint } from './ProductDataHint';
 import { ProductIcon } from './ProductIcon';
-import { type ProductDraft, productDraft } from './products';
+import { blankProduct, type ProductDraft, productDraft, UPGRADE } from './products';
 import { ProductsEditor } from './ProductsEditor';
 import { ancestorsOf } from './tree';
 
-/** What a new offer on this page starts as: a membership in the club window, a gift with the gifts. */
-export type OfferStart = 'item' | 'membership' | 'gift';
+/** What a new offer on this page starts as: a membership in the club window, a Builders Club one or an upgrade on its pages, a gift with the gifts. */
+export type OfferStart = 'item' | 'membership' | 'builders' | 'upgrade' | 'gift';
+
+/** What a new offer gives until it is changed. */
+const startProduct = (start: OfferStart): CatalogProductInput => {
+    switch (start) {
+        case 'membership':
+            return blankProduct('club');
+        case 'builders':
+            return { ...blankProduct('club'), subscription: 'BuildersClub' };
+        case 'upgrade':
+            return { ...blankProduct('club'), ...UPGRADE };
+        default:
+            return blankProduct('floor');
+    }
+};
 
 const CLUB_LEVELS: { value: number; label: string; icon?: ReactNode }[] = [
     { value: 0, label: 'Anyone' },
@@ -35,7 +49,7 @@ const draftOf = (offer: CatalogOffer | null, pageId: number, start: OfferStart):
     costCredits: offer?.costCredits ?? 0,
     costCurrency: offer?.costCurrency ?? 0,
     currencyTypeId: offer?.currencyTypeId ?? null,
-    canGift: offer?.canGift ?? start === 'item',
+    canGift: offer?.canGift ?? (start === 'item' || start === 'upgrade'),
     canBundle: offer?.canBundle ?? start === 'item',
     clubLevel: offer?.clubLevel ?? 0,
     visible: offer?.visible ?? true,
@@ -48,10 +62,9 @@ const draftOf = (offer: CatalogOffer | null, pageId: number, start: OfferStart):
                 quantity: x.quantity,
                 subscription: x.subscriptionType,
                 subscriptionDays: x.subscriptionDays,
+                furniLimitIncrease: x.furniLimitIncrease,
             }, x.definitionName))
-        : start === 'membership'
-            ? [ productDraft({ type: 'club', definitionId: null, extraParam: null, quantity: 1, subscription: 'HabboClub', subscriptionDays: 31 }) ]
-            : [ productDraft({ type: 'floor', definitionId: null, extraParam: null, quantity: 1, subscription: null, subscriptionDays: 0 }) ],
+        : [ productDraft(startProduct(start)) ],
 });
 
 /** The products as the server takes them, without the editor's own bits. */
@@ -62,6 +75,7 @@ const productsOf = (draft: OfferDraft): CatalogProductInput[] => draft.products.
     quantity: x.quantity,
     subscription: x.subscription,
     subscriptionDays: x.subscriptionDays,
+    furniLimitIncrease: x.furniLimitIncrease,
 }));
 
 /** The draft as the server takes it: the products only when they changed, so a fixed offer saves. */
@@ -128,7 +142,8 @@ export const OfferInspector = ({ tree, pageId, offer, start, featured, onDone, o
     const givenOnce = draft.products.some(x => x.type === 'badge' || x.type === 'pet' || x.type === 'robot');
     const single = draft.products.length === 1 ? draft.products[0]! : null;
     const named = membership && single ? membershipOfName(draft.localizationId) : null;
-    const misnamed = named !== null && single !== null && (named.days !== single.subscriptionDays || named.subscription !== (single.subscription ?? 'HabboClub'));
+    const misnamed = named !== null && single !== null && (named.days !== single.subscriptionDays || named.furniLimitIncrease !== single.furniLimitIncrease || named.subscription !== (single.subscription ?? 'HabboClub'));
+    const builders = draft.products.some(x => x.subscription === 'BuildersClub');
     const canBeLimited = normal && offer !== null && !gift && offer.products.length === 1 && [ 'floor', 'wall' ].includes(offer.products[0]?.type ?? '');
     const dirty = !offer || JSON.stringify({ ...draft, products: productsOf(draft) }) !== JSON.stringify({ ...original, products: original ? productsOf(original) : [] });
     const allowed: EditableKind[] = gift ? [ 'floor', 'wall', 'robot' ] : normal ? [ 'floor', 'wall', 'badge', 'effect', 'pet', 'robot', 'club' ] : [ 'floor', 'wall', 'badge', 'effect', 'pet', 'robot' ];
@@ -190,16 +205,16 @@ export const OfferInspector = ({ tree, pageId, offer, start, featured, onDone, o
             </Group>
 
             <Group title="Name and price">
-                <Labeled label="Name key" hint={membership ? 'Empty: named by its length, e.g. habbo_club_3_months.' : gift ? 'Members claim the gift by it, so no two gifts share one.' : 'What product data names it by. Empty: the first item\'s class name.'}>
+                <Labeled label="Name key" hint={builders ? 'What the client names it by, so it starts with builders_club or loyalty_bc. Empty: named by what it gives.' : membership ? 'Empty: named by its length, e.g. habbo_club_3_months.' : gift ? 'Members claim the gift by it, so no two gifts share one.' : 'What product data names it by. Empty: the first item\'s class name.'}>
                     <Input
                         value={draft.localizationId}
                         onChange={(event) => {
                             const name = event.target.value;
                             const said = membershipOfName(name);
 
-                            // A membership named by its length gives that length, as the server names them.
+                            // A membership named by what it gives gives that, as the server names them.
                             setDraft(single?.type === 'club' && said
-                                ? { ...draft, localizationId: name, products: [ { ...single, subscription: said.subscription, subscriptionDays: said.days } ] }
+                                ? { ...draft, localizationId: name, products: [ { ...single, subscription: said.subscription, subscriptionDays: said.days, furniLimitIncrease: said.furniLimitIncrease } ] }
                                 : { ...draft, localizationId: name });
                         }}
                         maxLength={512}
@@ -214,10 +229,14 @@ export const OfferInspector = ({ tree, pageId, offer, start, featured, onDone, o
                 {misnamed && single && named && (
                     <WarningNotice>
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                            <span>The name key says {lengthOf(named.days)}, but the membership gives {lengthOf(single.subscriptionDays)}. The client sells it by its days.</span>
+                            <span>
+                                The name key says {membershipSize(named.days, named.furniLimitIncrease)}, but the offer gives {membershipSize(single.subscriptionDays, single.furniLimitIncrease)}.
+                                {' '}
+                                {builders ? 'Players read the name and get what the offer gives.' : 'The client sells it by its days.'}
+                            </span>
                             {canManage && (
-                                <Button variant="secondary" onClick={() => set('products', [ { ...single, subscription: named.subscription, subscriptionDays: named.days } ])}>
-                                    Make it {lengthOf(named.days)}
+                                <Button variant="secondary" onClick={() => set('products', [ { ...single, subscription: named.subscription, subscriptionDays: named.days, furniLimitIncrease: named.furniLimitIncrease } ])}>
+                                    Make it {membershipSize(named.days, named.furniLimitIncrease)}
                                 </Button>
                             )}
                         </span>
@@ -274,14 +293,10 @@ export const OfferInspector = ({ tree, pageId, offer, start, featured, onDone, o
                     </div>
                 )}
                 <Switch label="Shown" hint="Hidden offers stay known to the client (furnidata links, search) but aren't listed." checked={draft.visible} onChange={value => set('visible', value)} disabled={!canManage} />
-                {!membership && !gift && (
-                    <>
-                        <Switch label="Can be gifted" checked={draft.canGift} onChange={value => set('canGift', value)} disabled={!canManage} />
-                        {givenOnce
-                            ? <p className="text-xs text-muted">Bought one at a time: a badge, a pet or a bot is given once per purchase.</p>
-                            : <Switch label="Can be bought in bulk" checked={draft.canBundle} onChange={value => set('canBundle', value)} disabled={!canManage} />}
-                    </>
-                )}
+                {!gift && <Switch label="Can be gifted" hint={membership ? 'Sent as a present; whoever opens it gets the membership.' : undefined} checked={draft.canGift} onChange={value => set('canGift', value)} disabled={!canManage} />}
+                {!membership && !gift && (givenOnce
+                    ? <p className="text-xs text-muted">Bought one at a time: a badge, a pet or a bot is given once per purchase.</p>
+                    : <Switch label="Can be bought in bulk" checked={draft.canBundle} onChange={value => set('canBundle', value)} disabled={!canManage} />)}
                 {normal && !membership && limited === null && (
                     <>
                         <Switch

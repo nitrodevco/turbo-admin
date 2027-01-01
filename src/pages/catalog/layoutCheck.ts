@@ -31,7 +31,7 @@ export const checkLayout = (spec: LayoutSpec, offers: CatalogOffer[]): LayoutIss
     const shown = offers.filter(x => x.visible);
     const ids = (list: CatalogOffer[]) => list.map(x => x.id);
 
-    if (!showsOffers(spec) && spec.kind !== 'club' && spec.kind !== 'gifts' && offers.length > 0 && spec.code !== 'roomads' && !spec.code.startsWith('builders_club'))
+    if (!showsOffers(spec) && spec.kind !== 'club' && spec.kind !== 'gifts' && offers.length > 0 && spec.code !== 'roomads')
         issues.push({ tone: 'info', text: `This layout never shows its own offers, so the ${offers.length} here aren't seen on it. They're still bought from elsewhere (search, links, furni).`, offers: ids(offers) });
 
     switch (spec.code) {
@@ -137,7 +137,12 @@ export const checkLayout = (spec: LayoutSpec, offers: CatalogOffer[]): LayoutIss
     const empty = showsOffers(spec) && offers.length === 0 && spec.code !== 'pets' && spec.code !== 'single_bundle';
 
     if (empty)
-        issues.push({ tone: 'info', text: 'No offers yet. Add some, or use Build to fill it.' });
+        issues.push({
+            tone: 'info',
+            text: spec.kind === 'builders'
+                ? `No offers yet. Add ${spec.code === 'builders_club_addons' ? 'its upgrades' : 'its memberships'} here, or import a capture of Habbo's catalog.`
+                : 'No offers yet. Add some, or use Build to fill it.',
+        });
 
     return issues;
 };

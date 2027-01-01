@@ -1,32 +1,49 @@
 import { Save } from 'lucide-react';
 import { useState } from 'react';
 
-import { type AssetTarget, type AssetTargetInput, DEFAULT_PORTS, PROTOCOLS, type TargetProtocol, useSaveTarget } from '#/api/bundles';
+import { DEFAULT_PORTS, PROTOCOLS, type PublishTarget, type PublishTargetInput, type TargetProtocol } from '#/api/targets';
 import { Modal, ModalActions, ModalBody } from '#/components/Modal';
 import { toast } from '#/components/toast';
 import { Button, Checkbox, ErrorNotice, Field, Labeled, Segmented, Switch } from '#/components/ui';
 
-const blank: AssetTargetInput = { name: '', protocol: 'sftp', host: '', port: 0, user: '', password: '', remotePath: '', publicUrl: '', allowSelfSigned: false, cloudflareZoneId: '', cloudflareToken: '' };
+const blank: PublishTargetInput = { name: '', protocol: 'sftp', host: '', port: 0, user: '', password: '', remotePath: '', publicUrl: '', allowSelfSigned: false, cloudflareZoneId: '', cloudflareToken: '' };
 
-const inputOf = (target: AssetTarget | null): AssetTargetInput => target
+const inputOf = (target: PublishTarget | null): PublishTargetInput => target
     ? { name: target.name, protocol: target.protocol, host: target.host, port: target.port, user: target.user, password: '', remotePath: target.remotePath, publicUrl: target.publicUrl, allowSelfSigned: target.allowSelfSigned, cloudflareZoneId: target.cloudflareZoneId, cloudflareToken: '' }
     : blank;
+
+/** The examples and hints that depend on what is published there. */
+export interface TargetWords {
+    name: string;
+    host: string;
+    remotePath: string;
+    folder: string;
+    remoteHint: string;
+    folderHint: string;
+    publicUrl: string;
+    publicUrlHint: string;
+}
+
+interface SaveTarget {
+    mutate: (change: { id: number | null; input: PublishTargetInput }, options: { onSuccess: () => void }) => void;
+    isPending: boolean;
+    error: Error | null;
+}
 
 /**
  * Adds a publish target, or edits one (`target`). The saved password and Cloudflare token are never
  * sent back: left empty they are kept, and they can be cleared on purpose.
  */
-export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; onClose: () => void }) => {
+export const TargetForm = ({ target, words, save, onClose }: { target: PublishTarget | null; words: TargetWords; save: SaveTarget; onClose: () => void }) => {
     const [ input, setInput ] = useState(() => inputOf(target));
     const [ clearPassword, setClearPassword ] = useState(false);
     const [ clearToken, setClearToken ] = useState(false);
-    const save = useSaveTarget();
     const remote = input.protocol !== 'folder';
-    const set = (change: Partial<AssetTargetInput>) => setInput(current => ({ ...current, ...change }));
+    const set = (change: Partial<PublishTargetInput>) => setInput(current => ({ ...current, ...change }));
 
     const submit = () => {
         const password = !remote ? null : target === null ? input.password : clearPassword ? '' : input.password ? input.password : null;
-        const body: AssetTargetInput = {
+        const body: PublishTargetInput = {
             ...input,
             name: input.name.trim(),
             host: remote ? input.host.trim() : '',
@@ -41,8 +58,8 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
         };
 
         save.mutate({ id: target?.id ?? null, input: body }, {
-            onSuccess: (saved) => {
-                toast(target ? `Saved ${saved.name}.` : `Added ${saved.name}.`);
+            onSuccess: () => {
+                toast(target ? `Saved ${body.name}.` : `Added ${body.name}.`);
                 onClose();
             },
         });
@@ -56,7 +73,7 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
                     submit();
                 }}
             >
-                <Field label="Name" name="target-name" value={input.name} onChange={event => set({ name: event.target.value })} placeholder="Asset host" required autoFocus />
+                <Field label="Name" name="target-name" value={input.name} onChange={event => set({ name: event.target.value })} placeholder={words.name} required autoFocus />
 
                 <Labeled label="Protocol">
                     <Segmented label="Protocol" value={input.protocol} onChange={value => set({ protocol: value as TargetProtocol })} options={PROTOCOLS} />
@@ -65,7 +82,7 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
                 {remote && (
                     <>
                         <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
-                            <Field label="Host" name="target-host" value={input.host} onChange={event => set({ host: event.target.value })} placeholder="assets.example.com" required className="w-full font-mono" />
+                            <Field label="Host" name="target-host" value={input.host} onChange={event => set({ host: event.target.value })} placeholder={words.host} required className="w-full font-mono" />
                             <Field
                                 label="Port"
                                 name="target-port"
@@ -112,8 +129,8 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
                     name="target-path"
                     value={input.remotePath}
                     onChange={event => set({ remotePath: event.target.value })}
-                    placeholder={remote ? '/var/www/assets' : 'D:\\www\\assets'}
-                    hint={remote ? 'The folder the asset host serves from; bundled/... goes under it.' : 'A folder on this server; bundled/... goes under it.'}
+                    placeholder={remote ? words.remotePath : words.folder}
+                    hint={remote ? words.remoteHint : words.folderHint}
                     className="w-full font-mono"
                 />
                 <Field
@@ -122,8 +139,8 @@ export const TargetForm = ({ target, onClose }: { target: AssetTarget | null; on
                     type="url"
                     value={input.publicUrl}
                     onChange={event => set({ publicUrl: event.target.value })}
-                    placeholder="https://assets.example.com"
-                    hint="Where players load what it holds. A publish points the client's picture addresses here once it holds them."
+                    placeholder={words.publicUrl}
+                    hint={words.publicUrlHint}
                     className="w-full font-mono"
                 />
 

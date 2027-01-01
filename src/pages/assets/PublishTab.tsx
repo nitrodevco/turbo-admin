@@ -1,7 +1,8 @@
 import { ChevronDown, ExternalLink, FlaskConical, GitCompare, History, KeyRound, Pencil, Plug, Plus, Send, Trash2 } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 
-import { type AssetPublishEntry, type AssetTarget, DEFAULT_PORTS, PROTOCOLS, useDeleteTarget, useForgetHostKey, useTargetHistory, useTargetPending, useTargets, useTestTarget } from '#/api/bundles';
+import { type AssetPublishEntry, type AssetTarget, useDeleteTarget, useForgetHostKey, useSaveTarget, useTargetHistory, useTargetPending, useTargets, useTestTarget } from '#/api/bundles';
+import { addressOf, PROTOCOLS } from '#/api/targets';
 import { ask } from '#/components/confirm';
 import { Modal, ModalBody } from '#/components/Modal';
 import { Pagination } from '#/components/Pagination';
@@ -14,18 +15,7 @@ import { plural } from '#/lib/plural';
 
 import { CompareModal } from './CompareModal';
 import { usePublishTo } from './publishTo';
-import { TargetForm } from './TargetForm';
-
-/** Where a target sends to, as one line: a folder's path, or the server, its port and its folder. */
-const addressOf = (target: AssetTarget) => {
-    if (target.protocol === 'folder')
-        return target.remotePath || '-';
-
-    const port = target.port || DEFAULT_PORTS[target.protocol];
-    const user = target.user ? `${target.user}@` : '';
-
-    return `${user}${target.host}:${port}${target.remotePath.startsWith('/') ? '' : '/'}${target.remotePath}`;
-};
+import { TargetForm, type TargetWords } from './TargetForm';
 
 /** What a publish did, in a line; with how many addresses Cloudflare purged after it, when any were. */
 const counts = (entry: AssetPublishEntry) =>
@@ -286,6 +276,17 @@ const TargetCard = ({ target, canManage, busy, onEdit, onHistory }: { target: As
     );
 };
 
+const WORDS: TargetWords = {
+    name: 'Asset host',
+    host: 'assets.example.com',
+    remotePath: '/var/www/assets',
+    folder: 'D:\\www\\assets',
+    remoteHint: 'The folder the asset host serves from; bundled/... goes under it.',
+    folderHint: 'A folder on this server; bundled/... goes under it.',
+    publicUrl: 'https://assets.example.com',
+    publicUrlHint: 'Where players load what it holds. A publish points the client\'s picture addresses here once it holds them.',
+};
+
 /**
  * Where the bundles go: each target, how far behind it is and its last publish, and, for staff who
  * manage the assets, testing, publishing (a dry run only counts) and editing them.
@@ -294,6 +295,7 @@ export const PublishTab = ({ canManage, busy }: { canManage: boolean; busy: bool
     const { data, error } = useTargets();
     const [ editing, setEditing ] = useState<AssetTarget | 'new' | null>(null);
     const [ history, setHistory ] = useState<AssetTarget | null>(null);
+    const save = useSaveTarget();
 
     return (
         <>
@@ -314,7 +316,7 @@ export const PublishTab = ({ canManage, busy }: { canManage: boolean; busy: bool
                 )}
             </Panel>
 
-            {editing && <TargetForm target={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+            {editing && <TargetForm target={editing === 'new' ? null : editing} words={WORDS} save={save} onClose={() => setEditing(null)} />}
             <HistoryModal target={history} onClose={() => setHistory(null)} />
         </>
     );

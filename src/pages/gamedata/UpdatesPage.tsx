@@ -31,7 +31,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { HabboProducts } from './ProductsTab';
 import { PublishSteps } from './PublishSteps';
 import { SourcesTab } from './SourcesTab';
-import { useGamedata } from './state';
+import { useGamedataAndAssets } from './state';
 import { TemplateProblems } from './TemplateProblems';
 import { HabboTexts } from './TextsTab';
 import { type Category, CATEGORY_GROUPS, LIBRARY_CATEGORIES } from './updates';
@@ -275,7 +275,7 @@ const TABS = [ 'waiting', 'publish', 'gamedata', 'checks', 'history' ] as const;
  * are kept on their own tab).
  */
 export const UpdatesPage = () => {
-    const state = useGamedata();
+    const state = useGamedataAndAssets();
     const [ tab, toTab ] = usePathTab(TABS);
     const categories = useCategories(state.status, state.canManage);
     const { data: job } = useAssetJob();

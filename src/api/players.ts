@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { type ListOrder, orderParams } from '#/lib/sort';
 
-import { api, post, remove } from './client';
+import { api, post, put, remove } from './client';
 import { liveInterval } from './live';
 import type { RunCommandResponse } from './types';
 
@@ -48,6 +48,7 @@ export interface PlayerSanctionItem {
 
 export interface PlayerDiscordInfo {
     id: string;
+    /** As of their last sign-in with it; empty for one linked while they were set up as an admin and not used yet. */
     username: string;
     linkedAtUtc: string;
     /** Their sign-ins to the public site that have not ended. */
@@ -80,6 +81,10 @@ export interface PlayerDetailResponse {
     silenced: PlayerRestriction | null;
     /** Their trade lock (`trade` denied), when one holds now. */
     tradeLocked: PlayerRestriction | null;
+    /** Habbo's account safety lock is on: they can't buy, gift or sell until it is lifted. */
+    safetyLocked: boolean;
+    /** An account the hotel or a plugin acts as, left out of what players are shown of others. */
+    isSystemAccount: boolean;
 }
 
 export const usePlayerSearch = (text: string, by: PlayerSearchMode, online: boolean, page: number, order: ListOrder | null) => useQuery({
@@ -142,6 +147,8 @@ export interface PlayerAbilities {
     unban: boolean;
     silence: boolean;
     tradelock: boolean;
+    /** Holds `command.safetylock`: lock a player's account, and lift it. */
+    safetyLock: boolean;
     disconnect: boolean;
     warn: boolean;
     alert: boolean;
@@ -157,6 +164,8 @@ export interface PlayerAbilities {
     issueTickets: boolean;
     /** Holds `admin.accounts.manage`: unlink Discord and end public site sign-ins, for players they outrank. */
     manageAccounts: boolean;
+    /** Holds `admin.players.system`: mark a system account, or a person again, for players they outrank. */
+    markSystemAccounts: boolean;
 }
 
 export interface NewPlayerRequest {
@@ -202,7 +211,7 @@ export const usePlayerAbilities = () => useQuery({
 });
 
 export interface PlayerActionRequest {
-    action: 'ban' | 'unban' | 'silence' | 'unsilence' | 'tradelock' | 'untradelock' | 'disconnect' | 'warn' | 'alert' | 'give' | 'givebadge' | 'takebadge' | 'giveitem' | 'gift';
+    action: 'ban' | 'unban' | 'silence' | 'unsilence' | 'tradelock' | 'untradelock' | 'safetylock' | 'unsafetylock' | 'disconnect' | 'warn' | 'alert' | 'give' | 'givebadge' | 'takebadge' | 'giveitem' | 'gift';
     duration?: string;
     reason?: string;
     currency?: string;
@@ -223,3 +232,5 @@ export const actOnPlayer = (id: number, request: PlayerActionRequest) =>
 export const unlinkDiscord = (id: number) => remove<void>(`/players/${id}/discord`);
 
 export const endSiteSessions = (id: number) => remove<void>(`/players/${id}/site-sessions`);
+
+export const setSystemAccount = (id: number, systemAccount: boolean) => put<void>(`/players/${id}/system-account`, { systemAccount });

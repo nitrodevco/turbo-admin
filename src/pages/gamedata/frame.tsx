@@ -8,11 +8,11 @@ import { ErrorNotice, Loading } from '#/components/ui';
 import { plural } from '#/lib/plural';
 import { JobPanel } from '#/pages/assets/JobPanel';
 
-import type { useGamedata } from './state';
+import type { useGamedata, useGamedataAndAssets } from './state';
 import { LIBRARY_CATEGORIES, waitingLink } from './updates';
 
 /** A page's body once the gamedata and the assets are both read: until then, loading or why not. */
-export const Loaded = ({ state, children }: { state: ReturnType<typeof useGamedata>; children: (status: GamedataStatus, assets: AssetsStatus) => ReactNode }) => {
+export const Loaded = ({ state, children }: { state: ReturnType<typeof useGamedataAndAssets>; children: (status: GamedataStatus, assets: AssetsStatus) => ReactNode }) => {
     if (state.error)
         return <ErrorNotice error={state.error} />;
 
@@ -22,10 +22,7 @@ export const Loaded = ({ state, children }: { state: ReturnType<typeof useGameda
     return children(state.status, state.assets);
 };
 
-/**
- * A page's body once the gamedata is read, for a page that asks the assets no more than whether
- * you may change them: it doesn't wait on them, which are slower to answer.
- */
+/** A page's body once the gamedata is read, for a page that shows nothing of the assets' own state. */
 export const GamedataLoaded = ({ state, children }: { state: ReturnType<typeof useGamedata>; children: (status: GamedataStatus) => ReactNode }) => {
     if (state.error)
         return <ErrorNotice error={state.error} />;
