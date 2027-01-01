@@ -1,4 +1,4 @@
-import { Ban, DoorOpen, Ellipsis, Gavel, Megaphone, MicOff, Power, Trash2, UserX } from 'lucide-react';
+import { Ban, DoorOpen, Ellipsis, Gavel, Handshake, Megaphone, MicOff, Power, Trash2, UserX } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -9,7 +9,7 @@ import type { RoomDetailResponse, RoomPlayerRef } from '#/api/types';
 import { ask, type Question } from '#/components/confirm';
 import { Sheet, SheetItem } from '#/components/Sheet';
 import { TabbedPanel } from '#/components/TabbedPanel';
-import { AddRow, Ago, Avatar, Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Kv, Label, Loading, PageBody, Panel, Segmented, Select, Stat, Switch, Textarea, TextLink } from '#/components/ui';
+import { AddRow, Ago, Avatar, Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Kv, Label, Labeled, Loading, PageBody, Panel, Segmented, Select, Stat, Switch, Textarea, TextLink } from '#/components/ui';
 import { formatDateTime } from '#/lib/time';
 
 import { doorModeLabel, tradeModeLabel, whoLabel } from './labels';
@@ -112,13 +112,44 @@ const InsideRow = ({ room, player, run, busy, onMore, linked }: { room: RoomDeta
     );
 };
 
-/** The room as a whole: its switches, a pop-up for everyone in it, and what clears or closes it. */
+/**
+ * Giving the room to another player, by name. It works whether or not the room is loaded; only the
+ * room itself changes hands, and a group's home room is refused unless the hotel allows it.
+ */
+const GiveSheet = ({ room, run, busy, open, onClose }: { room: RoomDetailResponse; run: Run; busy: boolean; open: boolean; onClose: () => void }) => {
+    const calls = roomCalls(room.id);
+    const [ name, setName ] = useState('');
+    const to = name.trim();
+
+    const give = (event: FormEvent) => {
+        event.preventDefault();
+        run(() => calls.giveTo(to), { title: `Give ${room.name} to ${to}?`, body: `It stops being ${room.ownerName}'s at once.`, confirm: 'Give', danger: true }, () => {
+            setName('');
+            onClose();
+        });
+    };
+
+    return (
+        <Sheet title={`Give ${room.name} away`} open={open} onClose={onClose}>
+            <form onSubmit={give} className="flex flex-col gap-3 px-3 py-3">
+                <Labeled label="New owner">
+                    <Input value={name} onChange={event => setName(event.target.value)} placeholder="Player name" autoComplete="off" spellCheck={false} autoFocus />
+                </Labeled>
+                <p className="text-xs text-muted">{room.ownerName} owns it now. Furniture, bots and pets in the room stay with their owners, and everyone else keeps their rights.</p>
+                <Button type="submit" variant="danger" icon={<Handshake />} disabled={busy || to === ''}>Give the room</Button>
+            </form>
+        </Sheet>
+    );
+};
+
+/** The room as a whole: its switches, a pop-up for everyone in it, and what clears it, closes it or gives it away. */
 const RoomControls = ({ room, run, busy }: { room: RoomDetailResponse; run: Run; busy: boolean }) => {
     const calls = roomCalls(room.id);
     const [ alert, setAlert ] = useState('');
+    const [ giving, setGiving ] = useState(false);
     const { can } = room;
 
-    if (!can.muteRoom && !can.kickAll && !can.unload && !can.alert)
+    if (!can.muteRoom && !can.kickAll && !can.unload && !can.alert && !can.transferOwner)
         return null;
 
     const handleAlert = (event: FormEvent) => {
@@ -147,7 +178,7 @@ const RoomControls = ({ room, run, busy }: { room: RoomDetailResponse; run: Run;
                     <Button type="submit" variant="secondary" icon={<Megaphone />} disabled={busy || !room.isLoaded || alert.trim() === ''}>Send alert</Button>
                 </form>
             )}
-            {(can.kickAll || can.unload) && (
+            {(can.kickAll || can.unload || can.transferOwner) && (
                 <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
                     <Label className="text-bad">Danger zone</Label>
                     <div className="grid grid-cols-2 gap-2">
@@ -161,9 +192,15 @@ const RoomControls = ({ room, run, busy }: { room: RoomDetailResponse; run: Run;
                                 Unload
                             </Button>
                         )}
+                        {can.transferOwner && (
+                            <Button variant="danger" icon={<Handshake />} disabled={busy} className="col-span-2" onClick={() => setGiving(true)}>
+                                Give to another player
+                            </Button>
+                        )}
                     </div>
                 </div>
             )}
+            <GiveSheet room={room} run={run} busy={busy} open={giving} onClose={() => setGiving(false)} />
         </Panel>
     );
 };

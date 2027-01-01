@@ -17,6 +17,7 @@ import { PlayerControls } from './PlayerControls';
 import { PlayerHeader } from './PlayerHeader';
 import { PLAYER_TABS } from './playerTabs';
 import { activeBan, restrictionLabel } from './restrictions';
+import { SystemAccountCard } from './SystemAccountCard';
 import { usePlayerAction } from './usePlayerAction';
 
 /** What holds on them now, in words: "banned, for good · muted, ends in 2 hr"; empty when nothing does. */
@@ -27,6 +28,7 @@ const holdsOf = (player: PlayerDetailResponse) => {
         ban && `banned, ${restrictionLabel({ untilUtc: ban.expiresUtc })}`,
         player.silenced && `muted, ${restrictionLabel(player.silenced)}`,
         player.tradeLocked && `trade locked, ${restrictionLabel(player.tradeLocked)}`,
+        player.safetyLocked && 'safety locked',
     ].filter((x): x is string => !!x);
 };
 
@@ -164,7 +166,7 @@ const Overview = ({ player }: { player: PlayerDetailResponse }) => {
                     label="Sanctions"
                     value={player.sanctions.length.toLocaleString()}
                     tone={ban ? 'bad' : holds.length > 0 ? 'warn' : undefined}
-                    detail={holds.length > 0 ? `${[ ban && 'banned', player.silenced && 'muted', player.tradeLocked && 'trade locked' ].filter(Boolean).join(' · ')} now` : undefined}
+                    detail={holds.length > 0 ? `${[ ban && 'banned', player.silenced && 'muted', player.tradeLocked && 'trade locked', player.safetyLocked && 'safety locked' ].filter(Boolean).join(' · ')} now` : undefined}
                 />
             </section>
 
@@ -184,20 +186,23 @@ const Overview = ({ player }: { player: PlayerDetailResponse }) => {
 /**
  * Who they are and how they sign in: their profile (what holds on them, where they are, their
  * motto, look and when they joined) beside a login ticket that logs in as them (issued and taken
- * away here, by staff who may) and the Discord account they sign in to the public site with.
+ * away here, by staff who may), the Discord account they sign in to the public site with, and
+ * whether they are a system account.
  */
 const Account = ({ player }: { player: PlayerDetailResponse }) => {
     const me = useMe().data;
     const { data: abilities } = usePlayerAbilities();
     const tickets = abilities?.issueTickets ?? false;
+    const marks = abilities?.markSystemAccounts ?? false;
 
     return (
         <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
             <Profile player={player} linkRooms={me?.canViewRooms ?? false} />
-            {(tickets || player.discord) && (
+            {(tickets || player.discord || marks || player.isSystemAccount) && (
                 <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
                     {tickets && <LoginTicketCard key={`ticket-${player.id}`} playerId={player.id} playerName={player.name} />}
                     {player.discord && <DiscordCard playerId={player.id} playerName={player.name} discord={player.discord} canManage={abilities?.manageAccounts ?? false} />}
+                    {(marks || player.isSystemAccount) && <SystemAccountCard player={player} canMark={marks} />}
                 </div>
             )}
         </div>
@@ -208,8 +213,8 @@ const Account = ({ player }: { player: PlayerDetailResponse }) => {
  * One player as staff look them up, laid out as a room is: a header that names them on every tab
  * (`PlayerHeader`, as `RoomHeader` does a room), the overview (`Overview`), the inventory (their
  * furniture and badges, with adding either), and their account (`Account`: their profile, login
- * ticket and Discord account). Each tab is in the
- * path: `/players/5/inventory`.
+ * ticket, Discord account and whether they are a system account). Each tab is in the path:
+ * `/players/5/inventory`.
  */
 export const PlayerPage = () => {
     const id = Number(useParams().id);
