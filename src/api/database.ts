@@ -4,14 +4,23 @@ import { saveFile } from '#/lib/download';
 
 import { api, apiBlob, post, remove } from './client';
 
-/** A table of the database to back up. */
+/** A table of the database: to back up, or to free up the space of. */
 export interface DatabaseTable {
     name: string;
     rows: number;
-    /** MySQL's own count, which it keeps as it goes: near, not exact, and on MySQL 8 up to a day old. */
+    /** MySQL's own count, which it keeps as it goes: near, not exact. */
     rowsEstimated: boolean;
     /** Its data and indexes, when the database says. */
     bytes: number | null;
+    /** What freeing up its space could give back at most, when the database says. */
+    freeBytes: number | null;
+}
+
+/** What freeing up a table's space gave back, or why it could not be done. */
+export interface OptimizedTable {
+    name: string;
+    freedBytes: number;
+    error: string | null;
 }
 
 /** A backup built on the server, kept to download until `keptUntilUtc`. */
@@ -29,9 +38,10 @@ export interface DatabaseBackup {
 
 const DATABASE_KEY = [ 'database' ] as const;
 const BACKUPS_KEY = [ ...DATABASE_KEY, 'backups' ] as const;
+const TABLES_KEY = [ ...DATABASE_KEY, 'tables' ] as const;
 
 export const useDatabaseTables = () => useQuery({
-    queryKey: [ ...DATABASE_KEY, 'tables' ],
+    queryKey: TABLES_KEY,
     queryFn: () => api<{ tables: DatabaseTable[] }>('/database/tables'),
 });
 
@@ -49,6 +59,16 @@ export const useBuildDatabaseBackup = () => {
     return useMutation({
         mutationFn: (tables: string[]) => post<DatabaseBackup>('/database/backups', { tables }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: BACKUPS_KEY }),
+    });
+};
+
+/** Frees up the space of the tables named, one after another; large ones run as a job too. */
+export const useFreeUpSpace = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (tables: string[]) => post<{ tables: OptimizedTable[] }>('/database/optimize', { tables }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: TABLES_KEY }),
     });
 };
 

@@ -64,7 +64,7 @@ export interface MeResponse {
     canManageCampaigns: boolean;
     /** Holds `admin.approvals.view`: may see the approvals inbox; deciding needs each request's node. */
     canViewApprovals: boolean;
-    /** Holds `admin.database.backup`: may back up the database's tables and download them as SQL. */
+    /** Holds `admin.database.backup`: may back up the database's tables, download them as SQL, and free up their space. */
     canBackupDatabase: boolean;
     /** Holds `admin.server.update`: may see what is new for the hotel, put it live and say what updates by itself. */
     canUpdateServer: boolean;

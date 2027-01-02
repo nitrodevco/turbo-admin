@@ -1,14 +1,17 @@
-import { DatabaseBackup, Download, Trash2 } from 'lucide-react';
+import { DatabaseBackup, Download, HardDrive, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { type DatabaseBackup as Backup, type DatabaseTable, downloadDatabaseBackup, useBuildDatabaseBackup, useDatabaseBackups, useDatabaseTables, useDeleteDatabaseBackup } from '#/api/database';
+import { type DatabaseBackup as Backup, type DatabaseTable, downloadDatabaseBackup, type OptimizedTable, useBuildDatabaseBackup, useDatabaseBackups, useDatabaseTables, useDeleteDatabaseBackup, useFreeUpSpace } from '#/api/database';
 import { ask } from '#/components/confirm';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
-import { Button, CHECK_CLASS, EmptyState, ErrorNotice, IconButton, Loading, PageBody, PageHeader, Panel, TextButton, WarningNotice } from '#/components/ui';
+import { Button, CHECK_CLASS, EmptyState, ErrorNotice, IconButton, Loading, PageBody, PageHeader, Panel, SuccessNotice, TextButton, WarningNotice } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
 import { plural } from '#/lib/plural';
 import { formatDateTime } from '#/lib/time';
+
+/** The least a table could give back to be worth listing: the database keeps a few MB ready in each large one. */
+const WORTH_FREEING = 10 * 1024 * 1024;
 
 /** A table's rows as the database says them: MySQL's are its estimate. */
 const rowsOf = (table: DatabaseTable) => `${table.rowsEstimated ? '≈ ' : ''}${table.rows.toLocaleString()}`;
@@ -93,6 +96,106 @@ const TablePicker = ({ tables, chosen, onChange, disabled }: { tables: DatabaseT
     );
 };
 
+/** What the last run gave back, table by table, and the tables it had to leave. */
+const FreedNotice = ({ tables }: { tables: OptimizedTable[] }) => {
+    const done = tables.filter(table => table.error === null);
+    const failed = tables.filter(table => table.error !== null);
+
+    return (
+        <div className="flex flex-col gap-3 border-b border-line p-4">
+            {done.length > 0 && (
+                <SuccessNotice>
+                    Gave {formatBytes(done.reduce((sum, table) => sum + table.freedBytes, 0))} back to the disk.
+                    <ul className="mt-1 text-xs text-muted">
+                        {done.map(table => (
+                            <li key={table.name}>
+                                <span className="font-mono">{table.name}</span>
+                                {` ${formatBytes(table.freedBytes)}`}
+                            </li>
+                        ))}
+                    </ul>
+                </SuccessNotice>
+            )}
+            {failed.map(table => (
+                <WarningNotice key={table.name}>
+                    <span className="font-mono">{table.name}</span> was left as it was. The database says: {table.error}
+                </WarningNotice>
+            ))}
+        </div>
+    );
+};
+
+/**
+ * The tables whose files have room to give back to the disk, all chosen until they are unticked,
+ * and the button that does it. A table that gave its room back is no longer listed.
+ */
+const FreeSpacePanel = ({ tables, error, pending, disabled, free }: { tables: DatabaseTable[]; error: unknown; pending: boolean; disabled: boolean; free: ReturnType<typeof useFreeUpSpace> }) => {
+    const [ left, setLeft ] = useState<ReadonlySet<string>>(new Set());
+    const listed = useMemo(
+        () => tables.filter(table => (table.freeBytes ?? 0) >= WORTH_FREEING).sort((a, b) => (b.freeBytes ?? 0) - (a.freeBytes ?? 0)),
+        [ tables ],
+    );
+    const picked = listed.filter(table => !left.has(table.name));
+
+    const toggle = (name: string, on: boolean) => {
+        const next = new Set(left);
+
+        if (on)
+            next.delete(name);
+        else
+            next.add(name);
+
+        setLeft(next);
+    };
+
+    return (
+        <Panel
+            title="Free up space"
+            description="Deleted rows leave room in a table's file that only that table can use again. This gives it back to the disk. The hotel can stay open, but do a big table in a quiet hour: it is locked for a moment, and the disk needs room for a copy of it meanwhile."
+            actions={listed.length > 0 && (
+                <>
+                    <span className="text-xs text-muted tabular-nums">
+                        {plural(picked.length, 'table')}
+                        {picked.length > 0 && ` · ${formatBytes(picked.reduce((sum, table) => sum + (table.freeBytes ?? 0), 0))}`}
+                    </span>
+                    <Button icon={<HardDrive />} disabled={disabled || picked.length === 0} onClick={() => free.mutate(picked.map(table => table.name), { onError: toastError })}>
+                        {free.isPending ? 'Freeing up…' : 'Free up space'}
+                    </Button>
+                </>
+            )}
+        >
+            {error !== null && <div className="p-4"><ErrorNotice error={error} /></div>}
+            {pending && <Loading />}
+            {free.data && !free.isPending && <FreedNotice tables={free.data.tables} />}
+            {error === null && !pending && listed.length === 0 && (
+                <EmptyState>No table has {formatBytes(WORTH_FREEING)} or more to give back.</EmptyState>
+            )}
+            {listed.length > 0 && (
+                <ul className="divide-y divide-line">
+                    {listed.map(table => (
+                        <li key={table.name}>
+                            <label className="flex cursor-pointer items-center gap-3 px-4 py-2 hover:bg-subtle/60 has-[:disabled]:cursor-default">
+                                <input
+                                    type="checkbox"
+                                    className={CHECK_CLASS}
+                                    checked={!left.has(table.name)}
+                                    disabled={free.isPending}
+                                    onChange={event => toggle(table.name, event.target.checked)}
+                                />
+                                <span className="min-w-0 flex-1 truncate font-mono text-ui">{table.name}</span>
+                                <span className="shrink-0 text-right text-xs whitespace-nowrap text-muted tabular-nums">
+                                    {formatBytes(table.freeBytes ?? 0)}
+                                    {' to give back'}
+                                </span>
+                            </label>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Panel>
+    );
+};
+
 const BackupRow = ({ backup, busy, onDownload, onDelete }: { backup: Backup; busy: boolean; onDownload: () => void; onDelete: () => void }) => (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -123,20 +226,22 @@ const BackupRow = ({ backup, busy, onDownload, onDelete }: { backup: Backup; bus
  * Backing up the database: choose its tables, build the backup on the server (a large one takes a
  * while; the panel waits for it), and download it as a .sql file that drops each table and creates
  * it again with its rows. Every table is read at the same moment. A backup is kept on the server a
- * while to download again, then deleted. Holders of `admin.database.backup` only.
+ * while to download again, then deleted. Under it, freeing up the room deleted rows left in the
+ * tables' files, never at the same time as a backup. Holders of `admin.database.backup` only.
  */
 export const DatabasePage = () => {
     const tables = useDatabaseTables();
     const backups = useDatabaseBackups();
     const build = useBuildDatabaseBackup();
     const remove = useDeleteDatabaseBackup();
+    const free = useFreeUpSpace();
     const [ chosen, setChosen ] = useState<Set<string>>(new Set());
     const [ downloading, setDownloading ] = useState<string | null>(null);
     const all = tables.data?.tables ?? [];
     const picked = all.filter(table => chosen.has(table.name));
     const pickedBytes = picked.reduce((sum, table) => sum + (table.bytes ?? 0), 0);
     const items = backups.data?.items ?? [];
-    const busy = build.isPending || remove.isPending || downloading !== null;
+    const busy = build.isPending || remove.isPending || free.isPending || downloading !== null;
 
     const download = (backup: Backup) => {
         setDownloading(backup.id);
@@ -211,6 +316,8 @@ export const DatabasePage = () => {
                         </ul>
                     )}
                 </Panel>
+
+                <FreeSpacePanel tables={all} error={tables.error} pending={tables.isPending} disabled={busy} free={free} />
             </PageBody>
         </>
     );
