@@ -41,6 +41,7 @@ import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
+import { PacksPage } from '#/pages/packs/PacksPage';
 import { GroupPage } from '#/pages/permissions/GroupPage';
 import { GroupsPage } from '#/pages/permissions/GroupsPage';
 import { LogPage, NodesPage, SearchPage } from '#/pages/permissions/LookupPages';
@@ -130,6 +131,7 @@ export const App = () => (
             <Route path="content/room-models" element={<Navigate to="/rooms/models" replace />} />
             <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
+            <Route path="packs" element={<PacksPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
             <Route path="client" element={<ClientPage />} />

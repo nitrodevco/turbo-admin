@@ -148,7 +148,7 @@ const LevelForm = ({ free, start, onAdded }: { free: number[]; start: number; on
  * The recycler's prize table: what a player gets for the furni they put in. Each level has the
  * odds a recycle gives a prize of it and the furni it gives; the rarest level whose roll comes up
  * wins, else the lowest. With no level that has a prize, the recycler is closed. A change is used
- * by the next recycle. Packs bring levels and prizes too (the Plugins page); a prize whose level
+ * by the next recycle. Packs bring levels and prizes too (the Packs page); a prize whose level
  * the table lacks waits at the foot of the page.
  */
 export const RecyclerPage = () => {

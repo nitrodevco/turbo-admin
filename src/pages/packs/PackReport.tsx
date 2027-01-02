@@ -1,9 +1,9 @@
-import type { PluginContentItem, PluginContentOutcome, PluginContentReport, PluginContentSection } from '#/api/plugins';
+import type { PackItem, PackOutcome, PackReport as Report, PackSection } from '#/api/packs';
 import { Badge, type BadgeTone } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 /** An outcome in the words the server's own summary uses, and its tone, in the order they are counted. */
-const OUTCOMES: [ PluginContentOutcome, string, BadgeTone ][] = [
+const OUTCOMES: [ PackOutcome, string, BadgeTone ][] = [
     [ 'given', 'added', 'green' ],
     [ 'updated', 'updated', 'green' ],
     [ 'adopted', 'adopted', 'neutral' ],
@@ -17,16 +17,18 @@ const OUTCOMES: [ PluginContentOutcome, string, BadgeTone ][] = [
 ];
 
 /** The outcomes whose items are each named, with why: the rest are only counted. */
-const NAMED: PluginContentOutcome[] = [ 'kept', 'waiting', 'refused', 'removed', 'dropped', 'pruned' ];
+const NAMED: PackOutcome[] = [ 'kept', 'waiting', 'refused', 'removed', 'dropped', 'pruned' ];
 
-const labelOf = (outcome: PluginContentOutcome) => OUTCOMES.find(x => x[0] === outcome)?.[1] ?? outcome;
+const labelOf = (outcome: PackOutcome) => OUTCOMES.find(x => x[0] === outcome)?.[1] ?? outcome;
 
 /** Why an item is as it is: the server's reason, or what a waiting one names that the hotel lacks. */
-const whyOf = (item: PluginContentItem) =>
+const whyOf = (item: PackItem) =>
     item.reason ?? (item.missing.length > 0 ? `The hotel lacks ${item.missing.join(', ')}.` : null);
 
-const Section = ({ section }: { section: PluginContentSection }) => {
-    const named = section.items.filter(item => NAMED.includes(item.outcome));
+const Section = ({ section, choosing }: { section: PackSection; choosing?: boolean }) => {
+    // A plan lists what staff choose over on its own; one that would wait or be refused still says why here.
+    const named = section.items.filter(item => NAMED.includes(item.outcome) && !(choosing && item.conflict && (item.outcome === 'kept' || item.outcome === 'removed')));
+    const rest = section.items.filter(item => !NAMED.includes(item.outcome));
 
     return (
         <li className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
@@ -56,11 +58,11 @@ const Section = ({ section }: { section: PluginContentSection }) => {
                     ))}
                 </ul>
             )}
-            {section.items.length > named.length && (
+            {rest.length > 0 && (
                 <details className="text-xs">
-                    <summary className="cursor-pointer text-muted select-none">{named.length > 0 ? 'The rest' : section.items.length === 1 ? 'The item' : `All ${plural(section.items.length, 'item')}`}</summary>
+                    <summary className="cursor-pointer text-muted select-none">{rest.length < section.items.length ? 'The rest' : rest.length === 1 ? 'The item' : `All ${plural(rest.length, 'item')}`}</summary>
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
-                        {section.items.filter(item => !NAMED.includes(item.outcome)).map(item => (
+                        {rest.map(item => (
                             <code key={item.key} title={labelOf(item.outcome)} className="rounded bg-subtle px-1.5 py-0.5 break-all">{item.key}</code>
                         ))}
                     </span>
@@ -71,10 +73,11 @@ const Section = ({ section }: { section: PluginContentSection }) => {
 };
 
 /**
- * A plugin's content, section by section: a plan, what an install did, or what the hotel holds of
- * it. Each section counts its items by what became of them; the ones kept as the hotel's own,
- * waiting, refused or left removed are named with why, and the rest are a list to open.
+ * A pack, section by section: a plan, what an install did, or what the hotel holds of it. Each
+ * section counts its items by what became of them; the ones kept as the hotel's own, waiting,
+ * refused or left removed are named with why, and the rest are a list to open. With `choosing`,
+ * the items staff choose over are left to the list of them above (`PackConflicts`).
  */
-export const ContentReport = ({ report, empty }: { report: PluginContentReport; empty: string }) => (report.sections.length === 0
+export const PackReport = ({ report, empty, choosing }: { report: Report; empty: string; choosing?: boolean }) => (report.sections.length === 0
     ? <p className="text-xs text-muted">{empty}</p>
-    : <ul className="divide-y divide-line" data-testid="plugin-content-report">{report.sections.map(section => <Section key={section.section} section={section} />)}</ul>);
+    : <ul className="divide-y divide-line" data-testid="pack-report">{report.sections.map(section => <Section key={section.section} section={section} choosing={choosing} />)}</ul>);

@@ -106,89 +106,11 @@ export interface PluginsResponse {
     canUninstall: boolean;
 }
 
-/**
- * What became of one item of a plugin's content, or would on a plan: `given` (added), `updated`,
- * `adopted` (the hotel had an equal row), `kept` (the hotel's own row differs, or staff changed
- * it), `waiting` (it names something the hotel lacks), `refused`, `removed` (staff deleted it,
- * and it stays deleted) or `unchanged`.
- */
-export type PluginContentOutcome = 'given' | 'updated' | 'adopted' | 'kept' | 'waiting' | 'refused' | 'removed' | 'unchanged' | 'dropped' | 'pruned';
-
-export interface PluginContentItem {
-    key: string;
-    outcome: PluginContentOutcome;
-    /** The id of the hotel's row, once it has one. */
-    targetId: string | null;
-    /** What a waiting item names that the hotel lacks. */
-    missing: string[];
-    /** Why it was refused or kept. */
-    reason: string | null;
-}
-
-/** One section of a plugin's content: its items, the ones that could not be read, and why the whole section failed. */
-export interface PluginContentSection {
-    section: string;
-    title: string;
-    items: PluginContentItem[];
-    faults: { item: string; why: string }[];
-    error: string | null;
-}
-
-/** A plan, what an install did, or what the hotel holds of a plugin; `summary` says it in a line. */
-export interface PluginContentReport {
-    pluginKey: string;
-    /** The version this content is of; for what the hotel holds, the one last installed (null: never). */
-    version: string | null;
-    summary: string;
-    sections: PluginContentSection[];
-    /** The player its rooms are built for, as staff named them; null for the hotel's owner. */
-    roomOwner: string | null;
-}
-
-/** How a plugin's content is installed: what staff choose on its plan. */
-export interface PluginContentChoices {
-    /** Rows the hotel keeps as its own take the plugin's values. */
-    overwrite: boolean;
-    /** Whose its rooms become, by name: null for whoever was named before, empty for the hotel's owner. */
-    roomOwner: string | null;
-    /** Its rooms are built without the furni the hotel lacks, rather than waiting for them. */
-    roomsWithoutMissingFurni: boolean;
-    /** The catalog page a new page of its goes under when its pack names none the hotel has: null makes it a tab. */
-    catalogParentId: number | null;
-    /** The catalog is published once its pages are saved, every unpublished edit with them. */
-    publishCatalog: boolean;
-    /** What it gave before and its pack no longer has is deleted, where still as given and its section allows. */
-    prune: boolean;
-}
-
-/** A plugin's content in the hotel: what the hotel holds of it, the sections its folder brings now, and its version. */
-export interface PluginContentStatus {
-    ledger: PluginContentReport;
-    brings: string[];
-    version: string | null;
-}
-
-/** A kind of content this server installs from plugins, and what the staff member may do with it. */
-export interface PluginContentSectionInfo {
-    name: string;
-    title: string;
-    /** May install a plugin that brings it. */
-    canInstall: boolean;
-    /** May put the hotel's rows of it into a new plugin. */
-    canExport: boolean;
-    /** Whether its rows are offered to choose from; those of one that is not (rooms) are named by id. */
-    listed: boolean;
-}
-
-/**
- * What an action did: a refusal or a failed load is `ok: false`, with why. `content` is what
- * became of the plugin's content, or would on a plan; null when it brings none.
- */
+/** What an action did: a refusal or a failed load is `ok: false`, with why. */
 export interface PluginActionResponse {
     ok: boolean;
     message: string;
     plugin: Plugin | null;
-    content: PluginContentReport | null;
 }
 
 const PLUGINS_KEY = [ 'plugins' ];
@@ -257,79 +179,24 @@ export const useSetPluginEnabled = () => usePluginAction(({ key, enabled }: { ke
 
 export const useRescanPlugins = () => usePluginAction<void>(() => post<PluginActionResponse>('/plugins/rescan'));
 
-/** A package as the install routes take it, with how its content is installed. */
-const packageForm = (file: File, choices: PluginContentChoices) => {
+/** Installs a plugin package: a zip with `manifest.json` and the plugin's sources, which the server compiles. */
+export const useInstallPlugin = () => usePluginAction((file: File) => {
     const form = new FormData();
 
     form.append('file', file);
-    form.append('overwrite', String(choices.overwrite));
-    form.append('roomsWithoutMissingFurni', String(choices.roomsWithoutMissingFurni));
-    form.append('publishCatalog', String(choices.publishCatalog));
-    form.append('prune', String(choices.prune));
 
-    if (choices.catalogParentId !== null)
-        form.append('catalogParentId', String(choices.catalogParentId));
-
-    if (choices.roomOwner !== null)
-        form.append('roomOwner', choices.roomOwner);
-
-    return form;
-};
-
-/** What installing the package would do, its content item by item: nothing is installed. */
-export const planPluginInstall = (file: File, choices: PluginContentChoices) =>
-    postForm<PluginActionResponse>('/plugins/install/plan', packageForm(file, choices));
-
-/** Installs a plugin package: a zip with `manifest.json` and the plugin's sources, which the server compiles, and its content. */
-export const useInstallPlugin = () => usePluginAction(({ file, choices }: { file: File; choices: PluginContentChoices }) =>
-    postForm<PluginActionResponse>('/plugins/install', packageForm(file, choices)));
-
-/** What rolling the plugin back to a kept version would do. */
-export const planPluginRollback = (key: string, version: string, choices: PluginContentChoices) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback/plan`, { version, ...choices });
-
-export const useRollbackPlugin = () => usePluginAction(({ key, version, choices }: { key: string; version: string; choices: PluginContentChoices }) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version, ...choices }));
-
-/** What the hotel holds of a plugin's content; read while its row is open. */
-export const usePluginContent = (key: string) => useQuery({
-    queryKey: [ ...PLUGINS_KEY, key, 'content' ],
-    queryFn: () => api<PluginContentStatus>(`/plugins/${encodeURIComponent(key)}/content`),
+    return postForm<PluginActionResponse>('/plugins/install', form);
 });
 
-/** What installing the plugin's content from its folder again would do. */
-export const planPluginContent = (key: string, choices: PluginContentChoices) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { ...choices, dryRun: true });
-
-/** Installs the plugin's content from its folder again: what waited is tried, what the hotel deleted stays deleted. */
-export const useInstallPluginContent = () => usePluginAction(({ key, choices }: { key: string; choices: PluginContentChoices }) =>
-    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/content`, { ...choices, dryRun: false }));
-
-/** The kinds of content this server installs from plugins. */
-export const useContentSections = (enabled = true) => useQuery({
-    queryKey: [ ...PLUGINS_KEY, 'content-sections' ],
-    queryFn: () => api<PluginContentSectionInfo[]>('/plugins/content-sections'),
-    enabled,
-});
-
-/** The keys of the hotel's rows of one section, to choose from for a new plugin; read once that is asked for. */
-export const useContentKeys = (section: string, enabled: boolean) => useQuery({
-    queryKey: [ ...PLUGINS_KEY, 'content-sections', section ],
-    queryFn: async () => (await api<{ section: string; keys: string[] }>(`/plugins/content-sections/${encodeURIComponent(section)}`)).keys,
-    enabled,
-});
+export const useRollbackPlugin = () => usePluginAction(({ key, version }: { key: string; version: string }) =>
+    post<PluginActionResponse>(`/plugins/${encodeURIComponent(key)}/rollback`, { version }));
 
 /** What uninstalling keeps: `keep-data` takes only its code and links, `delete-data` its tables, settings and grants too. */
 export type PluginUninstallMode = 'keep-data' | 'delete-data';
 
-/**
- * One thing of a plugin's data: a table (`count` its rows), a setting overridden in the panel
- * (`detail` its value, null for a secret), a grant (`count` assignments, `detail` who), or a
- * section of the content it gave (`name` its title, `count` the rows deleting its data takes back,
- * `detail` what stays and why).
- */
+/** One thing of a plugin's data: a table (`count` its rows), a setting overridden in the panel (`detail` its value, null for a secret) or a grant (`count` assignments, `detail` who). */
 export interface PluginDataItem {
-    kind: 'table' | 'setting' | 'grant' | 'variable' | 'text' | 'content';
+    kind: 'table' | 'setting' | 'grant' | 'variable' | 'text';
     name: string;
     count: number;
     detail: string | null;

@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, Package, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -51,6 +51,7 @@ const PAGES = {
     campaigns: { to: '/campaigns', label: 'Campaigns', icon: <CalendarDays />, end: false, needs: 'canManageCampaigns' },
     onlineRewards: { to: '/online-rewards', label: 'Online rewards', icon: <Timer />, end: false, needs: 'canViewSettings' },
     content: { to: '/content', label: 'Content', icon: <Puzzle />, end: false, key: 't', needs: 'canViewContent', words: 'achievements badges navigator currencies daily tasks quests' },
+    packs: { to: '/packs', label: 'Packs', icon: <Package />, end: false, needs: 'canViewContent', words: 'content pack install import zip export share make update rooms catalog pages achievements' },
     updates: { to: '/gamedata/updates', label: 'Sync & publish', icon: <ArrowDownUp />, end: false, key: 'g', needs: 'canViewGamedata', words: 'habbo updates sync take in download client files checks broken assets sources history' },
     library: { to: '/gamedata/library', label: 'Library', icon: <Armchair />, end: false, key: 'f', needs: 'canViewGamedata', words: 'furniture definitions furnidata logic bundles clothing figures effects pets palettes breeds pet speech lines hand items vending badges' },
     media: { to: '/gamedata/media', label: 'Media library', icon: <Images />, end: false, needs: 'canViewGamedata', words: 'images pictures upload picker web_promo c_images icons assets photos' },
@@ -138,6 +139,7 @@ const SECTIONS: NavSection[] = [
             { label: 'Campaigns', icon: <CalendarDays />, pages: [ 'campaigns' ], hint: 'Gift calendars: a door a day, each with a gift' },
             { label: 'Online rewards', icon: <Timer />, pages: [ 'onlineRewards' ], hint: 'Currency paid to players for time online' },
             { label: 'Content', icon: <Puzzle />, pages: [ 'content' ], hint: 'Achievements, badges, the navigator, currencies' },
+            { label: 'Packs', icon: <Package />, pages: [ 'packs' ], hint: 'Ready-made content to install: rooms, catalog pages, achievements and more, and making a pack of your own' },
         ],
     },
     {

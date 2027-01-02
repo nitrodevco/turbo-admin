@@ -6,15 +6,15 @@ import type { RoomDetailResponse } from '#/api/types';
 import type { TabItem } from '#/components/Tabs';
 import { Button, ButtonLink, ErrorNotice, LiveBadge, PageHeader, SuccessNotice } from '#/components/ui';
 import { useRememberRecent } from '#/lib/recent';
-import { PackageDialog } from '#/pages/plugins/PackageDialog';
+import { MakePackDialog } from '#/pages/packs/MakePackDialog';
 
 import { doorModeLabel } from './labels';
 
 /**
  * The header of a room's pages: its name, the facts that identify it, whether it is live, its
  * chat log and its export (for staff who may have them), and its tabs. Export opens Make a pack
- * with the room chosen: the room leaves as a plugin another hotel installs, so it is offered to
- * staff who see the Plugins page. Settings is a tab only for staff who may change them. A
+ * with the room chosen: the room leaves in a pack another hotel installs, so it is offered to
+ * staff who see the Packs page. Settings is a tab only for staff who may change them. A
  * player's pages have the same header (`PlayerHeader`).
  */
 export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResponse | undefined; tab: 'overview' | 'furniture' | 'bots' | 'pets' | 'settings' }) => {
@@ -48,16 +48,13 @@ export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResp
                 </LiveBadge>
             )}
             {me?.canViewChatlog && <ButtonLink to={`/logs/chat-log?${new URLSearchParams({ room: String(id) })}`} icon={<MessagesSquare />}>Chat</ButtonLink>}
-            {room && me?.canExportRooms && me.canViewPlugins && (
-                <Button variant="secondary" icon={<Package />} title="Put the room into a pack, which any Turbo hotel installs on its Plugins page" onClick={() => setExporting(true)}>
+            {room && me?.canExportRooms && me.canViewContent && (
+                <Button variant="secondary" icon={<Package />} title="Put the room into a pack, which any Turbo hotel installs on its Packs page" onClick={() => setExporting(true)}>
                     Export
                 </Button>
             )}
             {room && exporting && (
-                <PackageDialog
-                    pluginKey="hotel"
-                    pack
-                    open
+                <MakePackDialog
                     preset={{ key: `room-${room.id}`, name: room.name, content: { rooms: [ String(room.id) ] } }}
                     onClose={() => setExporting(false)}
                 />

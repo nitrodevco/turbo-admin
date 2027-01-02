@@ -33,7 +33,7 @@ const changesOf = (changes: string[]) => changes.map(x => PART_NAMES[x] ?? x).jo
  */
 export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { release: HabboClientRelease; preview: ChatStyleClientPreview | undefined; error: unknown; defaultOpen?: boolean }) => {
     const canManage = useCanManageContent();
-    const canViewPlugins = useMe().data?.canViewPlugins;
+    const canViewContent = useMe().data?.canViewContent;
     const take = useImportChatStyles();
     const reset = useResetChatStyles();
     const [ replace, setReplace ] = useState(false);
@@ -121,7 +121,7 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
                     <FileButton accept=".nitro" icon={<FileUp />} variant="ghost" busy={take.isPending} title="A habbo-free-flow-chat-com bundle: another hotel's, or one built elsewhere" onFile={file => run(file)}>
                         Take in a bundle file
                     </FileButton>
-                    {canViewPlugins && <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>}
+                    {canViewContent && <ButtonLink to="/packs" icon={<Package />}>Packs</ButtonLink>}
                 </div>
             )}
         </>

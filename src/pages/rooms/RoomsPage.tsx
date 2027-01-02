@@ -45,7 +45,7 @@ const SORT_COLUMNS = [
  * Every room, invisible ones too, by name, owner or id, most recently active first unless sorted
  * otherwise. The search and its order live in the address, so a search can be shared, and Back
  * from a room returns to it. Rooms move between hotels in a pack, made from a room's Export and
- * installed on the Plugins page, which Packs leads to.
+ * installed on the Packs page, which Packs leads to.
  */
 export const RoomsPage = () => {
     const [ params, setParams ] = useSearchParams();
@@ -98,7 +98,7 @@ export const RoomsPage = () => {
                                 inputMode={draftBy === 'id' ? 'numeric' : undefined}
                             />
                         </form>
-                        {me?.canViewPlugins && <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>}
+                        {me?.canViewContent && <ButtonLink to="/packs" icon={<Package />}>Packs</ButtonLink>}
                     </ListToolbar>
 
                     {search.error && <div className="p-4"><ErrorNotice error={search.error} /></div>}

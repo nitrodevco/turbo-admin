@@ -17,8 +17,8 @@ It has:
   permissions the hotel asks for, also edit its settings, kick, mute and ban people, lift bans,
   remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert; with
   `admin.rooms.transfer`, give it to another player. Its
-  Visitors tab lists who went into it lately. With `admin.rooms.export` and the Plugins page,
-  Export puts a room into a pack to share it; another hotel installs the pack on its Plugins page,
+  Visitors tab lists who went into it lately. With `admin.rooms.export` and the Packs page,
+  Export puts a room into a pack to share it; another hotel installs the pack on its Packs page,
   which needs `admin.rooms.import` there, and the room is built for its owner or the player named.
   With `admin.rooms.import`, Import also builds a room from a single file, such as one the QX
   script "Room Copy" saved of a room on Habbo.
@@ -58,6 +58,12 @@ It has:
   given a node. Seeing it needs `admin.permissions.view`; changing it
   needs `permissions.manage`, and only for groups and players below your heaviest group, with
   nodes you hold yourself.
+- **Packs**: content packs, a zip of data for the hotel's own tables (furni, catalog pages, rooms, chat
+  bubbles, achievements, texts). Only shown if you have `admin.content.view`. Installing one shows its plan
+  first: what becomes of each item, and, where staff changed a row or the hotel has its own, both values
+  and a tick to choose. It needs the permission of each kind of data the pack brings. Installing a newer
+  version brings what it gave up to date; **Install again** reads the files the server kept. **Make a
+  pack** writes the hotel's own rows into one for another hotel.
 - **Plugins**: every plugin the server found, with its manifest, whether it loaded (and why not),
   and the capabilities, packet headers and migrations it added. Only shown if you have
   `admin.plugins.view`. With `admin.plugins.manage`, reload one, rescan the plugin folders and turn

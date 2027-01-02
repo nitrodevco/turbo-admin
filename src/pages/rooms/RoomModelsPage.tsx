@@ -159,7 +159,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
  * The room models: the floor plans rooms are built on. The hotel's are the ones players pick from
  * when they create a room; a room that drew its own floor plan has one to itself, listed under
  * Rooms' own, beside the rooms built on them. Models move between hotels in a pack, made and
- * installed on the Plugins page, which Packs leads to. The list, its search and the open model
+ * installed on the Packs page, which Packs leads to. The list, its search and the open model
  * live in the address. Picking a model opens it in a dialog over the list.
  */
 export const RoomModelsPage = () => {
@@ -205,7 +205,7 @@ export const RoomModelsPage = () => {
                             <SearchInput value={draft} onValueChange={setDraft} placeholder="Model name" aria-label="Search room models" className="min-w-40 flex-1" />
                             <Segmented label="Which models" value={kind} onChange={value => go({ kind: kindOf(value), page: 1 })} options={KINDS} />
                             {canManage && <Button icon={<Plus />} onClick={() => go({ model: 'new' })}>New model</Button>}
-                            <ButtonLink to="/plugins" icon={<Package />}>Packs</ButtonLink>
+                            <ButtonLink to="/packs" icon={<Package />}>Packs</ButtonLink>
                         </ListToolbar>
                         {models.error && <div className="p-4"><ErrorNotice error={models.error} /></div>}
                         {models.isPending && <Loading />}
