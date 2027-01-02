@@ -1,4 +1,4 @@
-import { FileUp, MonitorDown, RotateCcw } from 'lucide-react';
+import { Download, MonitorDown, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -6,9 +6,10 @@ import { type ChatStyleClientPreview, type ChatStyleImportResult, useCanManageCo
 import { followedRelease, type HabboClientRelease, useHabboClient } from '#/api/gamedata';
 import { ask } from '#/components/confirm';
 import { toast, toastError } from '#/components/toast';
-import { Button, Checkbox, FileButton, Panel } from '#/components/ui';
+import { Button, ButtonLink, Checkbox, Panel } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
+import { changesOf } from './chatStyleChanges';
 import { HabboWaiting } from './frame';
 import { HabboUpdate, ReviewItem } from './parts';
 
@@ -16,18 +17,14 @@ import { HabboUpdate, ReviewItem } from './parts';
 const tookIn = ({ added, updated, kept }: ChatStyleImportResult) =>
     `Took in ${plural(added + updated, 'chat style')}: ${added} new, ${updated} changed${kept ? `, ${kept} kept as changed here` : ''}.`;
 
-const PART_NAMES: Record<string, string> = { assetId: 'asset id', staffOverrideable: 'staff flag', allowHTML: 'HTML flag', notification: 'notification flag', regPoints: 'reg points' };
-
-/** What of a style's look differs, in words: its fields by name, its bitmaps by the client's file names. */
-const changesOf = (changes: string[]) => changes.map(x => PART_NAMES[x] ?? x).join(', ');
-
 /**
  * The chat styles of Habbo's HTML client (`release`, the one the hotel builds from): what taking
  * them in would add, update and keep as changed here, to review and take in, as the furniture data
  * is. A style changed here since it was taken from the client keeps the hotel's look unless the
  * viewer ticks to replace those too, which also puts back Habbo's look of one Habbo left as it was.
- * A habbo-free-flow-chat-com bundle file (another hotel's, or one built elsewhere) is taken in here
- * too. Taking in needs content.manage; `preview` is undefined while it is worked out.
+ * A habbo-free-flow-chat-com bundle file (another hotel's, or one built elsewhere) and styles in a
+ * pack are taken in on the Import page, where the Import button leads.
+ * Taking in needs content.manage; `preview` is undefined while it is worked out.
  */
 export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { release: HabboClientRelease; preview: ChatStyleClientPreview | undefined; error: unknown; defaultOpen?: boolean }) => {
     const canManage = useCanManageContent();
@@ -37,7 +34,7 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
     const replacing = replace && !!preview && preview.changedHere > 0;
     const waiting = preview ? preview.added + preview.updated + preview.kept : 0;
 
-    const run = (from: File | 'client' | 'client-replace') => take.mutate(from, {
+    const run = (from: 'client' | 'client-replace') => take.mutate(from, {
         onSuccess: (result) => {
             setReplace(false);
             toast(tookIn(result));
@@ -115,9 +112,7 @@ export const HabboChatStyles = ({ release, preview, error, defaultOpen }: { rele
                     >
                         Reset to Habbo's
                     </Button>
-                    <FileButton accept=".nitro" icon={<FileUp />} variant="ghost" busy={take.isPending} title="A habbo-free-flow-chat-com bundle: another hotel's, or one built elsewhere" onFile={file => run(file)}>
-                        Take in a bundle file
-                    </FileButton>
+                    <ButtonLink to="/import" icon={<Download />} title="A habbo-free-flow-chat-com bundle, or a pack with chat bubbles in it">Import</ButtonLink>
                 </div>
             )}
         </>

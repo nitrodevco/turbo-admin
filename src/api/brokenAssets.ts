@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { postForm } from './bundles';
 import { api, post } from './client';
 
 export type BrokenAssetSourceId = 'client' | 'check' | 'catalog' | 'badge';
@@ -57,23 +56,6 @@ export const useIgnoreBrokenAssets = () => {
     return useMutation({
         mutationFn: ({ assets, note }: { assets: BrokenAsset[]; note: string | null }) =>
             post<void>(note === null ? '/assets/broken/unignore' : '/assets/broken/ignore', { assets: assets.map(({ source, key }) => ({ source, key })), note }),
-        onSuccess: refresh,
-    });
-};
-
-/** Keeps a GIF or PNG as a badge's picture, the one picture with no upload of its own. */
-export const useUploadBadgePicture = () => {
-    const refresh = useRefresh();
-
-    return useMutation({
-        mutationFn: ({ code, file }: { code: string; file: File }) => {
-            const form = new FormData();
-
-            form.append('code', code);
-            form.append('file', file);
-
-            return postForm<void>('/assets/broken/badge-picture', form);
-        },
         onSuccess: refresh,
     });
 };

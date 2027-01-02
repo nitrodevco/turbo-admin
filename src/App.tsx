@@ -18,6 +18,7 @@ import { ApprovalsPage } from '#/pages/approvals/ApprovalsPage';
 import { CampaignsPage } from '#/pages/campaigns/CampaignsPage';
 import { CatalogPage } from '#/pages/catalog/CatalogPage';
 import { DiscountsPage } from '#/pages/catalog/DiscountsPage';
+import { RecyclerPage } from '#/pages/catalog/RecyclerPage';
 import { SongsPage } from '#/pages/catalog/SongsPage';
 import { VouchersPage } from '#/pages/catalog/VouchersPage';
 import { ChatlogPage } from '#/pages/ChatlogPage';
@@ -37,10 +38,13 @@ import { GroupPage as GuildPage } from '#/pages/groups/GroupPage';
 import { GroupsPage as GuildsPage } from '#/pages/groups/GroupsPage';
 import { HotelViewPage } from '#/pages/hotel-view/HotelViewPage';
 import { HotelUpdatesPage } from '#/pages/HotelUpdatesPage';
+import { ImportPage } from '#/pages/import/ImportPage';
 import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
+import { MakePackPage } from '#/pages/packs/MakePackPage';
+import { PacksPage } from '#/pages/packs/PacksPage';
 import { GroupPage } from '#/pages/permissions/GroupPage';
 import { GroupsPage } from '#/pages/permissions/GroupsPage';
 import { LogPage, NodesPage, SearchPage } from '#/pages/permissions/LookupPages';
@@ -56,7 +60,6 @@ import { ReportPage } from '#/pages/reports/ReportPage';
 import { ReportsPage } from '#/pages/reports/ReportsPage';
 import { WordFilterPage } from '#/pages/reports/WordFilterPage';
 import { RewardTracksPage } from '#/pages/reward-tracks/RewardTracksPage';
-import { ImportRoomPage } from '#/pages/rooms/ImportRoomPage';
 import { RoomBotsPage } from '#/pages/rooms/RoomBotsPage';
 import { RoomFurniturePage } from '#/pages/rooms/RoomFurniturePage';
 import { RoomModelsPage } from '#/pages/rooms/RoomModelsPage';
@@ -91,7 +94,6 @@ export const App = () => (
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="rooms/models" element={<RoomModelsPage />} />
             <Route path="rooms/polls" element={<RoomPollsPage />} />
-            <Route path="rooms/import" element={<ImportRoomPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
             <Route path="rooms/:id/overview" element={<RoomPage />} />
             <Route path="rooms/:id/furniture" element={<RoomFurniturePage />} />
@@ -112,6 +114,7 @@ export const App = () => (
             <Route path="catalog/:view/:sub?" element={<CatalogPage />} />
             <Route path="catalog/vouchers" element={<VouchersPage />} />
             <Route path="catalog/songs" element={<SongsPage />} />
+            <Route path="catalog/recycler" element={<RecyclerPage />} />
             <Route path="catalog/discounts" element={<DiscountsPage />} />
             <Route path="gamedata/updates/:tab?" element={<UpdatesPage />} />
             <Route path="gamedata/library/:tab?" element={<LibraryPage />} />
@@ -121,7 +124,6 @@ export const App = () => (
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
             <Route path="notices/:key?" element={<NoticesPage />} />
             <Route path="reward-tracks" element={<RewardTracksPage />} />
-            <Route path="reward-tracks/import" element={<RewardTracksPage importing />} />
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />
@@ -129,6 +131,9 @@ export const App = () => (
             <Route path="content/room-models" element={<Navigate to="/rooms/models" replace />} />
             <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
+            <Route path="import" element={<ImportPage />} />
+            <Route path="packs" element={<PacksPage />} />
+            <Route path="packs/make" element={<MakePackPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="updates" element={<HotelUpdatesPage />} />
             <Route path="database" element={<DatabasePage />} />

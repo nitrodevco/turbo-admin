@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Box, Download, Fingerprint, LayoutGrid, Palette, RotateCcw, Save, Settings2, Store, Type, Undo2, Upload, Wrench } from 'lucide-react';
+import { ArrowLeftRight, Box, Download, Fingerprint, LayoutGrid, Palette, RotateCcw, Save, Settings2, Store, Type, Undo2, Wrench } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { furniIconUrl, useClientAssets } from '#/api/assets';
@@ -9,9 +9,10 @@ import { Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
 import { SECTION_GRID, SectionNav } from '#/components/SectionNav';
 import { toast, toastError } from '#/components/toast';
-import { Ago, Badge, Button, CHECK_CLASS, ErrorNotice, FieldLabel, Input, Loading, Segmented, Select, Switch, Textarea, TextButton, TextLink } from '#/components/ui';
+import { Ago, Badge, Button, ButtonLink, CHECK_CLASS, ErrorNotice, FieldLabel, Input, Loading, Segmented, Select, Switch, Textarea, TextButton, TextLink } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { formatBytes } from '#/lib/format';
+import { importTo } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
 
 import { CraftingEditor } from './CraftingEditor';
@@ -19,7 +20,6 @@ import { directionsOf, type FieldInfo, FIELDS, SPECIAL_TYPES, USAGE_POLICIES } f
 import { HandItemPreview } from './HandItemsPage';
 import { showValue } from './labels';
 import { LogicSelect } from './LogicSelect';
-import { UploadDialog } from './UploadDialog';
 import { parseVendingData, writeVendingData } from './vendingData';
 
 type Item = Record<string, unknown>;
@@ -227,13 +227,12 @@ const PosterBundlesCard = ({ posters }: { posters: number }) => (
 const BundleCard = ({ definition, canManage }: { definition: FurnitureDefinition; canManage: boolean }) => {
     const name = definition.assetName;
     const { data, error } = useBundle({ kind: 'furniture', name });
-    const [ replacing, setReplacing ] = useState(false);
     const missing = error instanceof ApiError && error.status === 404;
 
     return (
         <Card
             title="Bundle"
-            actions={canManage && <Button variant="ghost" icon={<Upload />} small className="-mr-2" onClick={() => setReplacing(true)}>{missing ? 'Upload' : 'Replace'}</Button>}
+            actions={canManage && <ButtonLink to={importTo(name)} variant="ghost" icon={<Download />} small className="-mr-2">{missing ? 'Import' : 'Replace'}</ButtonLink>}
         >
             {!data && !error && <Loading />}
             {error && !missing && <div className="py-2"><ErrorNotice error={error} /></div>}
@@ -261,7 +260,6 @@ const BundleCard = ({ definition, canManage }: { definition: FurnitureDefinition
                     )}
                 </dl>
             )}
-            <UploadDialog open={replacing} name={name} onClose={() => setReplacing(false)} />
         </Card>
     );
 };

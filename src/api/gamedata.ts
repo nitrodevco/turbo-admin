@@ -12,7 +12,10 @@ export const FURNITURE_KINDS: Record<number, string> = { 0: 'floor', 1: 'wall' }
 export const CHANGE_KINDS: Record<number, string> = { 0: 'import', 1: 'edit', 2: 'rollback', 3: 'habbo values' };
 
 /** What an import does to one of Habbo's items: FurnitureImportAction. */
-export const IMPORT_ACTIONS: Record<number, string> = { 0: 'add', 1: 'update', 2: 'keep' };
+export const IMPORT_ACTIONS: Record<number, string> = { 0: 'add', 1: 'update', 2: 'keep', 3: 'clash' };
+
+/** The action of an item whose classname a furni of the hotel's own has: left out unless staff take it as Habbo's. */
+export const IMPORT_CLASH = 3;
 
 /** Which table a change touched: GamedataRecordType. */
 export const RECORD_TYPES: Record<number, string> = { 0: 'definition', 1: 'Habbo item', 2: 'text', 3: 'Habbo text', 4: 'product', 5: 'Habbo product', 6: 'figure', 7: 'Habbo figure', 8: 'variable', 9: 'Habbo variable' };
@@ -132,8 +135,10 @@ export interface FurnitureImportItem {
     productType: number;
     className: string;
     spriteId: number;
+    /** The definition it updates or clashes with; null for one being added. */
     definitionId: number | null;
     action: number;
+    /** The fields that differ; for a clash, what taking the definition as Habbo's would change. */
     fields: FurnitureFieldChange[];
 }
 
@@ -147,6 +152,8 @@ export interface FurnitureImportPreview {
     truncated: boolean;
     /** Furniture asset files taking it in reads first. */
     filesToRead: number;
+    /** Items left out because a furni of the hotel's own has their classname; listed first. */
+    clashes: number;
 }
 
 /** Where taking in a release is: GamedataImportPhase. */
@@ -191,13 +198,6 @@ export interface Change {
 export interface RollbackResult {
     changeSet: ChangeSet;
     skipped: string[];
-}
-
-export interface FurnitureSearchItem {
-    id: number;
-    name: string;
-    spriteId: number;
-    type: string;
 }
 
 export interface FurnitureDefinition {
@@ -481,12 +481,12 @@ export const useImportPreview = (version: number | null) => useQuery({
     ...PREVIEW_FRESHNESS,
 });
 
-/** Starts taking a release in, in the background. */
+/** Starts taking a release in, in the background; `takeAsHabbo` names the clashing definitions that are Habbo's items. */
 export const useImport = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (releaseId: number) => post<{ job: ImportJob }>(`/gamedata/habbo/import/${releaseId}`),
+        mutationFn: ({ releaseId, takeAsHabbo }: { releaseId: number; takeAsHabbo: number[] }) => post<{ job: ImportJob }>(`/gamedata/habbo/import/${releaseId}`, { takeAsHabbo }),
         onSuccess: data => queryClient.setQueryData([ 'gamedata-import-job' ], data),
     });
 };
@@ -530,13 +530,6 @@ export const useSetFileKey = () => {
         onSuccess: refresh,
     });
 };
-
-export const useFurnitureSearch = (text: string) => useQuery({
-    queryKey: [ 'gamedata', 'furniture', 'search', text ],
-    queryFn: () => api<FurnitureSearchItem[]>(`/gamedata/furniture?${new URLSearchParams({ q: text })}`),
-    enabled: text.trim().length > 0,
-    placeholderData: keepPreviousData,
-});
 
 export const useFurnitureDefinition = (id: number | null) => useQuery({
     queryKey: [ 'gamedata', 'furniture', id ],
@@ -593,21 +586,6 @@ export interface FurnitureCreated {
     ids: number[];
     definition: FurnitureDefinition;
 }
-
-export const useFurnitureDraft = (bundle: string | null) => useQuery({
-    queryKey: [ 'gamedata', 'furniture', 'draft', bundle ],
-    queryFn: () => api<FurnitureDraft>(`/gamedata/furniture/draft/${encodeURIComponent(bundle!)}`),
-    enabled: bundle !== null,
-});
-
-export const useCreateDefinitions = () => {
-    const refresh = useRefresh();
-
-    return useMutation({
-        mutationFn: (input: { type: 'floor' | 'wall'; fields: Record<string, unknown>; colors: number[] }) => post<FurnitureCreated>('/gamedata/furniture', input),
-        onSuccess: refresh,
-    });
-};
 
 export interface HabboValuesPreview {
     /** Definitions whose value is not Habbo's, by furnidata key. */
@@ -1011,9 +989,12 @@ export type FigureKind = typeof FIGURE_KINDS[keyof typeof FIGURE_KINDS];
 
 export interface FigureImportItem {
     kind: FigureKind;
+    /** Habbo's key for the record. */
     key: string;
     action: number;
     fields: FurnitureFieldChange[];
+    /** The key it has in the hotel, when the hotel had taken Habbo's number for one of its own; null when they are the same. */
+    hotelKey: string | null;
 }
 
 export interface FigureImportPreview {
@@ -1087,7 +1068,7 @@ export interface FigureKindEntry {
 /** The kinds of clothing in Habbo's order, and the id a new piece takes. */
 export const useFigureKinds = () => useQuery({
     queryKey: [ 'gamedata', 'figures', 'kinds' ],
-    queryFn: () => api<{ kinds: FigureKindEntry[]; nextSetId: number }>('/gamedata/figures/kinds'),
+    queryFn: () => api<{ kinds: FigureKindEntry[]; nextSetId: number | null }>('/gamedata/figures/kinds'),
 });
 
 export const useSaveFigure = () => {
@@ -1132,9 +1113,16 @@ export interface FigurePalette {
     colors: FigureEntry[];
 }
 
+/** The palettes, and the next number no colour and no palette has: a colour's number is one of a kind across every palette. */
+export interface FigurePalettes {
+    palettes: FigurePalette[];
+    nextColorId: number | null;
+    nextPaletteId: number;
+}
+
 export const usePalettes = () => useQuery({
     queryKey: [ 'gamedata', 'figures', 'palettes' ],
-    queryFn: () => api<FigurePalette[]>('/gamedata/figures/palettes'),
+    queryFn: () => api<FigurePalettes>('/gamedata/figures/palettes'),
 });
 
 /** Records of one kind set and removed together, as one change set in the history. */

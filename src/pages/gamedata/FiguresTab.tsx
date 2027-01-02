@@ -8,6 +8,7 @@ import { ClothingEditor } from './ClothingEditor';
 import { WaitingFromHabbo } from './frame';
 import { PaletteEditor } from './PaletteEditor';
 import { FieldChanges, HabboUpdate, ReviewItem } from './parts';
+import { UnwornClothing } from './UnwornClothing';
 
 const KIND_NAMES: Record<number, string> = { 0: 'colour', 1: 'kind', 2: 'piece' };
 
@@ -15,6 +16,7 @@ const VIEWS = [
     { value: 'clothing', label: 'Pieces' },
     { value: 'colours', label: 'Colours' },
     { value: 'bundles', label: 'Bundles' },
+    { value: 'unworn', label: 'Not wearable yet' },
 ];
 
 /** Habbo's newest figure data: what taking it in would change. */
@@ -39,7 +41,7 @@ export const HabboFigures = ({ status, defaultOpen }: { status: GamedataStatus; 
             takeError={take.error}
         >
             {preview?.items.map(item => (
-                <ReviewItem key={`${item.kind}:${item.key}`} action={item.action} name={item.key} kind={KIND_NAMES[item.kind]}>
+                <ReviewItem key={`${item.kind}:${item.key}`} action={item.action} name={item.key} kind={item.hotelKey ? `${KIND_NAMES[item.kind]}, ${item.hotelKey} here: the hotel has a ${KIND_NAMES[item.kind]} ${item.key} of its own` : KIND_NAMES[item.kind]}>
                     {item.action === 0 ? <span className="text-xs text-muted">new</span> : <FieldChanges fields={item.fields} />}
                 </ReviewItem>
             ))}
@@ -50,7 +52,7 @@ export const HabboFigures = ({ status, defaultOpen }: { status: GamedataStatus; 
 /**
  * The hotel's clothing: the pieces avatars are drawn from and who may wear each - everyone, club
  * members, or (for a piece sold) its owners, given on a player's inventory - the palettes their
- * colours are picked from, or the bundles they are drawn from. Every figure a player puts on is
+ * colours are picked from, the bundles they are drawn from, or those of them no piece is made of. Every figure a player puts on is
  * fitted to these rules; what they may not wear comes off.
  */
 export const FiguresTab = ({ status }: { status: GamedataStatus }) => {
@@ -62,12 +64,13 @@ export const FiguresTab = ({ status }: { status: GamedataStatus }) => {
     return (
         <>
             <WaitingFromHabbo status={status} data="figures" bundles="figure" />
-            <div className="w-full sm:w-80">
+            <div className="w-full sm:w-[28rem]">
                 <Segmented label="Show" value={view} onChange={setView} options={VIEWS} />
             </div>
             {view === 'clothing' && <ClothingEditor canManage={status.canManage} />}
             {view === 'colours' && <PaletteEditor canManage={status.canManage} />}
             {view === 'bundles' && <BundleList kind="figure" canManage={status.canManage} />}
+            {view === 'unworn' && <UnwornClothing canManage={status.canManage} />}
         </>
     );
 };

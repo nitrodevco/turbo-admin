@@ -7,33 +7,14 @@ import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { OpenRow } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, Thumb, ValueTag } from '#/components/ui';
+import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, Thumb } from '#/components/ui';
 import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { avatarUrl } from '#/preview/avatar';
 
+import { GENDERS, labelOf } from './clothingKinds';
+import { HiddenLayers } from './HiddenLayers';
 import { HabboDiffers } from './parts';
-
-/** What each of Habbo's kinds of clothing is, as the avatar editor groups them. */
-const KIND_LABELS: Record<string, string> = {
-    hr: 'Hair',
-    hd: 'Face & skin',
-    ch: 'Shirts',
-    lg: 'Trousers',
-    sh: 'Shoes',
-    ha: 'Hats',
-    he: 'Hair accessories',
-    ea: 'Glasses',
-    fa: 'Face accessories',
-    ca: 'Chest accessories',
-    wa: 'Belts',
-    cc: 'Jackets',
-    cp: 'Chest prints',
-};
-
-const labelOf = (type: string) => KIND_LABELS[type] ?? type.toUpperCase();
-
-const GENDERS = [ { value: 'U', label: 'Anyone' }, { value: 'M', label: 'Men' }, { value: 'F', label: 'Women' } ];
 
 const CLUBS = [ { value: '0', label: 'Everyone' }, { value: '1', label: 'Club' }, { value: '2', label: 'VIP' } ];
 
@@ -108,7 +89,7 @@ const MUST_WEAR: { field: keyof Kind; label: string }[] = [
 
 /** The palette a kind of clothing is coloured from, picked from those there are, shown by its colours. */
 const PalettePicker = ({ value, onChange, disabled }: { value: number; onChange: (id: number) => void; disabled: boolean }) => {
-    const { data: palettes } = usePalettes();
+    const palettes = usePalettes().data?.palettes;
     const chosen = palettes?.find(x => x.id === value);
 
     return (
@@ -214,7 +195,7 @@ const lookWearing = (piece: Piece, colour: number) => {
 
 /** The first colour of the palette a kind is coloured from; 1 when it has none. */
 const useFirstColour = (kind: FigureEntry) => {
-    const { data: palettes } = usePalettes();
+    const palettes = usePalettes().data?.palettes;
     const first = palettes?.find(x => x.id === read<Kind>(kind.data)?.paletteid)?.colors[0];
 
     return read<{ id?: number }>(first?.data ?? null)?.id ?? 1;
@@ -378,55 +359,10 @@ const PartsTable = ({ parts, onChange, disabled }: { parts: Part[]; onChange: (p
     );
 };
 
-/** The part types a piece hides on the avatar while worn, as chips. */
-const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChange: (layers: string[]) => void; disabled: boolean }) => {
-    const [ text, setText ] = useState('');
-    const add = () => {
-        const type = text.trim().toLowerCase();
-
-        if (/^[a-z0-9]{1,8}$/.test(type) && !layers.includes(type))
-            onChange([ ...layers, type ]);
-
-        setText('');
-    };
-
-    return (
-        <div className="flex flex-wrap items-center gap-1.5">
-            {layers.length === 0 && disabled && <span className="text-sm text-muted">None.</span>}
-            {layers.map(layer => (
-                <ValueTag key={layer} onRemove={disabled ? undefined : () => onChange(layers.filter(x => x !== layer))} removeLabel={`Stop hiding ${layer}`}>
-                    {layer}
-                </ValueTag>
-            ))}
-            {/* The kinds there are, offered as it is typed; a part type of no kind (hrb) is typed whole. */}
-            <datalist id="clothing-part-types">
-                {Object.entries(KIND_LABELS).filter(([ type ]) => !layers.includes(type)).map(([ type, label ]) => <option key={type} value={type}>{label}</option>)}
-            </datalist>
-            {!disabled && (
-                <Input
-                    value={text}
-                    onChange={event => setText(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            add();
-                        }
-                    }}
-                    onBlur={add}
-                    placeholder="add a part type"
-                    list="clothing-part-types"
-                    className="w-44 font-mono"
-                    aria-label="Hide a part type"
-                />
-            )}
-        </div>
-    );
-};
-
 /** A piece to change - or, with none, one of the hotel's own to add. */
-const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number; colour: number; canManage: boolean; onDone: () => void }) => {
+const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry: FigureEntry | null; type: string; nextId: number | null; colour: number; canManage: boolean; onDone: () => void }) => {
     const original = useMemo<Piece>(
-        () => (entry && read<Piece>(entry.data)) || { id: nextId, type, gender: 'U', club: 0, colorable: true, selectable: true, preselectable: false, sellable: false, parts: [ { id: nextId, type, colorable: true, index: 0, colorindex: 1 } ], hiddenlayers: [] },
+        () => (entry && read<Piece>(entry.data)) || { id: nextId ?? 0, type, gender: 'U', club: 0, colorable: true, selectable: true, preselectable: false, sellable: false, parts: [ { id: nextId ?? 0, type, colorable: true, index: 0, colorindex: 1 } ], hiddenlayers: [] },
         [ entry, nextId, type ],
     );
     const habbo = useMemo(() => (entry ? read<Piece>(entry.habboData) : null), [ entry ]);
@@ -531,7 +467,7 @@ const PieceEditor = ({ entry, type, nextId, colour, canManage, onDone }: { entry
 };
 
 /** A kind's pieces, filtered and a page at a time, each opening in place to change. */
-const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number; canManage: boolean }) => {
+const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number | null; canManage: boolean }) => {
     const type = kind.key;
     const colour = useFirstColour(kind);
     const [ text, setText ] = useState('');
@@ -580,7 +516,7 @@ const Pieces = ({ kind, nextId, canManage }: { kind: FigureEntry; nextId: number
                 >
                     {Object.entries(ACCESS_FILTERS).map(([ value, filter ]) => <option key={value} value={value}>{filter.label}</option>)}
                 </Select>
-                {canManage && <Button variant="secondary" icon={<Plus />} onClick={() => setOpen('')}>New piece</Button>}
+                {canManage && <Button variant="secondary" icon={<Plus />} disabled={nextId === null} title={nextId === null ? 'Every number the hotel has for its own clothing, 20000 to 99998, is taken.' : undefined} onClick={() => setOpen('')}>New piece</Button>}
             </ListToolbar>
             {open === '' && (
                 <div className="border-b border-line bg-subtle/40 p-4 sm:pl-11">

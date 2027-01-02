@@ -10,7 +10,7 @@ import { fromNow } from '#/lib/time';
 import { JobProgress } from './JobProgress';
 import { showValue } from './labels';
 
-const ACTION_TONES: Record<string, BadgeTone> = { add: 'green', update: 'accent', keep: 'amber' };
+const ACTION_TONES: Record<string, BadgeTone> = { add: 'green', update: 'accent', keep: 'amber', clash: 'red' };
 
 /** An import's action as its badge. */
 export const ActionBadge = ({ action }: { action: number }) => {

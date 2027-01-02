@@ -42,11 +42,12 @@ const asMembership = (product: ProductDraft, value: string): ProductDraft => (va
 
 /**
  * Picking furniture by the start of its class name or its id: the item a product gives (of its
- * `type`), or (no `type`) any furniture, for a voucher or a reward.
+ * `type`), or (no `type`) any furniture, for a voucher or a reward. It looks with the catalog's
+ * permission, or the gamedata's (`from`).
  */
-export const ItemPicker = ({ type, value, onPick, disabled }: { type?: 'floor' | 'wall'; value: { id: number | null; name: string | null }; onPick: (item: CatalogFurniture) => void; disabled?: boolean }) => {
+export const ItemPicker = ({ type, value, onPick, disabled, from }: { type?: 'floor' | 'wall'; from?: 'catalog' | 'gamedata'; value: { id: number | null; name: string | null }; onPick: (item: CatalogFurniture) => void; disabled?: boolean }) => {
     const [ text, setText ] = useState('');
-    const search = useFurnitureSearch(text);
+    const search = useFurnitureSearch(text, from);
     const items = (search.data ?? []).filter(x => !type || x.type === type);
     const what = type ? `${type} item` : 'furniture';
 

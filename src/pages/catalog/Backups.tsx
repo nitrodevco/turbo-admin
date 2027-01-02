@@ -48,9 +48,9 @@ const BackupRow = ({ backup, canManage, busy, downloading, onDownload, onRollbac
  * can be undone and goes live when published; what it replaces is backed up first, so a rollback
  * can itself be rolled back after a publish. Limited series stay as they are. Resetting empties
  * the catalog to its root, backed up first in the same way. Restoring from a file does what a
- * rollback does with a file from this computer: a backup's downloaded file, JSON laid out as a
- * capture of Habbo's catalogue is but with every column of every row. Anyone who can see the
- * catalog can download a backup's file, to keep a copy off the server.
+ * rollback does with a file from this computer: a backup's downloaded file, JSON with the pages
+ * as a tree and every column of every row. Anyone who can see the catalog can download a
+ * backup's file, to keep a copy off the server.
  */
 export const Backups = ({ tree }: { tree: CatalogTree }) => {
     const backups = useCatalogBackups();

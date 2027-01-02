@@ -32,6 +32,9 @@ const parse = (data: string | null) => {
     }
 };
 
+/** The last number of the hotel's own colours: the client has its own from 10001 up. */
+const LAST_COLOUR = 9999;
+
 /** A palette's colours as the editor holds them, in their order. */
 const coloursOf = (palette: FigurePalette): Colour[] => palette.colors.map((entry) => {
     const record = parse(entry.data) ?? {};
@@ -50,6 +53,16 @@ const coloursOf = (palette: FigurePalette): Colour[] => palette.colors.map((entr
 const recordOf = (palette: number, colour: Colour, index: number) => ({ palette, id: colour.id, index, club: colour.club, selectable: colour.selectable, hex: colour.hex });
 
 const same = (a: Colour, b: Colour) => a.id === b.id && a.club === b.club && a.selectable === b.selectable && a.hex === b.hex;
+
+/** The number a new colour takes: the one the hotel offers, past the ones added here; null when none is left. */
+const nextColour = (offered: number | null, colours: Colour[]) => {
+    let id = offered;
+
+    while (id !== null && colours.some(x => x.id === id))
+        id = id < LAST_COLOUR ? id + 1 : null;
+
+    return id;
+};
 
 const differsFromHabbo = (colour: Colour) => colour.habbo !== null && (colour.habbo.hex !== colour.hex || colour.habbo.club !== colour.club || colour.habbo.selectable !== colour.selectable);
 
@@ -175,7 +188,8 @@ const Inspector = ({ colour, index, count, canManage, onChange, onMove, onRemove
  * Nothing is written until the palette is saved, and then as one change set.
  */
 export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
-    const { data: palettes, error } = usePalettes();
+    const { data, error } = usePalettes();
+    const palettes = data?.palettes;
     const save = useSaveFigureBatch();
     const [ paletteId, setPaletteId ] = useState<number | null>(null);
     const [ added, setAdded ] = useState<number[]>([]);
@@ -192,7 +206,8 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
     const colours = draft ?? original;
     const removed = original.filter(x => !colours.some(c => c.id === x.id));
     const dirty = colours.length !== original.length || colours.some((colour, index) => !original[index] || !same(colour, original[index]));
-    const nextId = Math.max(0, ...(palettes ?? []).flatMap(p => coloursOf(p).map(c => c.id)), ...colours.map(c => c.id)) + 1;
+    // The next number no colour has in any palette, past those added here and not yet saved; null when the hotel's own are all taken.
+    const nextId = nextColour(data?.nextColorId ?? null, colours);
     const pick = colours[Math.min(selected, colours.length - 1)];
     const kept = colours.filter(x => original.some(o => o.id === x.id));
     const pending = [
@@ -231,6 +246,9 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
     };
 
     const addColour = () => {
+        if (nextId === null)
+            return;
+
         const base = pick ?? { id: 0, club: 0, selectable: true, hex: 'FFFFFF', habbo: null };
         const next = [ ...colours ];
         const at = pick ? Math.min(selected, colours.length - 1) + 1 : colours.length;
@@ -241,7 +259,7 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
     };
 
     const addPalette = () => {
-        const id = Math.max(0, ...ids) + 1;
+        const id = Math.max((data?.nextPaletteId ?? 1) - 1, ...ids) + 1;
         const go = () => {
             setAdded([ ...added, id ]);
             setPaletteId(id);
@@ -332,7 +350,7 @@ export const PaletteEditor = ({ canManage }: { canManage: boolean }) => {
                                     {usedBy.length > 0 ? <span>· colours {usedBy.map(type => <Badge key={type} className="ml-1">{type}</Badge>)}</span> : <span>· no clothing uses it yet: set a kind's palette to {current} under Kinds</span>}
                                 </span>
                             )}
-                            actions={canManage && <Button variant="secondary" icon={<Plus />} onClick={addColour}>Add colour</Button>}
+                            actions={canManage && <Button variant="secondary" icon={<Plus />} disabled={nextId === null} title={nextId === null ? 'Every number the hotel has for its own colours, 5000 to 9999, is taken.' : undefined} onClick={addColour}>Add colour</Button>}
                         >
                             <div className="grid lg:grid-cols-[1fr_17rem]">
                                 <div className="p-4">

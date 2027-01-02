@@ -541,7 +541,7 @@ export interface ChatStyle {
 export interface ChatStyleList {
     items: ChatStyle[];
     /** The client id a new style takes. */
-    nextId: number;
+    nextId: number | null;
     /** `habbo-free-flow-chat-com`, built from these; null until the first is drawable. */
     bundle: AssetBundle | null;
     /** The library's own bitmaps, not a style's, kept for the build. */
@@ -648,10 +648,6 @@ export const useDeleteChatStyle = () => {
     });
 };
 
-/**
- * Takes in a `habbo-free-flow-chat-com` bundle, a file or the address it is published at: each
- * style's look, and the hotel's say on who may use the ones it has.
- */
 /** Puts every style the client has back to the client's own: its look and who may speak with it. Styles the client lacks are left. */
 export const useResetChatStyles = () => {
     const refresh = useRefreshContent();
@@ -662,20 +658,25 @@ export const useResetChatStyles = () => {
     });
 };
 
+/** Takes in the chat styles of a `habbo-free-flow-chat-com` bundle file, as the Import page does: each style's look, and the hotel's say on who may use the ones it has. */
+export const importChatStyles = (file: File) => {
+    const form = new FormData();
+
+    form.append('file', file);
+
+    return postForm<ChatStyleImportResult>('/content/chat-styles/import', form);
+};
+
+/**
+ * Takes in the chat styles of Habbo's client: each style's look, and the hotel's say on who may use
+ * the ones it has. With `client-replace`, the styles changed here take Habbo's look too.
+ */
 export const useImportChatStyles = () => {
     const refresh = useRefreshContent();
 
     return useMutation({
-        mutationFn: (from: File | 'client' | 'client-replace') => {
-            if (from === 'client' || from === 'client-replace')
-                return post<ChatStyleImportResult>(`/content/chat-styles/import-client${from === 'client-replace' ? '?replace=true' : ''}`);
-
-            const form = new FormData();
-
-            form.append('file', from);
-
-            return postForm<ChatStyleImportResult>('/content/chat-styles/import', form);
-        },
+        mutationFn: (from: 'client' | 'client-replace') =>
+            post<ChatStyleImportResult>(`/content/chat-styles/import-client${from === 'client-replace' ? '?replace=true' : ''}`),
         onSuccess: refresh,
     });
 };

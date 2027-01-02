@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { postForm, useFetchPictures } from './bundles';
+import { useFetchPictures } from './bundles';
 import { api, remove } from './client';
 import { type MediaImage } from './media';
 
@@ -64,23 +64,6 @@ const useRefreshImages = () => {
     return () => void queryClient.invalidateQueries({ queryKey: [ 'catalog', 'images' ] });
 };
 
-/** Uploads a GIF or PNG as a picture, named as given or else as the file. */
-export const useUploadCatalogImage = () => {
-    const refresh = useRefreshImages();
-
-    return useMutation({
-        mutationFn: ({ file, name }: { file: File; name: string }) => {
-            const form = new FormData();
-
-            form.append('file', file);
-            form.append('name', name);
-
-            return postForm<CatalogImage>('/catalog/images', form);
-        },
-        onSuccess: refresh,
-    });
-};
-
 /** Takes Habbo's catalog pictures in, by the names the pages give them. */
 export const useFetchCatalogPictures = () => useFetchPictures('/catalog/images/habbo');
 
@@ -103,23 +86,6 @@ const useRefreshIcons = () => {
         void queryClient.invalidateQueries({ queryKey: [ 'catalog', 'icons' ] });
         void queryClient.invalidateQueries({ queryKey: [ 'media' ] });
     };
-};
-
-/** Uploads a PNG as the icon of a number, replacing the one it has. */
-export const useUploadCatalogIcon = () => {
-    const refresh = useRefreshIcons();
-
-    return useMutation({
-        mutationFn: ({ file, number }: { file: File; number: string }) => {
-            const form = new FormData();
-
-            form.append('file', file);
-            form.append('number', number);
-
-            return postForm<MediaImage>('/catalog/icons', form);
-        },
-        onSuccess: refresh,
-    });
 };
 
 /** Deletes an icon no page shows; the server refuses one a page does. */

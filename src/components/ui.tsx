@@ -542,12 +542,12 @@ export const CopyButton = ({ text, label, variant = 'secondary', small, classNam
 };
 
 /**
- * A link that looks like a secondary `Button`, for a way to another page among buttons: in a page's
- * header, from a room or a player to their chat, commands, permissions or profile; `small` among a
- * row's small buttons.
+ * A link that looks like a `Button`, a secondary one unless told, for a way to another page among
+ * buttons: in a page's header, from a room or a player to their chat, commands, permissions or
+ * profile, and to the Import page; `small` among a row's small buttons.
  */
-export const ButtonLink = ({ to, icon, small, children }: { to: string; icon: ReactNode; small?: boolean; children: ReactNode }) => (
-    <Link to={to} className={buttonClass('secondary', small)}>
+export const ButtonLink = ({ to, icon, variant = 'secondary', small, title, className, children }: { to: string; icon: ReactNode; variant?: ButtonVariant; small?: boolean; title?: string; className?: string; children: ReactNode }) => (
+    <Link to={to} title={title} className={cx(buttonClass(variant, small), className)}>
         {icon}
         {children}
     </Link>

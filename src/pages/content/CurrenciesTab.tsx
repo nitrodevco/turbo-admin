@@ -214,7 +214,7 @@ export const CurrenciesTab = ({ canManage }: { canManage: boolean }) => {
                 )}
             </Modal>
             {data.items.length === 0
-                ? <EmptyState>No currencies.</EmptyState>
+                ? <EmptyState>No currencies, so the purse shows zeros and the catalog can charge nothing. A new hotel gets credits, duckets and diamonds from <code>Turbo.Main setup --data currencies</code>; or add your own here.</EmptyState>
                 : (
                         <ul className="divide-y divide-line border-t border-line">
                             {data.items.map(currency => (

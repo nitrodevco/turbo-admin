@@ -17,8 +17,10 @@ It has:
   permissions the hotel asks for, also edit its settings, kick, mute and ban people, lift bans,
   remove rights, make it a staff pick, mute it, clear it, unload it and send it an alert; with
   `admin.rooms.transfer`, give it to another player. Its
-  Visitors tab lists who went into it lately. With `admin.rooms.export`, export a room as a
-  JSON file to share it; with `admin.rooms.import`, import such a file as a new room, or one the QX
+  Visitors tab lists who went into it lately. With `admin.rooms.export` and the Packs page,
+  Export puts a room into a pack to share it; another hotel installs the pack on its Packs page,
+  which needs `admin.rooms.import` there, and the room is built for its owner or the player named.
+  With `admin.rooms.import`, Import also builds a room from a single file, such as one the QX
   script "Room Copy" saved of a room on Habbo.
 - **Players**: find any player by name or id, the online ones alone if you like, and see whether
   they're online and where (and a link to the room), their balances, sanctions, how many rooms they
@@ -56,6 +58,18 @@ It has:
   given a node. Seeing it needs `admin.permissions.view`; changing it
   needs `permissions.manage`, and only for groups and players below your heaviest group, with
   nodes you hold yourself.
+- **Import**: any file for the hotel, or several at once, dropped on one page: a content pack, a furni,
+  clothing, effect or pet bundle, a picture or a sound, a capture of Habbo's catalogue or reward tracks.
+  Each is read for what is in it and shown with what would become of it, and one **Install** does them all
+  in the order they need each other. A furni bundle makes its furni and a clothing bundle its piece, on a
+  form filled in from the file. Shown if you have `admin.gamedata.view`, `admin.catalog.view`,
+  `admin.content.view` or may manage the reward tracks.
+- **Packs**: content packs, a zip of data for the hotel's own tables (furni, catalog pages, rooms, chat
+  bubbles, achievements, texts). Only shown if you have `admin.content.view`. Installing one shows its plan
+  first: what becomes of each item, and, where staff changed a row or the hotel has its own, both values
+  and a tick to choose. It needs the permission of each kind of data the pack brings. Installing a newer
+  version brings what it gave up to date; **Install again** reads the files the server kept. **Make a
+  pack** writes the hotel's own rows into one for another hotel.
 - **Plugins**: every plugin the server found, with its manifest, whether it loaded (and why not),
   and the capabilities, packet headers and migrations it added. Only shown if you have
   `admin.plugins.view`. With `admin.plugins.manage`, reload one, rescan the plugin folders and turn
@@ -69,8 +83,8 @@ It has:
   a schedule and shows **update available**; **Update** and **Check now** run as a job with its log.
   Every install keeps the version it replaced: **Roll back** under Earlier versions puts one back.
   Every action is in the command log.
-- **Updates** (under Server): on a server of your own, what is live and what is new of the hotel (the server, this
-  panel and the site, as one version). Update now, follow it step by step, call its countdown off, and choose
+- **Updates** (under Server): what is live and what is new of the hotel (the server, this
+  panel and the site, as one version), on a server of your own or on Ploi. Update now, follow it step by step, call its countdown off, and choose
   whether the hotel updates by itself and when. Only shown if you have
   `admin.server.update`, which no wildcard grants. A panel that is open when a newer one goes live says so
   at the top, with **Reload**.

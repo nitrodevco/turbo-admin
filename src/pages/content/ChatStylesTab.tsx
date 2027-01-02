@@ -15,7 +15,8 @@
  * Every change builds habbo-free-flow-chat-com again, which the publish targets send with the rest
  * and the client loads as the library's template bundle (`asset.bundles.templates`). The styles'
  * looks come in from the chat library of Habbo's HTML client (the release the hotel builds from),
- * or from a bundle file, taken in on Sync & publish's From Habbo tab (`HabboChatStyles`).
+ * or from a bundle file, taken in on Sync & publish's From Habbo tab (`HabboChatStyles`), or with a
+ * pack that brings styles of its own (`content/chat-styles.json`).
  */
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Cog, Copy, Crown, Dices, Flag, MessageCircle, Palette, RotateCcw, Save, Shapes, ShieldCheck, ShoppingCart, Sparkles, Star, Trash2, Type } from 'lucide-react';
@@ -423,7 +424,7 @@ export const ChatStylesTab = ({ canManage }: { canManage: boolean }) => {
                                 : current && usedBy(current)}
                         actions={!changed && editing.id !== null && current && (
                             <>
-                                <Button variant="secondary" icon={<Copy />} disabled={!current.drawable} onClick={() => setDraft(draftOf(current, 'copy', normal, data.nextId))}>Make a copy</Button>
+                                <Button variant="secondary" icon={<Copy />} disabled={!current.drawable || data.nextId === null} title={data.nextId === null ? 'Every number the hotel has for its own bubbles, 500 to 999, is taken.' : undefined} onClick={() => setDraft(draftOf(current, 'copy', normal, data.nextId ?? 0))}>Make a copy</Button>
                                 {current.clientStyleId !== 0 && current.owners === 0 && (
                                     <IconButton
                                         label={`Delete ${current.assetId}`}

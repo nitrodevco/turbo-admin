@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { postForm } from './bundles';
+import { CATALOGUE, pathIn } from '#/lib/importTo';
+
 import { api, ApiError, remove } from './client';
+import { keepFile } from './import';
 import { type PluginImage, uploadPluginImage } from './noCode';
 
 /**
@@ -75,7 +77,8 @@ export interface MediaQuery {
     catalog?: boolean;
 }
 
-export interface MediaUploadResponse {
+/** The pictures a field's upload kept, and the files that were refused. */
+interface FieldUpload {
     items: MediaImage[];
     refused: { file: string; why: string }[];
 }
@@ -102,24 +105,6 @@ export const useMediaImage = (id: string | null) => useQuery({
     queryFn: () => api<MediaImage>(`/media/item?id=${encodeURIComponent(id!)}`),
     enabled: !!id,
 });
-
-const uploadMedia = ({ files, folder }: { files: File[]; folder: string }) => {
-    const form = new FormData();
-
-    for (const file of files) form.append('files', file);
-    form.append('folder', folder);
-
-    return postForm<MediaUploadResponse>('/media', form);
-};
-
-export const useUploadMedia = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: uploadMedia,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: [ 'media' ] }),
-    });
-};
 
 export const useEditMedia = () => {
     const queryClient = useQueryClient();
@@ -302,18 +287,6 @@ export const uploadTargetsOf = (accept: ImageAccept): MediaUploadTarget[] => {
     return targets;
 };
 
-/** Uploads a file as a catalog picture named as the file, and answers it as the library lists it. */
-const uploadCatalogPicture = async (file: File) => {
-    const form = new FormData();
-
-    form.append('file', file);
-    form.append('name', '');
-
-    const picture = await postForm<{ file: string }>('/catalog/images', form);
-
-    return api<MediaImage>(`/media/item?id=${encodeURIComponent(`catalog:${picture.file}`)}`);
-};
-
 /** A plugin's uploaded image, as the library lists it. */
 const pluginImageOf = (plugin: string, file: File, image: PluginImage): MediaImage => {
     const id = `plugin:${plugin}/${image.path}`;
@@ -339,26 +312,37 @@ const pluginImageOf = (plugin: string, file: File, image: PluginImage): MediaIma
 };
 
 /**
- * Uploads where a field can name the images: into the library (`POST /media`), into the catalog's
- * pictures as Catalog > Images does (which takes `catalog.manage`), or a theme's own images through
- * its plugin, as its Images section does - each answered as the library would.
+ * Keeps a picture in a folder of the client's image library, as the Import page does and named as
+ * it would be there, and answers it as the library lists it. Habbo's own file is not replaced:
+ * that is asked on the Import page.
+ */
+const keepIn = async (folder: string, file: File) => {
+    const path = pathIn(folder, file.name);
+
+    await keepFile(file, path, false);
+
+    return api<MediaImage>(`/media/item?id=${encodeURIComponent(path.startsWith(CATALOGUE) ? `catalog:${path.slice(CATALOGUE.length)}` : `library:${path.slice('c_images/'.length)}`)}`);
+};
+
+/**
+ * Uploads where a field can name the images: into the library, into the catalog's pictures (which
+ * takes `catalog.manage`), or a theme's own images through its plugin, as its Images section does -
+ * each answered as the library would. Without leaving the editor the field is in, whose changes are
+ * not saved yet; anything else is brought in on the Import page.
  */
 export const useUploadForField = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ files, target }: { files: File[]; target: MediaUploadTarget }): Promise<MediaUploadResponse> => {
-            if (!target.plugin && !target.catalog)
-                return uploadMedia({ files, folder: target.folder ?? '' });
-
+        mutationFn: async ({ files, target }: { files: File[]; target: MediaUploadTarget }): Promise<FieldUpload> => {
             const items: MediaImage[] = [];
-            const refused: MediaUploadResponse['refused'] = [];
+            const refused: FieldUpload['refused'] = [];
 
             for (const file of files) {
                 try {
                     items.push(target.plugin
                         ? pluginImageOf(target.plugin, file, await uploadPluginImage(target.plugin, file))
-                        : await uploadCatalogPicture(file));
+                        : await keepIn(target.catalog ? CATALOGUE : `c_images/${target.folder ?? 'uploads'}/`, file));
                 } catch (error) {
                     refused.push({ file: file.name, why: error instanceof Error ? error.message : String(error) });
                 }

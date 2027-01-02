@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { saveFile } from '#/lib/download';
-
-import { api, apiBlob, post, put, remove } from './client';
+import { api, post, put, remove } from './client';
 import type { RoomVisitItem } from './players';
 import type { RoomCategoryGroup, RoomSettingsRequest } from './types';
 
@@ -178,7 +176,7 @@ export interface RoomCopyBuilt {
     plan: RoomCopyPlan;
 }
 
-/** A room file, as `downloadRoom` or the QX script "Room Copy" saves one, and what to make of it here. */
+/** A room file, as a pack holds one or the QX script "Room Copy" saves one, and what to make of it here. */
 export interface RoomCopyRequest {
     copy: unknown;
     ownerName: string;
@@ -192,12 +190,4 @@ export interface RoomCopyRequest {
 export const roomCopyCalls = {
     preview: (copy: unknown) => post<RoomCopyPlan>('/rooms/copies/preview', { copy }),
     build: (request: RoomCopyRequest) => post<RoomCopyBuilt>('/rooms/copies', request),
-};
-
-/** Saves a room as the JSON file the Import page builds one from, on this hotel or another. */
-export const downloadRoom = async (room: { id: number; name: string }) => {
-    // What a file name can't hold goes, and so do the dots and spaces it may not end with.
-    const name = room.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase();
-
-    saveFile(await apiBlob(`/rooms/${room.id}/copy`), `${[ 'turbo-room', room.id, name ].filter(Boolean).join('-')}.json`);
 };

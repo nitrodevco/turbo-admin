@@ -8,7 +8,7 @@ import { WaitingChatStyles } from '#/pages/gamedata/HabboChatStyles';
  * Appearance > Chat bubbles: the chat bubbles players speak in, with the rest of what a designer
  * changes - each drawn as a room draws it, changed in place, copied, or given new art. Their looks
  * are taken in from Habbo's client (or a bundle file) on Sync & publish, where the line over the
- * styles leads when Habbo has changes. A theme brings its own as data (its `chatstyles/` folder).
+ * styles leads when Habbo has changes. A pack brings its own (its `content/chat-styles.json`).
  */
 export const ChatBubblesPage = () => {
     const canManage = useCanManageContent();

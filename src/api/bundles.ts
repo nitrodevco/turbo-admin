@@ -94,7 +94,7 @@ export interface AssetBundle {
     source: 'habbo' | 'upload' | 'built';
     hash: string | null;
     size: number;
-    /** The ids that load it: the effects sharing an effect's library, a pet's type. */
+    /** The numbers that load it: an effect library's effect, a pet library's types. */
     ids: number[];
     /** Why it has no file, when it has none. */
     error: string | null;
@@ -106,6 +106,8 @@ export interface AssetBundle {
 export interface AssetBundleDetail extends AssetBundle {
     path: string;
     files: { name: string; size: number }[];
+    /** Seconds one use of an effect lasts, when it has a length of its own; null for the hotel's usual one. */
+    effectDurationSeconds: number | null;
 }
 
 export interface AssetCheck {
@@ -500,6 +502,16 @@ export const useBundle = (bundle: { kind: BundleKind; name: string } | null) => 
     enabled: !!bundle,
 });
 
+/** Sets how long one use of an effect lasts; null leaves it to the hotel's usual length. */
+export const useSetEffectDuration = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ effectId, seconds }: { effectId: number; seconds: number | null }) => put<void>(`/assets/effects/${effectId}/duration`, { seconds }),
+        onSuccess: () => refresh(queryClient),
+    });
+};
+
 export const useDeleteBundle = () => {
     const queryClient = useQueryClient();
 
@@ -583,50 +595,24 @@ export const GAMEDATA_FILE_NAMES: Record<GamedataFileKind, string> = {
     variables: 'client config',
 };
 
-/**
- * What an upload was found to be: a library kept as the bundle its content says it is, a gamedata
- * file recognised (not taken), or neither - `unknown`, with why, which is a warning and not a
- * failure.
- */
-export type AssetUpload
-    = | { type: 'bundle'; bundle: AssetBundle }
-        | { type: 'gamedata'; gamedata: GamedataFileKind }
-        | { type: 'unknown'; message: string };
+/** What the server kept a library as, or the gamedata file it was found to be. */
+interface KeptUpload {
+    type: 'bundle' | 'gamedata';
+    bundle: AssetBundle | null;
+    gamedata: GamedataFileKind | null;
+}
 
-/**
- * Uploads any file and has the server say what it is. The server answers 422 for a file whose
- * content says nothing of what it is; that comes back as `unknown` rather than an error.
- */
-export const useUploadFile = () => {
-    const queryClient = useQueryClient();
+/** Keeps a library as the bundle it is, under `name` or its file's own; over one of Habbo's only with `replaceHabbo`. */
+export const keepBundle = (file: File, name: string | undefined, replaceHabbo: boolean) => {
+    const form = new FormData();
 
-    return useMutation({
-        mutationFn: async ({ file, name }: { file: File; name?: string }): Promise<AssetUpload> => {
-            const form = new FormData();
+    form.append('file', file);
+    form.append('replaceHabbo', String(replaceHabbo));
 
-            form.append('file', file);
+    if (name?.trim())
+        form.append('name', name.trim());
 
-            if (name?.trim())
-                form.append('name', name.trim());
-
-            try {
-                const result = await postForm<{ type: 'bundle' | 'gamedata'; bundle: AssetBundle | null; gamedata: GamedataFileKind | null }>('/assets/upload', form);
-
-                return result.type === 'bundle' ? { type: 'bundle', bundle: result.bundle! } : { type: 'gamedata', gamedata: result.gamedata! };
-            } catch (error) {
-                if (error instanceof ApiError && error.status === 422)
-                    return { type: 'unknown', message: error.message };
-
-                throw error;
-            }
-        },
-        onSuccess: (result) => {
-            if (result.type === 'bundle') {
-                refresh(queryClient);
-                void queryClient.invalidateQueries({ queryKey: [ 'gamedata' ] });
-            }
-        },
-    });
+    return postForm<KeptUpload>('/assets/upload', form);
 };
 
 /** One of Habbo's libraries a sync would download, and why. */
