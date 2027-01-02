@@ -1,9 +1,11 @@
 import { Download, FileUp } from 'lucide-react';
 import { type DragEvent, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { ask } from '#/components/confirm';
-import { Button, PageBody, PageHeader } from '#/components/ui';
+import { Button, PageBody, PageHeader, TextButton } from '#/components/ui';
 import { cx } from '#/lib/cx';
+import { isFolder, kindFor } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
 
 import { clothingProblem } from './clothing';
@@ -36,7 +38,7 @@ const DropArea = ({ onFiles }: { onFiles: (files: FileList) => void }) => {
             <FileUp className="size-7 text-muted" aria-hidden />
             <span className="text-sm font-medium">Drop files here, or choose them</span>
             <span className="max-w-xl text-xs text-muted">
-                Content packs (.zip), furniture, clothing, effects and pets (.swf, .hab, .nitro), badges and any other picture, sounds (.mp3), and captures of Habbo&apos;s catalog or reward tracks (.json). Each is read for what it is; nothing is changed before you install.
+                Content packs (.zip), furniture, clothing, effects, pets and chat bubbles (.swf, .hab, .nitro), badges and any other picture, sounds (.mp3), rooms, and captures of Habbo&apos;s catalog or reward tracks (.json). Each is read for what it is; nothing is changed before you install.
             </span>
             <input
                 type="file"
@@ -53,14 +55,28 @@ const DropArea = ({ onFiles }: { onFiles: (files: FileList) => void }) => {
     );
 };
 
+/** What the page was opened for from elsewhere: the name the next file is kept as, or the folder its pictures go to. */
+const HandedOver = ({ to, onClear }: { to: string; onClear: () => void }) => (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-accent-soft px-3 py-2 text-xs" role="status">
+        <span>
+            {isFolder(to) ? 'Pictures are kept in ' : `The next ${kindFor(to)} is kept as `}
+            <span className="font-mono break-all">{to}</span>
+        </span>
+        <TextButton inline onClick={onClear}>Use its own name</TextButton>
+    </p>
+);
+
 /**
  * The one place anything is brought into the hotel: files of any kind dropped together, each
  * recognised by what is in it and shown with what it would do, and one button that installs them
  * all. What a file needs of staff is on its card; one that waits for them, or can't be taken, stays
- * on the page while the rest is installed.
+ * on the page while the rest is installed. A page with a file missing or to be replaced sends staff
+ * here with what to keep it as (`?to=`, `lib/importTo.ts`).
  */
 export const ImportPage = () => {
     const { items, forms, installing, add, change, rename, install, setForm, remove } = useImport();
+    const [ params, setParams ] = useSearchParams();
+    const to = params.get('to');
     const shown = groupsOf(items);
     const { jobs, ready, warnings } = jobsOf(items, forms);
     const left = items.filter(x => x.done === null).length;
@@ -69,6 +85,13 @@ export const ImportPage = () => {
         ? [ { item: x.id, name: String(x.furniture.form.values.classname ?? '') } ]
         : []));
     const isOnlyClothing = shown.filter(isGroup).length === 1;
+
+    const drop = (files: FileList) => {
+        if (to !== null && add(files, to) === null)
+            setParams({}, { replace: true });
+        else if (to === null)
+            add(files, null);
+    };
 
     const start = () => {
         if (warnings.length === 0) {
@@ -86,7 +109,8 @@ export const ImportPage = () => {
                 {items.some(x => x.done !== null) && <Button variant="ghost" onClick={() => remove(items.filter(x => x.done !== null))} disabled={installing}>Clear the installed</Button>}
             </PageHeader>
             <PageBody>
-                <DropArea onFiles={files => add(files)} />
+                {to && <HandedOver to={to} onClear={() => setParams({}, { replace: true })} />}
+                <DropArea onFiles={drop} />
                 {shown.length > 0 && (
                     <ul className="flex flex-col gap-3">
                         {shown.map((x) => {

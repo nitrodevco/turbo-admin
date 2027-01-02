@@ -22,12 +22,19 @@ export const trackCaptureIn = (json: unknown): { tracks: CaptureTrack[] } | null
 const isCatalogCapture = (json: unknown): json is object =>
     !!json && typeof json === 'object' && ('normalIndex' in json || 'bcIndex' in json);
 
+/** What a room's file says it is (`RoomCopy` on the server). */
+const ROOM_FORMAT = 'turbo-room-copy';
+
+const isRoom = (json: unknown): json is object =>
+    !!json && typeof json === 'object' && (json as { format?: unknown }).format === ROOM_FORMAT;
+
 /** A content pack's own file, at the top of its zip or in the one folder it was zipped from. */
 const PACK_FILE = /^([^/]+\/)?pack\.json$/;
 
-/** What a dropped file is that has a preview of its own: a content pack, or a capture of what Habbo's client was sent. */
+/** What a dropped file is that has a preview of its own: a content pack, a room, or a capture of what Habbo's client was sent. */
 export type Recognised
     = | { type: 'pack' }
+        | { type: 'room'; copy: object }
         | { type: 'catalog'; capture: object }
         | { type: 'tracks'; capture: { tracks: CaptureTrack[] } };
 
@@ -38,6 +45,9 @@ export type Recognised
 export const recognise = (names: string[] | null, json: unknown): Recognised | null => {
     if (names?.some(name => PACK_FILE.test(name)))
         return { type: 'pack' };
+
+    if (isRoom(json))
+        return { type: 'room', copy: json };
 
     if (isCatalogCapture(json))
         return { type: 'catalog', capture: json };

@@ -1,16 +1,15 @@
-import { ArrowDown, ArrowUp, CloudDownload, Gift, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, Gift, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { type RewardTrackListItem, useReloadRewardTracks, useReorderRewardTracks, useRewardTracks, useSetRewardTrackEnabled } from '#/api/rewardTracks';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Loading, PageBody, PageHeader, Panel, Switch, Table, Td, Th } from '#/components/ui';
+import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, Loading, PageBody, PageHeader, Panel, Switch, Table, Td, Th } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { formatDateTime, formatUtc, isoTime } from '#/lib/time';
 
 import { useMenuNames, useTrackNames } from './hooks';
-import { ImportTracks } from './ImportTracks';
 import { css, INTRODUCTION, MENU_ITEMS, menuTextKey, menuTracks, STATUS, statusOf, themeOf } from './model';
 import { TrackEditor } from './TrackEditor';
 
@@ -165,11 +164,11 @@ const NewTrack = ({ taken, onMake }: { taken: string[]; onMake: (id: string) => 
 
 /**
  * The reward tracks of the Progression menu: the list with where each stands (on, scheduled,
- * ended), a track's editor (settings, premium, tasks and their levels, prizes, and the prize strip
- * as the client draws it), and taking Habbo's tracks in from a capture of what its client was sent
- * at login, planned before anything changes. Every change is sent to the players online at once.
+ * ended), and a track's editor (settings, premium, tasks and their levels, prizes, and the prize
+ * strip as the client draws it). Habbo's tracks are taken in on the Import page, from a capture of
+ * what its client was sent at login. Every change is sent to the players online at once.
  */
-export const RewardTracksPage = ({ importing = false }: { importing?: boolean }) => {
+export const RewardTracksPage = () => {
     const { id: trackId } = useParams();
     const navigate = useNavigate();
     const { data, error } = useRewardTracks();
@@ -182,26 +181,17 @@ export const RewardTracksPage = ({ importing = false }: { importing?: boolean })
 
     return (
         <>
-            <PageHeader
-                title="Reward tracks"
-                description={importing && 'Take Habbo\'s tracks in from a capture'}
-                back={importing ? { to: '/reward-tracks', label: 'Reward tracks' } : undefined}
-            >
-                {!importing && (
-                    <>
-                        <Button variant="secondary" icon={<RefreshCw />} disabled={reload.isPending} onClick={() => reload.mutate(undefined, { onSuccess: () => toast('Read the tracks again and sent them to everyone online.'), onError: toastError })}>
-                            Reload
-                        </Button>
-                        <Button variant="secondary" icon={<CloudDownload />} onClick={() => void navigate('/reward-tracks/import')}>Import from Habbo</Button>
-                        <Button icon={<Plus />} onClick={() => setMaking(x => !x)}>New track</Button>
-                    </>
-                )}
+            <PageHeader title="Reward tracks">
+                <Button variant="secondary" icon={<RefreshCw />} disabled={reload.isPending} onClick={() => reload.mutate(undefined, { onSuccess: () => toast('Read the tracks again and sent them to everyone online.'), onError: toastError })}>
+                    Reload
+                </Button>
+                <ButtonLink to="/import" icon={<Download />} title="Habbo's tracks, from a capture of what its client was sent at login">Import</ButtonLink>
+                <Button icon={<Plus />} onClick={() => setMaking(x => !x)}>New track</Button>
             </PageHeader>
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {!data && !error && <Loading />}
-                {data && importing && <ImportTracks onOpen={open} />}
-                {data && !importing && (
+                {data && (
                     <>
                         <MenuPreview tracks={data.tracks} />
                         <Panel title="Tracks" description="A change here is sent to everyone online at once.">

@@ -58,7 +58,6 @@ import { ReportPage } from '#/pages/reports/ReportPage';
 import { ReportsPage } from '#/pages/reports/ReportsPage';
 import { WordFilterPage } from '#/pages/reports/WordFilterPage';
 import { RewardTracksPage } from '#/pages/reward-tracks/RewardTracksPage';
-import { ImportRoomPage } from '#/pages/rooms/ImportRoomPage';
 import { RoomBotsPage } from '#/pages/rooms/RoomBotsPage';
 import { RoomFurniturePage } from '#/pages/rooms/RoomFurniturePage';
 import { RoomModelsPage } from '#/pages/rooms/RoomModelsPage';
@@ -93,7 +92,6 @@ export const App = () => (
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="rooms/models" element={<RoomModelsPage />} />
             <Route path="rooms/polls" element={<RoomPollsPage />} />
-            <Route path="rooms/import" element={<ImportRoomPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
             <Route path="rooms/:id/overview" element={<RoomPage />} />
             <Route path="rooms/:id/furniture" element={<RoomFurniturePage />} />
@@ -124,7 +122,6 @@ export const App = () => (
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
             <Route path="notices/:key?" element={<NoticesPage />} />
             <Route path="reward-tracks" element={<RewardTracksPage />} />
-            <Route path="reward-tracks/import" element={<RewardTracksPage importing />} />
             <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
             <Route path="online-rewards" element={<OnlineRewardsPage />} />
             <Route path="campaigns/:id?" element={<CampaignsPage />} />

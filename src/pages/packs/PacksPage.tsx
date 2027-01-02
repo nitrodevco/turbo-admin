@@ -1,9 +1,9 @@
-import { Package, RefreshCw, Upload } from 'lucide-react';
+import { Download, Package, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
-import { type Pack, type PackSource, usePack, usePacks } from '#/api/packs';
+import { type Pack, usePack, usePacks } from '#/api/packs';
 import { OpenRow } from '#/components/RowList';
-import { Ago, Badge, Button, EmptyState, ErrorNotice, FileButton, Loading, PageBody, PageHeader, Panel, WarningNotice } from '#/components/ui';
+import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, WarningNotice } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 import { MakePackDialog } from './MakePackDialog';
@@ -25,10 +25,10 @@ const PackDetail = ({ pack, canInstall, onInstall }: { pack: Pack; canInstall: b
                         ? 'It has not been installed in full.'
                         : `It was last installed in full from ${pack.installedVersion}; the server has ${pack.version} of it.`}
                     {' '}
-                    {pack.hasFiles ? 'Install it again to finish.' : 'Install its zip again to finish.'}
+                    {pack.hasFiles ? 'Install it again to finish.' : 'Import its zip again to finish.'}
                 </WarningNotice>
             )}
-            {!pack.hasFiles && <WarningNotice>Its files are not on this server, so what waits in it stays waiting. Install its zip again to put them back.</WarningNotice>}
+            {!pack.hasFiles && <WarningNotice>Its files are not on this server, so what waits in it stays waiting. Import its zip again to put them back.</WarningNotice>}
             <dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[9rem_1fr]">
                 <dt className="text-muted">Key</dt>
                 <dd className="font-mono break-all">{pack.key}</dd>
@@ -49,24 +49,22 @@ const PackDetail = ({ pack, canInstall, onInstall }: { pack: Pack; canInstall: b
 
 /**
  * The hotel's content packs: zips of ready-made content (rooms, catalog pages, achievements,
- * texts...) installed once into the hotel's own data. Installing one shows its plan first, with
- * what staff changed beside what the pack brings; a newer version of a pack updates what it gave.
+ * texts...) installed once into the hotel's own data, from its zip on the Import page; a newer
+ * version of a pack updates what it gave. One the server has the files of is installed again here.
  * Make a pack puts the hotel's own data into one for another hotel. What a pack brings may need a
  * node of its own, which the server says; every install is in the command log.
  */
 export const PacksPage = () => {
     const { data, error } = usePacks();
     const [ open, setOpen ] = useState<string | null>(null);
-    const [ installing, setInstalling ] = useState<PackSource | null>(null);
+    const [ installing, setInstalling ] = useState<Pack | null>(null);
     const [ making, setMaking ] = useState(false);
 
     return (
         <>
             <PageHeader title="Packs" description={data && plural(data.packs.length, 'pack')}>
                 <Button variant="secondary" icon={<Package />} title="Put the hotel's own data into a pack another hotel installs" onClick={() => setMaking(true)}>Make a pack</Button>
-                {data?.canInstall && (
-                    <FileButton accept=".zip,application/zip" icon={<Upload />} variant="primary" title={`Up to ${Math.floor(data.maxUploadBytes / (1024 * 1024)).toLocaleString()} MB`} onFile={setInstalling}>Install</FileButton>
-                )}
+                {data?.canInstall && <ButtonLink to="/import" variant="primary" icon={<Download />}>Import a pack</ButtonLink>}
             </PageHeader>
             <PageBody>
                 {error && <ErrorNotice error={error} />}
@@ -106,7 +104,7 @@ export const PacksPage = () => {
                         </ul>
                     </Panel>
                 )}
-                {installing && <PackPlanDialog source={installing} onClose={() => setInstalling(null)} />}
+                {installing && <PackPlanDialog pack={installing} onClose={() => setInstalling(null)} />}
                 {making && <MakePackDialog onClose={() => setMaking(false)} />}
             </PageBody>
         </>

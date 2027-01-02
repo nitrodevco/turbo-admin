@@ -587,21 +587,6 @@ export interface FurnitureCreated {
     definition: FurnitureDefinition;
 }
 
-export const useFurnitureDraft = (bundle: string | null) => useQuery({
-    queryKey: [ 'gamedata', 'furniture', 'draft', bundle ],
-    queryFn: () => api<FurnitureDraft>(`/gamedata/furniture/draft/${encodeURIComponent(bundle!)}`),
-    enabled: bundle !== null,
-});
-
-export const useCreateDefinitions = () => {
-    const refresh = useRefresh();
-
-    return useMutation({
-        mutationFn: (input: { type: 'floor' | 'wall'; fields: Record<string, unknown>; colors: number[] }) => post<FurnitureCreated>('/gamedata/furniture', input),
-        onSuccess: refresh,
-    });
-};
-
 export interface HabboValuesPreview {
     /** Definitions whose value is not Habbo's, by furnidata key. */
     byField: Record<string, number>;

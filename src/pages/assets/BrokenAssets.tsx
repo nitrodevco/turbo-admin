@@ -1,21 +1,30 @@
-import { CheckCircle2, CloudDownload, ExternalLink, EyeOff, RotateCcw, Send, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { CheckCircle2, CloudDownload, Download, ExternalLink, EyeOff, RotateCcw, Send } from 'lucide-react';
+import { useState } from 'react';
 
-import { type BrokenAsset, type BrokenAssetSource, useBrokenAssets, useIgnoreBrokenAssets, useUploadBadgePicture } from '#/api/brokenAssets';
+import { type BrokenAsset, type BrokenAssetSource, useBrokenAssets, useIgnoreBrokenAssets } from '#/api/brokenAssets';
 import { useStartSync } from '#/api/bundles';
-import { useFetchCatalogPictures, useUploadCatalogImage } from '#/api/catalogImages';
+import { useFetchCatalogPictures } from '#/api/catalogImages';
 import { Modal, ModalActions, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, Checkbox, EmptyState, ErrorNotice, Loading, Panel, Segmented, Textarea } from '#/components/ui';
 import { cx } from '#/lib/cx';
+import { BADGES, CATALOGUE, importTo } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
 import { fromNow } from '#/lib/time';
-import { UploadDialog } from '#/pages/gamedata/UploadDialog';
 
 const SHOWS = [ { value: 'open', label: 'To fix' }, { value: 'ignored', label: 'Ignored' } ];
 
-/** What a picture is uploaded as here: a badge's and a catalog picture have their own uploads, a library goes through the one for any file. */
-const pictureKinds = new Set([ 'badge', 'catalog-image' ]);
+/** The folder of each kind of picture and sound; any other broken asset is a bundle, kept by its name alone. */
+const FOLDERS: Partial<Record<string, string>> = {
+    badge: BADGES,
+    'catalog-image': CATALOGUE,
+    'catalog-icon': CATALOGUE,
+    'library-image': 'c_images/',
+    sound: 'sounds/',
+};
+
+/** What a file brought in for a broken asset is kept as. */
+const keptAs = (asset: BrokenAsset) => asset.name && `${asset.kind ? FOLDERS[asset.kind] ?? '' : ''}${asset.name}`;
 
 const idOf = (asset: BrokenAsset) => `${asset.source}:${asset.key}`;
 
@@ -87,27 +96,9 @@ const IgnoreDialog = ({ assets, onClose, onIgnored }: { assets: BrokenAsset[]; o
 };
 
 /** One broken asset: what it is, why, and the fixes that apply; ticked, it is one of those done at once. */
-const Row = ({ asset, canManage, busy, selected, onSelect, onIgnore, onUploadLibrary }: { asset: BrokenAsset; canManage: boolean; busy: boolean; selected: boolean; onSelect: (selected: boolean) => void; onIgnore: () => void; onUploadLibrary: () => void }) => {
-    const file = useRef<HTMLInputElement>(null);
+const Row = ({ asset, canManage, busy, selected, onSelect, onIgnore }: { asset: BrokenAsset; canManage: boolean; busy: boolean; selected: boolean; onSelect: (selected: boolean) => void; onIgnore: () => void }) => {
     const fromHabbo = useTakeFromHabbo();
-    const uploadPicture = useUploadCatalogImage();
-    const uploadBadge = useUploadBadgePicture();
     const bringBack = useIgnoreBrokenAssets();
-    const uploading = uploadPicture.isPending || uploadBadge.isPending;
-
-    const upload = () => (asset.kind && pictureKinds.has(asset.kind) ? file.current?.click() : onUploadLibrary());
-
-    const uploaded = (picked: File | undefined) => {
-        if (!picked || !asset.name)
-            return;
-
-        const done = { onSuccess: () => toast(`Uploaded ${asset.name}. Players see it once the assets are published.`), onError: toastError };
-
-        if (asset.kind === 'badge')
-            uploadBadge.mutate({ code: asset.name.replace(/\.gif$/i, ''), file: picked }, done);
-        else
-            uploadPicture.mutate({ name: asset.name, file: picked }, done);
-    };
 
     return (
         <li className={cx('flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-4', asset.ignored && 'opacity-75', selected && 'bg-accent-soft/50')}>
@@ -141,19 +132,7 @@ const Row = ({ asset, canManage, busy, selected, onSelect, onIgnore, onUploadLib
                         </Button>
                     )}
                     {!asset.ignored && asset.actions.includes('upload') && (
-                        <>
-                            <Button variant="secondary" icon={<Upload />} small disabled={uploading} onClick={upload}>Upload</Button>
-                            <input
-                                ref={file}
-                                type="file"
-                                accept="image/gif,image/png"
-                                className="hidden"
-                                onChange={(event) => {
-                                    uploaded(event.target.files?.[0]);
-                                    event.target.value = '';
-                                }}
-                            />
-                        </>
+                        <ButtonLink to={importTo(keptAs(asset))} icon={<Download />} small>Import</ButtonLink>
                     )}
                     {!asset.ignored && asset.actions.includes('publish') && (
                         <ButtonLink to="/gamedata/updates/publish" icon={<Send />} small>Publish</ButtonLink>
@@ -268,7 +247,6 @@ export const BrokenAssets = ({ canManage, busy }: { canManage: boolean; busy: bo
     const { data, error } = useBrokenAssets();
     const [ show, setShow ] = useState('open');
     const [ ignoring, setIgnoring ] = useState<BrokenAsset[] | null>(null);
-    const [ uploading, setUploading ] = useState<string | null>(null);
     const [ only, setOnly ] = useState<string | null>(null);
     const [ limit, setLimit ] = useState(PAGE);
     const [ ticked, setTicked ] = useState<ReadonlySet<string>>(new Set());
@@ -350,7 +328,6 @@ export const BrokenAssets = ({ canManage, busy }: { canManage: boolean; busy: bo
                                 selected={ticked.has(idOf(asset))}
                                 onSelect={on => tick([ asset ], on)}
                                 onIgnore={() => setIgnoring([ asset ])}
-                                onUploadLibrary={() => setUploading(asset.name)}
                             />
                         ))}
                     </ul>
@@ -364,7 +341,6 @@ export const BrokenAssets = ({ canManage, busy }: { canManage: boolean; busy: bo
             </Panel>
 
             {ignoring && <IgnoreDialog assets={ignoring} onClose={() => setIgnoring(null)} onIgnored={() => tick(ignoring, false)} />}
-            <UploadDialog open={uploading !== null} name={uploading ?? undefined} onClose={() => setUploading(null)} />
         </>
     );
 };

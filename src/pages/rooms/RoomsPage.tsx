@@ -1,4 +1,4 @@
-import { Package } from 'lucide-react';
+import { Download, Package } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -98,6 +98,7 @@ export const RoomsPage = () => {
                                 inputMode={draftBy === 'id' ? 'numeric' : undefined}
                             />
                         </form>
+                        {me?.canImportRooms && <ButtonLink to="/import" icon={<Download />} title="A room saved as a file, or a pack with rooms in it">Import</ButtonLink>}
                         {me?.canViewContent && <ButtonLink to="/packs" icon={<Package />}>Packs</ButtonLink>}
                     </ListToolbar>
 

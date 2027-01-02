@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type BundleKind, type GamedataFileKind, postForm } from './bundles';
 import { api, post } from './client';
+import type { ChatStyleClientChange } from './content';
 import type { FurnitureDraft } from './gamedata';
 
 /** A part a clothing bundle draws, by the type and number its file names it by. */
@@ -61,10 +62,22 @@ export interface ImportFile {
     problem: string | null;
 }
 
+/** The chat bubbles' library as a file, and what taking it in would do. */
+export interface ImportChatStyles {
+    styles: number;
+    added: number;
+    updated: number;
+    /** The hotel's bubbles look as the file has them. */
+    isUnchanged: boolean;
+    /** The styles added and updated. */
+    items: ChatStyleClientChange[];
+}
+
 /** What the server found a file to be, with nothing kept. Exactly one is set. */
 export interface ImportReading {
     bundle: ImportBundle | null;
     file: ImportFile | null;
+    chatStyles: ImportChatStyles | null;
     gamedata: GamedataFileKind | null;
 }
 

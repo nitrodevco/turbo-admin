@@ -1,7 +1,6 @@
-import { Upload } from 'lucide-react';
-import { useState } from 'react';
+import { Download } from 'lucide-react';
 
-import { Button, PageBody, PageHeader } from '#/components/ui';
+import { ButtonLink, PageBody, PageHeader } from '#/components/ui';
 import { usePathTab } from '#/lib/tabs';
 import { BundleKindTab } from '#/pages/assets/BundleKindTab';
 
@@ -11,7 +10,6 @@ import { FurnitureTab } from './FurnitureTab';
 import { HandItemsPage } from './HandItemsPage';
 import { PetsTab } from './PetsTab';
 import { useFoundKey, useGamedata } from './state';
-import { UploadDialog } from './UploadDialog';
 
 const TABS = [
     { value: 'furniture', label: 'Furniture' },
@@ -26,14 +24,13 @@ const TABS = [
  * The library: what the hotel's rooms and avatars are drawn from, each kind in a tab with its data
  * and its bundles together - furniture, clothing (and its colours), effects, pets (each type with
  * its palettes and what it says), hand items and the badges' pictures. What Habbo has
- * waiting for a kind is a line at the top, reviewed and taken in on Sync & publish. One upload
- * takes any file and finds what it is.
+ * waiting for a kind is a line at the top, reviewed and taken in on Sync & publish. A file of the
+ * hotel's own is brought in on the Import page.
  */
 export const LibraryPage = () => {
     const state = useGamedata();
     const [ tab, toTab ] = usePathTab(TABS.map(x => x.value));
     const found = useFoundKey();
-    const [ uploading, setUploading ] = useState(false);
 
     if (toTab)
         return toTab;
@@ -44,7 +41,7 @@ export const LibraryPage = () => {
                 title="Library"
                 tabs={{ items: TABS, value: tab }}
             >
-                {state.canManage && <Button icon={<Upload />} onClick={() => setUploading(true)}>Upload</Button>}
+                {state.canManage && <ButtonLink to="/import" variant="primary" icon={<Download />}>Import</ButtonLink>}
             </PageHeader>
             <PageBody>
                 <GamedataLoaded state={state}>
@@ -61,7 +58,6 @@ export const LibraryPage = () => {
                     )}
                 </GamedataLoaded>
             </PageBody>
-            <UploadDialog open={uploading} onClose={() => setUploading(false)} />
         </>
     );
 };

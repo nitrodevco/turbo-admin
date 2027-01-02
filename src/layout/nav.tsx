@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Download, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, Package, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Download, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, Package, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -28,7 +28,7 @@ export interface NavItem {
 
 const PAGES = {
     dashboard: { to: '/', label: 'Overview', icon: <Gauge />, end: true, key: 'd' },
-    import: { to: '/import', label: 'Import', icon: <Download />, end: false, needs: [ 'canViewGamedata', 'canViewCatalog', 'canViewContent', 'canManageRewardTracks' ], words: 'upload install drop file pack zip furniture clothing effect pet badge picture sound nitro swf hab capture' },
+    import: { to: '/import', label: 'Import', icon: <Download />, end: false, needs: [ 'canViewGamedata', 'canViewCatalog', 'canViewContent', 'canImportRooms', 'canManageRewardTracks' ], words: 'upload install drop file pack zip furniture clothing effect pet chat bubble badge picture sound nitro swf hab room copy build json qx script habbo catalog reward track capture' },
     performance: { to: '/performance', label: 'Performance', icon: <Activity />, end: false, key: 'm' },
     clientHealth: { to: '/client-health', label: 'Client health', icon: <MonitorSmartphone />, end: false, key: 'y', needs: 'canViewTelemetry' },
     usage: { to: '/usage', label: 'Usage', icon: <ChartColumn />, end: false, key: 'j', needs: 'canViewTelemetry' },
@@ -39,7 +39,6 @@ const PAGES = {
     rooms: { to: '/rooms', label: 'Rooms', icon: <House />, end: false, key: 'r', needs: 'canViewRooms' },
     roomModels: { to: '/rooms/models', label: 'Room models', icon: <LayoutGrid />, end: false, needs: 'canViewContent', words: 'floor plans heightmap' },
     roomPolls: { to: '/rooms/polls', label: 'Room polls', icon: <Vote />, end: false, needs: 'canViewContent', words: 'questions answers survey' },
-    roomImport: { to: '/rooms/import', label: 'Import', icon: <FileUp />, end: false, needs: 'canImportRooms', words: 'room copy build json file qx script habbo upload' },
     groups: { to: '/groups', label: 'Groups', icon: <Shield />, end: false, key: 'b', needs: 'canViewContent', words: 'guilds forums' },
     badgeParts: { to: '/groups/badge-parts', label: 'Badge parts', icon: <Puzzle />, end: false, needs: 'canViewContent' },
     catalog: { to: '/catalog', label: 'Catalog', icon: <Store />, end: false, key: 'c', needs: 'canViewCatalog' },
@@ -111,14 +110,14 @@ export interface NavSection {
 const OVERVIEW: NavEntry = { label: 'Overview', icon: <Gauge />, pages: [ 'dashboard', 'performance', 'clientHealth', 'usage' ], hint: 'The hotel now, how the server and the clients run, and what players use' };
 const LOGS: NavEntry = { label: 'Logs', icon: <ScrollText />, pages: [ 'commandLog', 'chatlog', 'messages', 'currencyLog', 'roomVisits', 'sanctions', 'permissionLog' ], hint: 'Commands run, chat in rooms, private messages, wallet changes, room visits, bans and cautions, permission changes' };
 const MODERATION: NavEntry = { label: 'Moderation', icon: <Flag />, pages: [ 'reports', 'wordFilter' ], hint: 'Calls for help players send, and the word filter' };
-const ROOMS: NavEntry = { label: 'Rooms', icon: <House />, pages: [ 'rooms', 'roomModels', 'roomPolls', 'roomImport' ], hint: 'Rooms, who is in them, their settings, the models they are built on, their polls, and importing one from a file' };
+const ROOMS: NavEntry = { label: 'Rooms', icon: <House />, pages: [ 'rooms', 'roomModels', 'roomPolls' ], hint: 'Rooms, who is in them, their settings, the models they are built on, and their polls' };
 const GROUPS: NavEntry = { label: 'Groups', icon: <Shield />, pages: [ 'groups', 'badgeParts' ], hint: 'Groups, their members, and badge parts' };
 const PLUGINS: NavEntry = { label: 'Plugins', icon: <Plug />, pages: [ 'plugins', 'pluginSchedule', 'pluginAi' ], hint: 'What the server loaded, turning it off or on, its scheduled tasks and AI' };
 const ACCESS: NavEntry = { label: 'Access', icon: <KeyRound />, pages: [ 'permissions', 'staff' ], hint: 'Groups, nodes and staff passkeys' };
 const THEMES: NavEntry = { label: 'Themes', icon: <Palette />, pages: [ 'studio', 'themes', 'images', 'appearanceTexts' ], hint: 'The theme studio (windows and skins), every theme with who gets it and its patches, and its images and texts' };
 
 const SECTIONS: NavSection[] = [
-    { label: null, entries: [ OVERVIEW, { label: 'Import', icon: <Download />, pages: [ 'import' ], hint: 'Bring anything in: packs, furniture, clothing, badges, pictures, sounds and captures' } ] },
+    { label: null, entries: [ OVERVIEW, { label: 'Import', icon: <Download />, pages: [ 'import' ], hint: 'Bring anything in: packs, furniture, clothing, chat bubbles, badges, pictures, sounds, rooms and captures' } ] },
     {
         label: 'Community',
         entries: [

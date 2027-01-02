@@ -1,11 +1,13 @@
 import type { GamedataFileKind } from '#/api/bundles';
 import type { FurnitureCreated } from '#/api/gamedata';
-import type { ClothingBundle, ImportBundle, ImportFile } from '#/api/import';
+import type { ClothingBundle, ImportBundle, ImportChatStyles, ImportFile } from '#/api/import';
 import type { PackReport } from '#/api/packs';
+import type { RoomCopyBuilt } from '#/api/rooms';
 import { plural } from '#/lib/plural';
 import type { CaptureOptions } from '#/pages/catalog/capture';
 import { definitionsOf, type FurnitureForm } from '#/pages/gamedata/furnitureDraft';
 import { optionsOf, type PackDraft } from '#/pages/packs/packDraft';
+import { placementOf } from '#/pages/rooms/categoryValues';
 
 import { addedTo, type ClothingForm, clothingFormOf, clothingProblem, pairUp, piecesOf } from './clothing';
 import type { Job } from './install';
@@ -16,6 +18,7 @@ export type Found
     = | Recognised
         | { type: 'bundle'; bundle: ImportBundle }
         | { type: 'file'; file: ImportFile }
+        | { type: 'bubbles'; bubbles: ImportChatStyles }
         | { type: 'gamedata'; gamedata: GamedataFileKind };
 
 /** What a preview that plans on the server says of itself: whether it can be installed as shown, and what an install of it deletes. */
@@ -25,6 +28,15 @@ export interface PlanStatus {
     idle?: boolean;
     deletes?: string;
 }
+
+/** Whose a room is built for, named what and where; null is for the page to fill in, and the category for staff to pick. */
+export interface RoomDraft {
+    owner: string | null;
+    name: string | null;
+    category: string;
+}
+
+export const NEW_ROOM: RoomDraft = { owner: null, name: null, category: '' };
 
 /** A dropped file: what it is, what staff chose about it, and what became of it. */
 export interface ImportItem {
@@ -44,9 +56,12 @@ export interface ImportItem {
     capture: CaptureOptions;
     /** The reward tracks of a capture that are not taken in. */
     skipped: ReadonlySet<string>;
+    room: RoomDraft;
     plan: PlanStatus;
     kept: boolean;
     made: FurnitureCreated | null;
+    /** The room built of it. */
+    built: RoomCopyBuilt | null;
     /** What installing a pack did, item by item. */
     report: PackReport | null;
     /** What installing it did; null until it is done. */
@@ -93,6 +108,9 @@ export const formOf = (forms: Record<string, ClothingForm>, group: ClothingGroup
 
 const HABBOS = 'It has the name of one of Habbo\'s: give it another, or tick to replace Habbo\'s.';
 
+const roomNeeds = ({ owner, name, category }: RoomDraft) =>
+    (!owner?.trim() ? 'Say who gets the room.' : !name?.trim() ? 'The room needs a name.' : !category ? 'Pick the room\'s category.' : null);
+
 /** What staff still have to do before a file can be installed; null when nothing. Nothing either of one that can't be. */
 export const waitsFor = (item: ImportItem): string | null => {
     const found = item.found;
@@ -112,7 +130,10 @@ export const waitsFor = (item: ImportItem): string | null => {
             ? 'Say where it goes.'
             : found.file.problem ?? (found.file.isHabbo && !found.file.isUnchanged && !item.replaceHabbo ? HABBOS : null);
 
-    return found && found.type !== 'gamedata' && !item.plan.ready ? 'Planning it' : null;
+    if (!found || found.type === 'bubbles' || found.type === 'gamedata')
+        return null;
+
+    return !item.plan.ready ? 'Planning it' : found.type === 'room' ? roomNeeds(item.room) : null;
 };
 
 /** Whether installing the file would do nothing: the hotel has it as it is. */
@@ -123,7 +144,9 @@ export const isIdle = (item: ImportItem) => {
         ? found.bundle.isUnchanged && !item.furniture?.make && item.addTo === null && !newClothingOf(item)
         : found?.type === 'file'
             ? found.file.isUnchanged
-            : item.plan.idle === true;
+            : found?.type === 'bubbles'
+                ? found.bubbles.isUnchanged
+                : item.plan.idle === true;
 };
 
 const jobOf = (item: ImportItem): Job | null => {
@@ -142,8 +165,19 @@ const jobOf = (item: ImportItem): Job | null => {
             };
         case 'file':
             return { type: 'file', item: item.id, file: item.file, path: found.file.path!, replaceHabbo: item.replaceHabbo };
+        case 'bubbles':
+            return { type: 'bubbles', item: item.id, file: item.file };
         case 'pack':
             return { type: 'pack', item: item.id, file: item.file, options: optionsOf(item.pack) };
+        case 'room': {
+            const { categoryId, publicCategoryId } = placementOf(item.room.category);
+
+            return {
+                type: 'room',
+                item: item.id,
+                request: { copy: found.copy, ownerName: item.room.owner!.trim(), name: item.room.name!.trim(), categoryId: categoryId ?? 0, publicCategoryId },
+            };
+        }
         case 'tracks':
             return {
                 type: 'tracks',

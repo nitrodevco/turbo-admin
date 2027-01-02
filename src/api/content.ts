@@ -658,25 +658,25 @@ export const useResetChatStyles = () => {
     });
 };
 
+/** Takes in the chat styles of a `habbo-free-flow-chat-com` bundle file, as the Import page does: each style's look, and the hotel's say on who may use the ones it has. */
+export const importChatStyles = (file: File) => {
+    const form = new FormData();
+
+    form.append('file', file);
+
+    return postForm<ChatStyleImportResult>('/content/chat-styles/import', form);
+};
+
 /**
- * Takes in the chat styles of Habbo's client, or of a `habbo-free-flow-chat-com` bundle file: each
- * style's look, and the hotel's say on who may use the ones it has. With `client-replace`, the
- * styles changed here take Habbo's look too.
+ * Takes in the chat styles of Habbo's client: each style's look, and the hotel's say on who may use
+ * the ones it has. With `client-replace`, the styles changed here take Habbo's look too.
  */
 export const useImportChatStyles = () => {
     const refresh = useRefreshContent();
 
     return useMutation({
-        mutationFn: (from: File | 'client' | 'client-replace') => {
-            if (from === 'client' || from === 'client-replace')
-                return post<ChatStyleImportResult>(`/content/chat-styles/import-client${from === 'client-replace' ? '?replace=true' : ''}`);
-
-            const form = new FormData();
-
-            form.append('file', from);
-
-            return postForm<ChatStyleImportResult>('/content/chat-styles/import', form);
-        },
+        mutationFn: (from: 'client' | 'client-replace') =>
+            post<ChatStyleImportResult>(`/content/chat-styles/import-client${from === 'client-replace' ? '?replace=true' : ''}`),
         onSuccess: refresh,
     });
 };

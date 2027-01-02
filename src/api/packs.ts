@@ -87,7 +87,6 @@ export interface PacksResponse {
     packs: Pack[];
     /** Whether the viewer may install any kind of content at all. */
     canInstall: boolean;
-    maxUploadBytes: number;
 }
 
 /** What staff chose where the hotel differs from the pack, by section and then item: true takes the pack's value. */

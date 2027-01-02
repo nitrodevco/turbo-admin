@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { importTo, namesFor, pathIn } from '../src/lib/importTo.ts';
 import { addedTo, clothingFormOf, clothingProblem, isOutOfReach, pairUp, piecesOf, withPiece } from '../src/pages/import/clothing.ts';
 import { runImport } from '../src/pages/import/install.ts';
 import { recognise } from '../src/pages/import/recognise.ts';
@@ -25,6 +26,38 @@ test('a catalog capture and a reward track capture are told by what they hold', 
     assert.deepEqual(recognise(null, { rewardTracks: { tracks } }).capture.tracks, tracks);
     assert.equal(recognise(null, { palettes: [] }), null);
     assert.equal(recognise(null, null), null);
+});
+
+test('a room\'s file is told by what it says it is', () => {
+    const room = { format: 'turbo-room-copy', version: 1, room: {} };
+
+    assert.deepEqual(recognise(null, room), { type: 'room', copy: room });
+    assert.equal(recognise(null, { format: 'another' }), null);
+});
+
+test('a picture is kept under the name the client asks for', () => {
+    assert.equal(pathIn('c_images/album1584/', 'ABC.png'), 'c_images/album1584/ABC.gif');
+    assert.equal(pathIn('c_images/catalogue/', 'my header.gif'), 'c_images/catalogue/my_header.gif');
+    assert.equal(pathIn('c_images/catalogue/', 'icon_12.png'), 'c_images/catalogue/icon_12.png');
+    assert.equal(pathIn('c_images/web_promo/', 'summer.png'), 'c_images/web_promo/summer.png');
+});
+
+test('what the page was opened for names the first file it can be, once', () => {
+    const files = ['notes.zip', 'chair.swf', 'sofa.swf'];
+
+    assert.deepEqual(namesFor('throne', files), { names: [null, 'throne', null], left: null });
+    assert.deepEqual(namesFor('c_images/album1584/ABC.gif', files), { names: [null, null, null], left: 'c_images/album1584/ABC.gif' });
+    assert.deepEqual(namesFor('sounds/hit.mp3', ['cover.png', 'new.mp3']), { names: [null, 'sounds/hit.mp3'], left: null });
+    assert.deepEqual(namesFor(null, files), { names: [null, null, null], left: null });
+});
+
+test('a folder the page was opened for takes every picture', () => {
+    const { names, left } = namesFor('c_images/web_promo/', ['a.png', 'chair.swf', 'b.gif']);
+
+    assert.deepEqual(names, ['c_images/web_promo/a.png', null, 'c_images/web_promo/b.gif']);
+    assert.equal(left, 'c_images/web_promo/');
+    assert.equal(importTo(left), '/import?to=c_images%2Fweb_promo%2F');
+    assert.equal(importTo(), '/import');
 });
 
 test('the men\'s and the women\'s file of a piece share a form, whichever came first', () => {
@@ -99,6 +132,8 @@ const server = (fails = {}) => {
             keepFile: call('keepFile'),
             makeFurniture: call('makeFurniture', { ids: [50001], definition: { className: 'hanger' } }),
             makeClothing: call('makeClothing', [20000]),
+            importBubbles: call('importBubbles', 'Took in 2 chat bubbles.'),
+            buildRoom: call('buildRoom', { roomId: 12, name: 'Cafe', plan: { missing: [{ name: 'lamp', count: 2 }] } }),
             installPack: call('installPack', { ok: true, message: 'Installed Summer 1.0.0.', report: { sections: fails.section ? [{ title: 'Notes', error: 'gone' }] : [] } }),
             importTracks: call('importTracks', 'Imported summer.'),
             importCatalog: call('importCatalog', 'Imported.'),
@@ -122,6 +157,8 @@ test('everything is installed after what it depends on, whatever order it was dr
 
     await runImport([
         { type: 'catalog', item: 1, capture: {}, options: {} },
+        { type: 'room', item: 7, request: {} },
+        { type: 'bubbles', item: 8, file },
         { type: 'tracks', item: 2, capture: {}, only: null },
         { type: 'pack', item: 3, file, options: {} },
         clothing([5], { from: 'import', item: 6 }),
@@ -130,10 +167,12 @@ test('everything is installed after what it depends on, whatever order it was dr
         bundle(6, { furniture: {} }),
     ], calls, tell);
 
-    assert.deepEqual(log.map(x => x[0]), ['keepBundle', 'keepBundle', 'makeFurniture', 'keepFile', 'makeClothing', 'installPack', 'importTracks', 'importCatalog']);
+    assert.deepEqual(log.map(x => x[0]), ['keepBundle', 'keepBundle', 'makeFurniture', 'keepFile', 'importBubbles', 'makeClothing', 'installPack', 'buildRoom', 'importTracks', 'importCatalog']);
     // The furni made in the same go gives the piece.
     assert.deepEqual(log.find(x => x[0] === 'makeClothing'), ['makeClothing', 50001]);
-    assert.deepEqual(Object.values(of).map(x => [!!x.done, x.error]), Array.from({ length: 6 }, () => [true, undefined]));
+    assert.deepEqual(Object.values(of).map(x => [!!x.done, x.error]), Array.from({ length: 8 }, () => [true, undefined]));
+    assert.equal(of[7].done, 'Built Cafe, room 12. 2 furni this hotel doesn\'t have were left out.');
+    assert.equal(of[7].built.roomId, 12);
 });
 
 test('a file that fails keeps back only what depends on it', async () => {

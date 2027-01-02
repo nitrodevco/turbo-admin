@@ -595,16 +595,6 @@ export const GAMEDATA_FILE_NAMES: Record<GamedataFileKind, string> = {
     variables: 'client config',
 };
 
-/**
- * What an upload was found to be: a library kept as the bundle its content says it is, a gamedata
- * file recognised (not taken), or neither - `unknown`, with why, which is a warning and not a
- * failure.
- */
-export type AssetUpload
-    = | { type: 'bundle'; bundle: AssetBundle }
-        | { type: 'gamedata'; gamedata: GamedataFileKind }
-        | { type: 'unknown'; message: string };
-
 /** What the server kept a library as, or the gamedata file it was found to be. */
 interface KeptUpload {
     type: 'bundle' | 'gamedata';
@@ -623,35 +613,6 @@ export const keepBundle = (file: File, name: string | undefined, replaceHabbo: b
         form.append('name', name.trim());
 
     return postForm<KeptUpload>('/assets/upload', form);
-};
-
-/**
- * Uploads any file and has the server say what it is, over Habbo's too. The server answers 422 for a file whose
- * content says nothing of what it is; that comes back as `unknown` rather than an error.
- */
-export const useUploadFile = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({ file, name }: { file: File; name?: string }): Promise<AssetUpload> => {
-            try {
-                const result = await keepBundle(file, name, true);
-
-                return result.type === 'bundle' ? { type: 'bundle', bundle: result.bundle! } : { type: 'gamedata', gamedata: result.gamedata! };
-            } catch (error) {
-                if (error instanceof ApiError && error.status === 422)
-                    return { type: 'unknown', message: error.message };
-
-                throw error;
-            }
-        },
-        onSuccess: (result) => {
-            if (result.type === 'bundle') {
-                refresh(queryClient);
-                void queryClient.invalidateQueries({ queryKey: [ 'gamedata' ] });
-            }
-        },
-    });
 };
 
 /** One of Habbo's libraries a sync would download, and why. */

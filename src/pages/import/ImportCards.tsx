@@ -5,17 +5,20 @@ import { Link, useNavigate } from 'react-router';
 
 import { BUNDLE_KINDS, GAMEDATA_FILE_NAMES, type GamedataFileKind } from '#/api/bundles';
 import { catalogCalls, useCatalogTree } from '#/api/catalog';
-import type { ImportBundle, ImportFile } from '#/api/import';
+import type { ImportBundle, ImportChatStyles, ImportFile } from '#/api/import';
 import { previewRewardTrackImport } from '#/api/rewardTracks';
 import { Badge, Checkbox, ErrorNotice, IconButton, Input, Labeled, Loading, Segmented, Select, TextButton, WarningNotice } from '#/components/ui';
 import { formatBytes } from '#/lib/format';
+import { BADGES, CATALOGUE, pathIn } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
 import { removedBy } from '#/pages/catalog/capture';
 import { CapturePlan, CaptureSwitches } from '#/pages/catalog/CapturePlan';
 import { AddToCatalog } from '#/pages/gamedata/AddToCatalog';
+import { changesOf } from '#/pages/gamedata/chatStyleChanges';
 import { configJson, useConfigHandoff } from '#/pages/gamedata/configHandoff';
 import { FurnitureDraftForm } from '#/pages/gamedata/FurnitureDraftForm';
 import { NOT_TAKEN } from '#/pages/gamedata/notTaken';
+import { ReviewItem } from '#/pages/gamedata/parts';
 import { usePackPlan } from '#/pages/packs/packDraft';
 import { PackPlan } from '#/pages/packs/PackPlan';
 import { PackReport } from '#/pages/packs/PackReport';
@@ -23,8 +26,10 @@ import { TrackPicks, TrackPlan } from '#/pages/reward-tracks/TrackPlan';
 
 import type { ClothingForm as Form } from './clothing';
 import { ClothingForm } from './ClothingForm';
-import { type ClothingGroup, type ImportItem, isIdle, type PlanStatus, waitsFor } from './items';
+import { type ClothingGroup, type ImportItem, isIdle, waitsFor } from './items';
+import { usePlanStatus } from './planStatus';
 import type { CaptureTrack } from './recognise';
+import { RoomBody } from './RoomBody';
 
 export interface CardProps {
     item: ImportItem;
@@ -34,7 +39,7 @@ export interface CardProps {
     onRemove: () => void;
 }
 
-const CAPTURES = { pack: 'content pack', catalog: 'Habbo catalog capture', tracks: 'reward track capture' };
+const KINDS = { pack: 'content pack', room: 'room', bubbles: 'chat bubbles', catalog: 'Habbo catalog capture', tracks: 'reward track capture' };
 
 /** What a file is, in a few words. */
 const whatIs = ({ found }: ImportItem) => {
@@ -46,19 +51,24 @@ const whatIs = ({ found }: ImportItem) => {
         case 'gamedata':
             return GAMEDATA_FILE_NAMES[found.gamedata];
         default:
-            return found && CAPTURES[found.type];
+            return found && KINDS[found.type];
     }
 };
 
 /** What installing a file does to the hotel, as a badge. */
 const State = ({ item }: { item: ImportItem }) => {
-    const held = item.found?.type === 'bundle' ? item.found.bundle : item.found?.type === 'file' ? item.found.file : null;
+    const { found } = item;
+    const held = found?.type === 'bundle'
+        ? found.bundle
+        : found?.type === 'file'
+            ? found.file
+            : found?.type === 'bubbles' ? { isHabbo: false, inHotel: found.bubbles.added < found.bubbles.styles } : null;
 
     if (item.reading || item.done !== null)
         return null;
 
-    if (item.error || item.found?.type === 'gamedata')
-        return <Badge tone="red">{item.found && item.found.type !== 'gamedata' ? 'failed' : 'not taken'}</Badge>;
+    if (item.error || found?.type === 'gamedata')
+        return <Badge tone="red">{found && found.type !== 'gamedata' ? 'failed' : 'not taken'}</Badge>;
 
     if (isIdle(item))
         return <Badge>unchanged</Badge>;
@@ -175,9 +185,9 @@ const BundleBody = ({ bundle, ...card }: Omit<CardProps, 'onRemove'> & { bundle:
 
 /** Where a picture goes, as staff think of it; any other path of the client's image library is typed. */
 const USES = [
-    { value: 'badge', label: 'Badge', folder: 'c_images/album1584/', type: '.gif' },
-    { value: 'catalog', label: 'Catalog picture', folder: 'c_images/catalogue/', type: '.gif' },
-    { value: 'other', label: 'Another place', folder: 'c_images/', type: '' },
+    { value: 'badge', label: 'Badge', folder: BADGES },
+    { value: 'catalog', label: 'Catalog picture', folder: CATALOGUE },
+    { value: 'other', label: 'Another place', folder: 'c_images/' },
 ];
 
 const placeOf = (path: string | null) => (path === null ? '' : USES.find(x => x.value !== 'other' && path.startsWith(x.folder) && !path.slice(x.folder.length).includes('/'))?.value ?? 'other');
@@ -191,12 +201,7 @@ const Picture = ({ file }: { file: File }) => {
 };
 
 const FileBody = ({ item, file, onChange, onRename, disabled }: Omit<CardProps, 'onRemove'> & { file: ImportFile }) => {
-    const bare = item.file.name.replace(/\.[^.]+$/, '');
-    const place = (value: string) => {
-        const use = USES.find(x => x.value === value)!;
-
-        onRename(use.folder + (use.type ? bare + use.type : item.file.name));
-    };
+    const place = (value: string) => onRename(pathIn(USES.find(x => x.value === value)!.folder, item.file.name));
 
     return (
         <>
@@ -215,14 +220,21 @@ const FileBody = ({ item, file, onChange, onRename, disabled }: Omit<CardProps, 
     );
 };
 
-/** Tells the page what a plan says of itself, as it changes. */
-const usePlanStatus = ({ ready, idle, deletes }: PlanStatus, onChange: CardProps['onChange']) => {
-    useEffect(() => {
-        onChange({ plan: { ready, idle, deletes } });
-        // Only what it says: the page hands a new function every time.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ ready, idle, deletes ]);
-};
+/** The chat bubbles' library: the looks it brings. Who may speak with a bubble the hotel has stays as it is. */
+const BubblesBody = ({ bubbles }: { bubbles: ImportChatStyles }) => (
+    <>
+        <p className="text-xs text-muted">{`${plural(bubbles.styles, 'chat bubble')}: ${bubbles.added.toLocaleString()} new and ${bubbles.updated.toLocaleString()} drawn otherwise. Who may speak with the ones the hotel has stays as it is. Players see them once they are published.`}</p>
+        {bubbles.items.length > 0 && (
+            <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                {bubbles.items.map(x => (
+                    <ReviewItem key={x.clientStyleId} action={x.action} name={x.assetId} kind={`#${x.clientStyleId}`}>
+                        {x.changes.length > 0 && <span className="text-xs text-muted">{changesOf(x.changes)}</span>}
+                    </ReviewItem>
+                ))}
+            </ul>
+        )}
+    </>
+);
 
 const PackBody = ({ item, onChange, disabled }: Pick<CardProps, 'item' | 'onChange' | 'disabled'>) => {
     const { planned, ready } = usePackPlan(`import-${item.id}`, item.file, item.pack);
@@ -330,8 +342,12 @@ const Body = (card: Omit<CardProps, 'onRemove'>): ReactNode => {
             return <BundleBody bundle={found.bundle} {...card} />;
         case 'file':
             return <FileBody file={found.file} {...card} />;
+        case 'bubbles':
+            return <BubblesBody bubbles={found.bubbles} />;
         case 'pack':
             return <PackBody {...card} />;
+        case 'room':
+            return <RoomBody copy={found.copy} {...card} />;
         case 'catalog':
             return <CatalogBody capture={found.capture} {...card} />;
         case 'tracks':
@@ -356,6 +372,7 @@ export const ImportCard = ({ onRemove, ...card }: CardProps) => {
             {item.done === null && !item.reading && !isIdle(item) && <Waiting why={waitsFor(item)} />}
             {item.done === null && <Body {...card} />}
             {item.report && <PackReport report={item.report} empty="It brought nothing." />}
+            {item.built && <p className="text-xs"><Link to={`/rooms/${item.built.roomId}`} className="font-medium text-accent hover:underline">Open the room</Link></p>}
             {item.made && (
                 <>
                     <p className="text-xs">

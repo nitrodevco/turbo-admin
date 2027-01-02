@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Eye, PackagePlus, Settings2, Sparkles, Upload } from 'lucide-react';
+import { ArrowLeft, Download, Eye, PackagePlus, Settings2, Sparkles } from 'lucide-react';
 import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -39,9 +39,10 @@ import { ask } from '#/components/confirm';
 import { Modal } from '#/components/Modal';
 import { Tabs } from '#/components/Tabs';
 import { celebrate, toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Segmented, WarningNotice } from '#/components/ui';
+import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Segmented, WarningNotice } from '#/components/ui';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
+import { CATALOGUE, importTo } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
 
 import { Backups } from './Backups';
@@ -51,7 +52,6 @@ import { catalogTabs } from './catalogTabs';
 import { ChangesBar } from './ChangesBar';
 import { Duplicates } from './Duplicates';
 import { FeaturedEditor } from './FeaturedEditor';
-import { ImportCapture } from './ImportCapture';
 import { DISPLAY_LABELS, stepLabel } from './labels';
 import { layoutOf, showsOffers } from './layouts';
 import { MissingFurni } from './MissingFurni';
@@ -90,12 +90,12 @@ const startOf = (layout: string): OfferStart => {
 type Dragging = { kind: 'page'; id: number } | { kind: 'offer'; id: number };
 
 /** The editor's views, along the header. */
-type View = 'editor' | 'images' | 'missing' | 'duplicates' | 'import' | 'backups';
+type View = 'editor' | 'images' | 'missing' | 'duplicates' | 'backups';
 
-const VIEWS: View[] = [ 'editor', 'images', 'missing', 'duplicates', 'import', 'backups' ];
+const VIEWS: View[] = [ 'editor', 'images', 'missing', 'duplicates', 'backups' ];
 
 /** Where each view is under `/catalog/`: the audit's two by `audit/`. */
-const VIEW_PATHS: Record<View, string> = { editor: 'editor', images: 'images', missing: 'audit/missing', duplicates: 'audit/duplicates', import: 'import', backups: 'backups' };
+const VIEW_PATHS: Record<View, string> = { editor: 'editor', images: 'images', missing: 'audit/missing', duplicates: 'audit/duplicates', backups: 'backups' };
 
 const idOf = (dragId: string | number) => Number(String(dragId).split(':')[1]);
 const kindOf = (dragId: string | number) => String(dragId).split(':')[0];
@@ -209,7 +209,6 @@ const CatalogEditor = ({ view }: { view: View }) => {
     const [ offsetX, setOffsetX ] = useState(0);
     const [ building, setBuilding ] = useState(false);
     const [ addingFurni, setAddingFurni ] = useState(false);
-    const [ addingImage, setAddingImage ] = useState(false);
     const [ treeWidth, setTreeWidth ] = useTreeWidth();
     const fillTree = useFillHeight<HTMLElement>();
 
@@ -462,7 +461,7 @@ const CatalogEditor = ({ view }: { view: View }) => {
                     onChange: value => setView(value === 'audit' ? 'missing' : value as View),
                 }}
             >
-                {view === 'images' && data?.canManage && <Button icon={<Upload />} onClick={() => setAddingImage(true)}>Upload</Button>}
+                {data?.canManage && <ButtonLink to={view === 'images' ? importTo(CATALOGUE) : '/import'} variant={view === 'images' ? 'primary' : 'secondary'} icon={<Download />}>Import</ButtonLink>}
             </PageHeader>
             {/* Without the rising entrance: a transformed parent would move the drag overlay. */}
             <PageBody still>
@@ -504,9 +503,8 @@ const CatalogEditor = ({ view }: { view: View }) => {
                 )}
                 {data && view === 'missing' && <MissingFurni tree={data} pageId={selected} onOpenPage={id => openPage(id)} />}
                 {data && view === 'duplicates' && <Duplicates tree={data} onOpen={(pageId, offerId) => openPage(pageId, offerId)} />}
-                {data && view === 'import' && <ImportCapture tree={data} />}
                 {data && view === 'backups' && <Backups tree={data} />}
-                {data && view === 'images' && <CatalogImages tree={data} adding={addingImage} onAdded={() => setAddingImage(false)} onOpenPage={id => openPage(id)} />}
+                {data && view === 'images' && <CatalogImages tree={data} onOpenPage={id => openPage(id)} />}
 
                 {data && view === 'editor' && (
                     data.rootId === 0

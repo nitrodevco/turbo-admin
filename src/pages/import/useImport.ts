@@ -4,10 +4,14 @@ import { useRef, useState } from 'react';
 import { keepBundle } from '#/api/bundles';
 import { catalogCalls } from '#/api/catalog';
 import { post } from '#/api/client';
+import { importChatStyles } from '#/api/content';
 import type { FurnitureCreated } from '#/api/gamedata';
 import { keepFile, makeClothing, readImport } from '#/api/import';
 import { installPack } from '#/api/packs';
 import { importRewardTracks } from '#/api/rewardTracks';
+import { roomCopyCalls } from '#/api/rooms';
+import { namesFor } from '#/lib/importTo';
+import { plural } from '#/lib/plural';
 import { openZip } from '#/lib/zip';
 import { NEW_CAPTURE, plansOf } from '#/pages/catalog/capture';
 import { furnitureFormOf } from '#/pages/gamedata/furnitureDraft';
@@ -15,7 +19,7 @@ import { NEW_PACK_DRAFT } from '#/pages/packs/packDraft';
 
 import type { ClothingForm } from './clothing';
 import { type ImportCalls, type Job, runImport } from './install';
-import type { Found, ImportItem } from './items';
+import { type Found, type ImportItem, NEW_ROOM } from './items';
 import { recognise } from './recognise';
 
 const startsWith = (bytes: Uint8Array, text: string) => [ ...text ].every((x, i) => bytes[i] === x.charCodeAt(0));
@@ -38,20 +42,26 @@ const jsonIn = async (file: File) => {
     }
 };
 
-/** What a file is: a pack or a capture by what is in it, read here; any other as the server reads it. */
+/** What a file is: a pack, a room or a capture by what is in it, read here; any other as the server reads it. */
 const find = async (file: File, name: string | null): Promise<Found> => {
     const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
     const isZip = startsWith(head, 'PK');
-    // A capture is an object, whatever white space or byte order mark comes before it.
+    // A room and a capture are objects, whatever white space or byte order mark comes before them.
     const isObject = new TextDecoder().decode(head).trimStart().startsWith('{');
     const own = recognise(isZip ? await namesIn(file) : null, isObject ? await jsonIn(file) : null);
 
     if (own)
         return own;
 
-    const { bundle, file: kept, gamedata } = await readImport(file, name);
+    const { bundle, file: kept, chatStyles, gamedata } = await readImport(file, name);
 
-    return bundle ? { type: 'bundle', bundle } : kept ? { type: 'file', file: kept } : { type: 'gamedata', gamedata: gamedata! };
+    return bundle
+        ? { type: 'bundle', bundle }
+        : kept
+            ? { type: 'file', file: kept }
+            : chatStyles
+                ? { type: 'bubbles', bubbles: chatStyles }
+                : { type: 'gamedata', gamedata: gamedata! };
 };
 
 const furnitureOf = (found: Found) => {
@@ -66,7 +76,13 @@ const CALLS: ImportCalls = {
     keepFile,
     makeFurniture: input => post<FurnitureCreated>('/gamedata/furniture', input),
     makeClothing,
+    importBubbles: async (file) => {
+        const { added, updated } = await importChatStyles(file);
+
+        return `Took in ${plural(added + updated, 'chat bubble')}, ${added.toLocaleString()} of them new.`;
+    },
     installPack,
+    buildRoom: roomCopyCalls.build,
     importTracks: async (capture, only) => {
         const result = await importRewardTracks({ capture, only });
 
@@ -104,11 +120,14 @@ export const useImport = () => {
         });
     };
 
-    const add = (files: Iterable<File>) => {
-        const fresh = Array.from(files, (file): ImportItem => ({
+    /** Adds files, `to` what the page was opened for (`lib/importTo.ts`); what is left of it for the next. */
+    const add = (files: Iterable<File>, to: string | null) => {
+        const dropped = [ ...files ];
+        const { names, left } = namesFor(to, dropped.map(x => x.name));
+        const fresh = dropped.map((file, i): ImportItem => ({
             id: next.current++,
             file,
-            name: null,
+            name: names[i]!,
             reading: true,
             found: null,
             error: null,
@@ -118,9 +137,11 @@ export const useImport = () => {
             pack: NEW_PACK_DRAFT,
             capture: NEW_CAPTURE,
             skipped: new Set(),
+            room: NEW_ROOM,
             plan: { ready: false },
             kept: false,
             made: null,
+            built: null,
             report: null,
             done: null,
         }));
@@ -128,7 +149,9 @@ export const useImport = () => {
         setItems(current => [ ...current, ...fresh ]);
 
         for (const item of fresh)
-            read(item.id, item.file, null);
+            read(item.id, item.file, item.name);
+
+        return left;
     };
 
     /** Reads the file again as if it had this name: a bundle's, or a picture's or sound's path. */

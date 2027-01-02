@@ -1,19 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { Copy, ImageOff, LayoutGrid, List, Pencil, Trash2, Upload } from 'lucide-react';
-import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { Copy, Download, ImageOff, LayoutGrid, List, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { ApiError } from '#/api/client';
-import { mediaFilePath, type MediaImage, type MediaQuery, type MediaUse, useDeleteMedia, useEditMedia, useMediaImage, useMediaSearch, useUploadMedia } from '#/api/media';
+import { mediaFilePath, type MediaImage, type MediaQuery, type MediaUse, useDeleteMedia, useEditMedia, useMediaImage, useMediaSearch } from '#/api/media';
 import { ask } from '#/components/confirm';
 import { Pagination } from '#/components/Pagination';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, Chip, EmptyState, ErrorNotice, IconButton, Input, Kv, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, TextLink } from '#/components/ui';
+import { Badge, Button, ButtonLink, Chip, EmptyState, ErrorNotice, IconButton, Input, Kv, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, TextLink } from '#/components/ui';
 import { copyText } from '#/lib/clipboard';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
-import { plural } from '#/lib/plural';
+import { importTo } from '#/lib/importTo';
 import { formatDateTime } from '#/lib/time';
 import { CHECKS } from '#/pages/catalog/CatalogImageThumb';
 import { apiImageQuery } from '#/preview/images';
@@ -46,8 +46,6 @@ const VALUE_LABELS: [ keyof MediaImage['values'], string ][] = [
     [ 'plugin', 'Path in the plugin' ],
     [ 'url', 'Address' ],
 ];
-
-const ACCEPT = 'image/png,image/gif,image/jpeg,image/webp,.png,.gif,.jpg,.jpeg,.webp';
 
 const sizeOf = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`);
 
@@ -196,98 +194,6 @@ const Detail = ({ id, canManage, onGone }: { id: string; canManage: boolean; onG
     );
 };
 
-/** Files dropped or chosen, and the folder under the image library they go to, sent at once. */
-const UploadBar = ({ onUploaded }: { onUploaded: (ids: string[]) => void }) => {
-    const upload = useUploadMedia();
-    const input = useRef<HTMLInputElement>(null);
-    const [ folder, setFolder ] = useState('web_promo');
-
-    const send = (files: File[]) => {
-        if (files.length === 0) return;
-
-        upload.mutate({ files, folder }, {
-            onSuccess: (result) => {
-                if (result.items.length) toast(`Uploaded ${plural(result.items.length, 'image')}. Publish the assets for players to see them.`);
-                for (const refusal of result.refused) toastError(new Error(`${refusal.file}: ${refusal.why}`));
-                onUploaded(result.items.map(x => x.id));
-            },
-            onError: toastError,
-        });
-    };
-
-    return (
-        <div className="flex flex-wrap items-end gap-3 px-4 py-3" data-testid="media-upload">
-            <Labeled label="Upload to" hint="A folder under the image library, such as web_promo or web_promo_small.">
-                <Input value={folder} onChange={event => setFolder(event.target.value)} aria-label="Folder" className="font-mono" />
-            </Labeled>
-            <Button variant="secondary" icon={<Upload />} disabled={upload.isPending} onClick={() => input.current?.click()}>
-                {upload.isPending ? 'Uploading…' : 'Choose images'}
-            </Button>
-            <span className="text-xs text-muted">or drop them anywhere on this page. PNG, GIF, JPEG or WebP, at most 4 MB each.</span>
-            <input
-                ref={input}
-                type="file"
-                multiple
-                accept={ACCEPT}
-                aria-label="Upload images"
-                className="sr-only"
-                onChange={(event) => {
-                    const files = [ ...event.target.files ?? [] ];
-
-                    event.target.value = '';
-                    send(files);
-                }}
-            />
-            <DropTarget onFiles={send} />
-        </div>
-    );
-};
-
-/** The whole page takes dropped files while one is dragged over it. */
-const DropTarget = ({ onFiles }: { onFiles: (files: File[]) => void }) => {
-    const [ over, setOver ] = useState(false);
-
-    useWindowDrag(setOver, onFiles);
-
-    return over ? <div className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-accent/10 text-lg font-medium text-accent">Drop to upload</div> : null;
-};
-
-const useWindowDrag = (setOver: (over: boolean) => void, onFiles: (files: File[]) => void) => {
-    const ref = useRef({ setOver, onFiles });
-
-    useEffect(() => {
-        ref.current = { setOver, onFiles };
-    });
-
-    useEffect(() => {
-        const hasFiles = (event: globalThis.DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
-        const over = (event: globalThis.DragEvent) => {
-            if (!hasFiles(event)) return;
-            event.preventDefault();
-            ref.current.setOver(true);
-        };
-        const leave = (event: globalThis.DragEvent) => {
-            if (!event.relatedTarget) ref.current.setOver(false);
-        };
-        const drop = (event: globalThis.DragEvent) => {
-            if (!hasFiles(event)) return;
-            event.preventDefault();
-            ref.current.setOver(false);
-            ref.current.onFiles([ ...event.dataTransfer?.files ?? [] ]);
-        };
-
-        window.addEventListener('dragover', over);
-        window.addEventListener('dragleave', leave);
-        window.addEventListener('drop', drop);
-
-        return () => {
-            window.removeEventListener('dragover', over);
-            window.removeEventListener('dragleave', leave);
-            window.removeEventListener('drop', drop);
-        };
-    }, []);
-};
-
 /**
  * Gamedata > Media library: the images the hotel can show - the image library, the client's own
  * images, plugins' images and uploads - searched by name, path or tag, filtered, and each opened to
@@ -317,86 +223,83 @@ export const MediaLibraryPage = () => {
         return next;
     });
 
-    const drop = (event: DragEvent) => event.preventDefault();
-
     return (
         <>
-            <PageHeader title="Media library" />
+            <PageHeader title="Media library">
+                {data?.canManage && <ButtonLink to={importTo('c_images/web_promo/')} variant="primary" icon={<Download />}>Import</ButtonLink>}
+            </PageHeader>
             <PageBody>
-                <div onDragOver={drop}>
-                    <Panel title="Find" actions={<span className="text-xs text-muted">{isFetching ? 'Searching…' : data ? `${data.total} found` : ''}</span>}>
-                        <div className="flex flex-col gap-3 px-4 py-3">
-                            <div className="flex flex-wrap items-end gap-3">
-                                <SearchInput
-                                    value={text}
-                                    onValueChange={(value) => {
-                                        setText(value);
+                <Panel title="Find" actions={<span className="text-xs text-muted">{isFetching ? 'Searching…' : data ? `${data.total} found` : ''}</span>}>
+                    <div className="flex flex-col gap-3 px-4 py-3">
+                        <div className="flex flex-wrap items-end gap-3">
+                            <SearchInput
+                                value={text}
+                                onValueChange={(value) => {
+                                    setText(value);
+                                    setPage(0);
+                                }}
+                                placeholder="Name, path or tag: summer, web_promo"
+                                aria-label="Search images"
+                                className="min-w-64 flex-1"
+                            />
+                            <Labeled label="Source">
+                                <Select
+                                    value={source}
+                                    onChange={(event) => {
+                                        setSource(event.target.value);
                                         setPage(0);
                                     }}
-                                    placeholder="Name, path or tag: summer, web_promo"
-                                    aria-label="Search images"
-                                    className="min-w-64 flex-1"
-                                />
-                                <Labeled label="Source">
-                                    <Select
-                                        value={source}
-                                        onChange={(event) => {
-                                            setSource(event.target.value);
-                                            setPage(0);
-                                        }}
-                                        aria-label="Source"
-                                    >
-                                        <option value="">Any</option>
-                                        {Object.entries(data?.facets.sources ?? {}).map(([ key, count ]) => <option key={key} value={key}>{`${SOURCE_LABELS[key] ?? key} (${count})`}</option>)}
-                                    </Select>
-                                </Labeled>
-                                <Segmented
-                                    label="Shown"
-                                    value={used}
-                                    onChange={(value) => {
-                                        setUsed(value as typeof used);
-                                        setPage(0);
-                                    }}
-                                    options={[ { value: 'all', label: 'All' }, { value: 'used', label: 'Used' }, { value: 'unused', label: 'Not used' } ]}
-                                />
-                                <Labeled label="Sort">
-                                    <Select value={sort} onChange={event => setSort(event.target.value as typeof sort)} aria-label="Sort">
-                                        <option value="name">Path</option>
-                                        <option value="modified">Newest</option>
-                                        <option value="size">Largest</option>
-                                        <option value="used">Most used</option>
-                                    </Select>
-                                </Labeled>
-                                <div className="flex gap-1">
-                                    <IconButton label="Thumbnails" icon={<LayoutGrid />} onClick={() => setView('grid')} className={cx(view === 'grid' && 'bg-subtle')} />
-                                    <IconButton label="List" icon={<List />} onClick={() => setView('list')} className={cx(view === 'list' && 'bg-subtle')} />
-                                </div>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                                <Chip
-                                    active={kind === ''}
-                                    onClick={() => {
-                                        setKind('');
-                                        setPage(0);
-                                    }}
-                                >Every kind
-                                </Chip>
-                                {Object.entries(data?.facets.kinds ?? {}).map(([ key, count ]) => (
-                                    <Chip
-                                        key={key}
-                                        active={kind === key}
-                                        onClick={() => {
-                                            setKind(key);
-                                            setPage(0);
-                                        }}
-                                    >{`${KIND_LABELS[key] ?? key} ${count}`}
-                                    </Chip>
-                                ))}
+                                    aria-label="Source"
+                                >
+                                    <option value="">Any</option>
+                                    {Object.entries(data?.facets.sources ?? {}).map(([ key, count ]) => <option key={key} value={key}>{`${SOURCE_LABELS[key] ?? key} (${count})`}</option>)}
+                                </Select>
+                            </Labeled>
+                            <Segmented
+                                label="Shown"
+                                value={used}
+                                onChange={(value) => {
+                                    setUsed(value as typeof used);
+                                    setPage(0);
+                                }}
+                                options={[ { value: 'all', label: 'All' }, { value: 'used', label: 'Used' }, { value: 'unused', label: 'Not used' } ]}
+                            />
+                            <Labeled label="Sort">
+                                <Select value={sort} onChange={event => setSort(event.target.value as typeof sort)} aria-label="Sort">
+                                    <option value="name">Path</option>
+                                    <option value="modified">Newest</option>
+                                    <option value="size">Largest</option>
+                                    <option value="used">Most used</option>
+                                </Select>
+                            </Labeled>
+                            <div className="flex gap-1">
+                                <IconButton label="Thumbnails" icon={<LayoutGrid />} onClick={() => setView('grid')} className={cx(view === 'grid' && 'bg-subtle')} />
+                                <IconButton label="List" icon={<List />} onClick={() => setView('list')} className={cx(view === 'list' && 'bg-subtle')} />
                             </div>
                         </div>
-                        {data?.canManage && <UploadBar onUploaded={(ids) => { if (ids.length === 1) select(ids[0] ?? null); }} />}
-                    </Panel>
-                </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            <Chip
+                                active={kind === ''}
+                                onClick={() => {
+                                    setKind('');
+                                    setPage(0);
+                                }}
+                            >Every kind
+                            </Chip>
+                            {Object.entries(data?.facets.kinds ?? {}).map(([ key, count ]) => (
+                                <Chip
+                                    key={key}
+                                    active={kind === key}
+                                    onClick={() => {
+                                        setKind(key);
+                                        setPage(0);
+                                    }}
+                                >{`${KIND_LABELS[key] ?? key} ${count}`}
+                                </Chip>
+                            ))}
+                        </div>
+                    </div>
+                </Panel>
                 <div className="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
                     <Panel title="Images">
                         {error && <ErrorNotice error={error} />}

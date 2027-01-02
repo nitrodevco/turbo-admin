@@ -166,7 +166,5 @@ export const useReloadRewardTracks = () => useTrackChange(() => post<{ tracks: R
 /** Takes a capture's tracks in, in one step. */
 export const importRewardTracks = (request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import', request);
 
-export const useImportRewardTracks = () => useTrackChange(importRewardTracks);
-
 /** What taking a capture in would do; nothing changes. */
 export const previewRewardTrackImport = (request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import/preview', request);
