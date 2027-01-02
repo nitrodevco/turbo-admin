@@ -5,7 +5,7 @@ import { RECYCLER_LEVELS, recyclerCalls, type RecyclerLevel, type RecyclerPrize,
 import { ask } from '#/components/confirm';
 import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, TextLink } from '#/components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
 import { catalogTabs } from './catalogTabs';
@@ -172,7 +172,7 @@ export const RecyclerPage = () => {
                 {data && levels.length === 0 && (
                     <Panel>
                         <EmptyState>
-                            No prize table, so the recycler is closed. Habbo&apos;s Eco furni table is the habbo-recycler pack: install it on the <TextLink inline to="/plugins">Plugins page</TextLink>, or add your own levels here.
+                            No prize table, so the recycler is closed. A table of Habbo&apos;s Eco furni comes from <code>Turbo.Main setup --data recycler</code>; or add your own levels here.
                         </EmptyState>
                     </Panel>
                 )}
