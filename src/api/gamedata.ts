@@ -184,6 +184,8 @@ export interface ChangeSet {
     rolledBackById: number | null;
     changeCount: number;
     createdAt: string;
+    /** Its changes were deleted for their age: it can't be opened or rolled back any more. */
+    detailsDeleted: boolean;
 }
 
 export interface Change {

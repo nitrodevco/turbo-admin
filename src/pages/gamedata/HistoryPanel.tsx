@@ -51,7 +51,10 @@ const fieldsOf = (before: string | null, after: string | null) => {
 };
 
 const Changes = ({ set }: { set: ChangeSet }) => {
-    const { data: changes, error } = useChanges(set.id);
+    const { data: changes, error } = useChanges(set.detailsDeleted ? null : set.id);
+
+    if (set.detailsDeleted)
+        return <EmptyState>What this changed is no longer kept: it is too old. It can't be rolled back any more.</EmptyState>;
 
     if (error)
         return <div className="p-4"><ErrorNotice error={error} /></div>;
@@ -128,7 +131,7 @@ const ChangeSets = ({ scope, canManage, page, query: { data, error, isFetching }
                 <ul className={cx('divide-y divide-line transition-opacity', isFetching && 'opacity-60')}>
                     {sets.map((set) => {
                         const kind = CHANGE_KINDS[set.kind] ?? String(set.kind);
-                        const canRollBack = canManage && kind !== 'rollback' && set.rolledBackById === null;
+                        const canRollBack = canManage && kind !== 'rollback' && set.rolledBackById === null && !set.detailsDeleted;
 
                         return (
                             <li key={set.id} className={cx(open === set.id && 'bg-subtle/40')}>
