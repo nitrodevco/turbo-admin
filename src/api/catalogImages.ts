@@ -5,8 +5,9 @@ import { api, remove } from './client';
 import { type MediaImage } from './media';
 
 /**
- * A catalog picture - a page's header or teaser - as a file in the server's `images/catalog`
- * folder: its name as a page gives it, its file (`<name>.gif`), and the pages that show it.
+ * A catalog picture - a page's header or teaser - as a file in the server's `c_images/catalogue`
+ * folder: its name as a page gives it, its file (`<name>.gif`), the pages that show it, and the titles
+ * of what else does (a front page item, a notice, a wallpaper for sale).
  */
 export interface CatalogImage {
     name: string;
@@ -14,6 +15,7 @@ export interface CatalogImage {
     size: number;
     updatedAtUtc: string | null;
     pages: { id: number; title: string }[];
+    elsewhere: string[];
 }
 
 export type CatalogImageShow = 'all' | 'unused';

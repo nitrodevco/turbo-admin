@@ -1,6 +1,6 @@
 import type { ImageAccept } from '#/api/media';
 
-/** A page's picture (header, teaser, special) is a catalog picture's name, its file in `images/catalog`. */
+/** A page's picture (header, teaser, special) is a catalog picture's name, its file in `c_images/catalogue`. */
 export const CATALOG_PICTURE: ImageAccept = { shapes: [ 'catalogPicture' ] };
 
 /** A page's icon is the number of the client's `icon_<n>.png`. */

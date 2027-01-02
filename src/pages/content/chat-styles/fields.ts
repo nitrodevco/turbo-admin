@@ -1,7 +1,7 @@
 /**
  * The tables the chat style editor is drawn from: every flag a style has, and every bitmap it can
  * have, as nitro-react's `ChatStyleDefinitions.ts` types them. The flags are the hotel's: the
- * server checks each line by the first five, and the bundle it builds tells the client's picker
+ * server checks each line by the first six, and the bundle it builds tells the client's picker
  * the same (`hcOnly`, `ambassadorOnly`, `purchasable`, `systemStyle`, and the rest as they are).
  */
 import type { ChatStyle, ChatStyleFile } from '#/api/content';
