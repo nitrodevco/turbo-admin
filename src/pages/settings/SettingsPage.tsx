@@ -156,6 +156,7 @@ const SettingEditor = ({ setting, canManage }: { setting: ServerSetting; canMana
     const editable = canManage && !locked;
     // Text is compared as it would be saved, so a value kept with its quotes can be saved again without them.
     const unchanged = setting.kind === 'string' && 'json' in typed ? typed.json === setting.value : text === start;
+    const putBack = () => ask({ title: `Put ${setting.path} back to what appsettings.json says?`, body: setting.live ? 'It applies at once.' : 'It applies after a restart.', confirm: 'Put back' }, () => reset.mutate(setting.path));
 
     return (
         <form
@@ -183,7 +184,7 @@ const SettingEditor = ({ setting, canManage }: { setting: ServerSetting; canMana
                     </>
                 )}
             </dl>
-            {setting.startup && <WarningNotice>The panel stands on this setting, so it is changed in appsettings.json or the environment, not here.</WarningNotice>}
+            {setting.startup && <WarningNotice>This setting is changed on the server, in appsettings.json or the environment, not here.{setting.source === SOURCE.panel && ' The value set here before that applies until it is put back.'}</WarningNotice>}
             {!setting.startup && setting.source === SOURCE.environment && <WarningNotice>{setting.sourceName} sets this, and the environment always wins over the panel. Change it there.</WarningNotice>}
             {setting.url && !setting.secret && !isWebAddress(shown(setting, setting.value)) && <WarningNotice>{shown(setting, setting.value)} isn't a web address, so what reads it can't use it. Give the whole address, or nothing.</WarningNotice>}
             {editable && (
@@ -200,7 +201,7 @@ const SettingEditor = ({ setting, canManage }: { setting: ServerSetting; canMana
                                 variant="ghost"
                                 icon={<RotateCcw />}
                                 disabled={reset.isPending}
-                                onClick={() => ask({ title: `Put ${setting.path} back to what appsettings.json says?`, body: setting.live ? 'It applies at once.' : 'It applies after a restart.', confirm: 'Put back' }, () => reset.mutate(setting.path))}
+                                onClick={putBack}
                             >
                                 Put back
                             </Button>
@@ -208,6 +209,18 @@ const SettingEditor = ({ setting, canManage }: { setting: ServerSetting; canMana
                         <span className="text-xs text-muted">{setting.live ? 'Applies at once.' : 'Applies after a restart.'}</span>
                     </div>
                 </>
+            )}
+            {canManage && setting.startup && setting.source === SOURCE.panel && (
+                <div>
+                    <Button
+                        variant="ghost"
+                        icon={<RotateCcw />}
+                        disabled={reset.isPending}
+                        onClick={putBack}
+                    >
+                        Put back
+                    </Button>
+                </div>
             )}
             {(save.error || reset.error) && <ErrorNotice error={save.error ?? reset.error} />}
         </form>

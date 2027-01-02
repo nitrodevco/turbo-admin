@@ -18,7 +18,7 @@ export interface ServerSetting {
     options: string[];
     summary: string;
     secret: boolean;
-    /** Shown, never changed here: the panel stands on it. */
+    /** Shown, never changed here: the panel stands on it, or it would give the server away. */
     startup: boolean;
     default: string | null;
     /** Configured now, every source applied. */
