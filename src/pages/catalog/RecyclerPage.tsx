@@ -6,9 +6,9 @@ import { ask } from '#/components/confirm';
 import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
-import { catalogTabs } from './catalogTabs';
 import { FurniThumb } from './ProductIcon';
 import { ItemPicker } from './ProductsEditor';
 
@@ -152,6 +152,7 @@ const LevelForm = ({ free, start, onAdded }: { free: number[]; start: number; on
  * the table lacks waits at the foot of the page.
  */
 export const RecyclerPage = () => {
+    const place = usePlace();
     const { data, error, isPending } = useRecyclerTable();
     const [ adding, setAdding ] = useState<number | null>(null);
     const canManage = data?.canManage ?? false;
@@ -163,7 +164,7 @@ export const RecyclerPage = () => {
 
     return (
         <>
-            <PageHeader title="Catalog" tabs={catalogTabs('recycler')} description={data && `${plural(levels.length, 'level')} · ${plural(prizes, 'prize')}`}>
+            <PageHeader {...place} description={data && `${plural(levels.length, 'level')} · ${plural(prizes, 'prize')}`}>
                 {canManage && free.length > 0 && <Button icon={<Plus />} onClick={() => setAdding(free[0] ?? null)}>Add level</Button>}
             </PageHeader>
             <PageBody>

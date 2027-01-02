@@ -10,7 +10,7 @@ import type { AvailabilityPhase, DashboardResponse } from '#/api/types';
 import { Ago, Badge, Button, EmptyState, ErrorNotice, LiveBadge, Loading, PageBody, PageHeader, Panel, TextLink } from '#/components/ui';
 import { phaseOf } from '#/layout/availability';
 import { useHotelSheet } from '#/layout/hotelSheet';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { formatClock, formatDateTime } from '#/lib/time';
@@ -232,7 +232,7 @@ const RecentCommands = () => {
  * may use them (beside the rooms from a laptop up, a button to their sheet below it).
  */
 export const DashboardPage = () => {
-    const tabs = useHubTabs('overview');
+    const place = usePlace();
     const { data, error, isPending, dataUpdatedAt } = useDashboard();
     const canViewRooms = useMe().data?.canViewRooms ?? false;
     const canViewCommandLog = useMe().data?.canViewCommandLog ?? false;
@@ -244,8 +244,7 @@ export const DashboardPage = () => {
     return (
         <>
             <PageHeader
-                title="Overview"
-                tabs={tabs}
+                {...place}
                 description={data && `Turbo ${data.version}, updated ${formatClock(dataUpdatedAt)}`}
             >
                 <span className="max-sm:hidden"><LiveBadge live={live}>{live ? 'Live' : 'Every 10 s'}</LiveBadge></span>

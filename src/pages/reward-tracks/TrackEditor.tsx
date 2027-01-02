@@ -141,8 +141,8 @@ export const TrackEditor = ({ id, isNew, actionTypes, onBack }: { id: string; is
         <PageHeader
             title={names.get(id) ?? id}
             description={!isNew && <span className="font-mono">{id}</span>}
-            back={{ to: '/reward-tracks', label: 'Reward tracks' }}
-            tabs={{ items: TABS.map(x => ({ ...x, to: `/reward-tracks/${encodeURIComponent(id)}/${x.value}` })), value: tab }}
+            back={{ to: '/rewards/tracks', label: 'Reward tracks' }}
+            tabs={{ items: TABS.map(x => ({ ...x, to: `/rewards/tracks/${encodeURIComponent(id)}/${x.value}` })), value: tab }}
         >
             {!isNew && (
                 <Button

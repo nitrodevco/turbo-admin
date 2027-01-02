@@ -9,7 +9,7 @@ import { MediaThumb } from '#/components/ImagePicker';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
 import { Button, EmptyState, ErrorNotice, FileButton, IconButton, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { copyText } from '#/lib/clipboard';
 
 import { ThemePicker } from './ThemePicker';
@@ -218,13 +218,13 @@ const FontsPanel = ({ pluginKey }: { pluginKey: string }) => {
  * remove.
  */
 export const ImagesPage = () => {
-    const tabs = useHubTabs('themes');
+    const place = usePlace();
     const working = useWorkingOn();
     const key = useParams().key ?? working.key;
 
     return (
         <>
-            <PageHeader title="Images" tabs={tabs} description={`The pictures and fonts in ${folderOf(key)}, for its patches and styles to name`}>
+            <PageHeader {...place} description={`The pictures and fonts in ${folderOf(key)}, for its patches and styles to name`}>
                 <ThemePicker value={key} to={next => `/appearance/images/${encodeURIComponent(next)}`} />
             </PageHeader>
             <PageBody>

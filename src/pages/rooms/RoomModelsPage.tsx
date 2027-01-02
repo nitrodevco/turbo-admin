@@ -10,7 +10,7 @@ import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { SearchInput } from '#/components/SearchInput';
 import { toast } from '#/components/toast';
 import { Badge, Button, ButtonLink, CountInput, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, Switch, Textarea, WarningNotice } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { plural } from '#/lib/plural';
@@ -163,7 +163,7 @@ const ModelEditor = ({ detail, canManage, onSaved, onClose, onUnsaved }: { detai
  * live in the address. Picking a model opens it in a dialog over the list.
  */
 export const RoomModelsPage = () => {
-    const tabs = useHubTabs('rooms');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const text = params.get('q') ?? '';
     const kind = kindOf(params.get('kind'));
@@ -194,7 +194,7 @@ export const RoomModelsPage = () => {
 
     return (
         <>
-            <PageHeader title="Room models" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <div className="flex flex-col gap-4 lg:gap-6">
                     <Panel className="overflow-clip">

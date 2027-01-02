@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type ClientUsageEvent, useClientFunnel, useClientUsage } from '#/api/telemetry';
 import { Row, RowList, SortedRowList } from '#/components/RowList';
 import { Button, Chip, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Stat } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import type { SortKeys } from '#/lib/sort';
 
 import { dayPoints, number, SERIES_1, SERIES_2, useDayRange } from './format';
@@ -34,7 +34,7 @@ const nameOf = (key: string) => key.split('|').filter(part => part && part !== '
  * each one and every one before it.
  */
 export const UsagePage = () => {
-    const tabs = useHubTabs('overview');
+    const place = usePlace();
     const { range, days, setDays } = useDayRange();
     const [ category, setCategory ] = useState('');
     const [ steps, setSteps ] = useState<string[]>([]);
@@ -46,7 +46,7 @@ export const UsagePage = () => {
 
     return (
         <>
-            <PageHeader title="Overview" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <div className="flex flex-wrap items-center gap-2">
                     <RangePicker days={days} setDays={setDays} />

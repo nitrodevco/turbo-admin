@@ -8,7 +8,7 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { SearchWithButton } from '#/components/SearchInput';
 import { PhoneSort } from '#/components/SortHeader';
 import { Ago, Badge, type BadgeTone, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Table, Td, Th } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { type ListOrder, orderOf, orderParams, pageOf, type Sorting } from '#/lib/sort';
@@ -58,7 +58,7 @@ export const RoomsPage = () => {
     const search = useRoomSearch(text, by, page, order);
     const me = useMe().data;
     const canViewPlayers = me?.canViewPlayers ?? false;
-    const tabs = useHubTabs('rooms');
+    const place = usePlace();
 
     const go = (next: { q?: string; by?: RoomSearchMode; page?: number }, nextOrder: ListOrder | null = order) =>
         setParams({ q: next.q ?? text, by: next.by ?? by, page: String(next.page ?? page), ...orderParams(nextOrder) });
@@ -73,9 +73,8 @@ export const RoomsPage = () => {
     return (
         <>
             <PageHeader
-                title="Rooms"
+                {...place}
                 description={search.data && `${plural(search.data.total, 'room')}${text ? ` matching "${text}"` : ''}`}
-                tabs={tabs}
             />
             <PageBody>
                 <Panel className="overflow-clip">

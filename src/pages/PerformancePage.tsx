@@ -4,7 +4,7 @@ import { type PerformancePoint, type PerformanceStage, usePerformance } from '#/
 import { type ChartPoint, type ChartSeries, ChartTable, LineChart } from '#/components/LineChart';
 import { PhoneLabel, Row, SortedRowList } from '#/components/RowList';
 import { EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Segmented, Stat } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { formatDuration } from '#/lib/format';
 import type { SortKeys } from '#/lib/sort';
 import { formatDateTime } from '#/lib/time';
@@ -135,7 +135,7 @@ const StageTable = ({ stages }: { stages: PerformanceStage[] }) => (
  * memory, so they start again when it restarts.
  */
 export const PerformancePage = () => {
-    const tabs = useHubTabs('overview');
+    const place = usePlace();
     const [ hours, setHours ] = useState('1');
     const { data, error, isPending, isFetching, isPlaceholderData } = usePerformance(Number(hours));
     const points = data?.points ?? [];
@@ -146,8 +146,7 @@ export const PerformancePage = () => {
     return (
         <>
             <PageHeader
-                title="Overview"
-                tabs={tabs}
+                {...place}
                 description={data?.recordingSinceUtc && `This server, sampled every ${data.sampleSeconds} s since ${formatDateTime(data.recordingSinceUtc)}`}
             />
             <PageBody>

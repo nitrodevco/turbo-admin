@@ -11,7 +11,7 @@ import { useSaved } from '#/components/SaveFeedback';
 import { SearchInput } from '#/components/SearchInput';
 import { toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, ListPanel, Loading, PageBody, PageHeader, Panel, Segmented, TextLink } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { useDebounced } from '#/lib/debounce';
 import { plural } from '#/lib/plural';
 import { usePathTab } from '#/lib/tabs';
@@ -183,7 +183,7 @@ const ByShown = ({ index }: { index: TemplateIndex }) => {
 /** The texts windows show, found by the window or by what players see, edited in place. */
 export const AppearanceTextsPage = () => {
     const [ tab, toTab ] = usePathTab(TABS.map(x => x.value));
-    const hubTabs = useHubTabs('themes');
+    const place = usePlace();
     const navigate = useNavigate();
     const { data: index, error } = useTemplateIndex();
     const working = useWorkingOn();
@@ -193,8 +193,7 @@ export const AppearanceTextsPage = () => {
     return (
         <>
             <PageHeader
-                title="Texts"
-                tabs={hubTabs}
+                {...place}
                 description={working.hotel
                     ? 'What the windows say, for every player: saved as the hotel\'s texts.'
                     : `What the windows say for ${working.name}'s players: saved into ${folderOf(working.key)}, read over the hotel's.`}

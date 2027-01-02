@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 
 import { ask } from '#/components/confirm';
 import { Button, PageBody, PageHeader, TextButton } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { isFolder, kindFor } from '#/lib/importTo';
 import { plural } from '#/lib/plural';
@@ -74,6 +75,7 @@ const HandedOver = ({ to, onClear }: { to: string; onClear: () => void }) => (
  * here with what to keep it as (`?to=`, `lib/importTo.ts`).
  */
 export const ImportPage = () => {
+    const place = usePlace();
     const { items, forms, installing, add, change, rename, install, setForm, remove } = useImport();
     const [ params, setParams ] = useSearchParams();
     const to = params.get('to');
@@ -105,7 +107,7 @@ export const ImportPage = () => {
 
     return (
         <>
-            <PageHeader title="Import" description="Anything the hotel can take, dropped in one place">
+            <PageHeader {...place} description="Anything the hotel can take, dropped in one place">
                 {items.some(x => x.done !== null) && <Button variant="ghost" onClick={() => remove(items.filter(x => x.done !== null))} disabled={installing}>Clear the installed</Button>}
             </PageHeader>
             <PageBody>

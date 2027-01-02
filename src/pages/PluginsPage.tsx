@@ -10,7 +10,7 @@ import { OpenRow } from '#/components/RowList';
 import { Tabs } from '#/components/Tabs';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, FileButton, Loading, PageBody, PageHeader, Panel, WarningNotice } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { formatDateTime, fromNow } from '#/lib/time';
@@ -426,11 +426,11 @@ export const PluginsPage = () => {
     const canUpload = !!data?.canManage && data.uploadEnabled;
     const uploadOff = 'Installing from the panel is off (Turbo:Plugin:UploadEnabled)';
     const sourceOf = (key: string) => data?.sources.find(source => source.key?.toLowerCase() === key.toLowerCase());
-    const tabs = useHubTabs('plugins');
+    const place = usePlace();
 
     return (
         <>
-            <PageHeader title="Plugins" tabs={tabs}>
+            <PageHeader {...place}>
                 {data?.canManage && (
                     <Button variant="secondary" icon={<ScanSearch />} disabled={rescan.isPending} onClick={() => rescan.mutate(undefined, said)}>
                         Rescan

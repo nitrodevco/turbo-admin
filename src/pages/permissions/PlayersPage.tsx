@@ -4,16 +4,18 @@ import { Link, useNavigate } from 'react-router';
 import { findPlayer, type StaffMember, useStaff } from '#/api/permissions';
 import { Row, SortedRowList } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, EmptyState, ErrorNotice, Loading, PageBody, Panel } from '#/components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import type { SortKeys } from '#/lib/sort';
 
-import { Expiry, PermissionsHeader } from './common';
+import { Expiry } from './common';
 
 /** A member by name, or by the heaviest group they are in. */
 const STAFF_KEYS: SortKeys<StaffMember> = { name: x => x.name, groups: x => x.groups[0]?.weight };
 
 /** Finding any player's permissions by name, and everyone in a group besides default. */
 export const PlayersPage = () => {
+    const place = usePlace();
     const navigate = useNavigate();
     const staff = useStaff();
     const [ name, setName ] = useState('');
@@ -37,7 +39,7 @@ export const PlayersPage = () => {
 
     return (
         <>
-            <PermissionsHeader section="players" />
+            <PageHeader {...place} />
             <PageBody className="grid gap-4 lg:gap-6">
                 <Panel title="Find a player">
                     <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 p-4">

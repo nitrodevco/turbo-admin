@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Download, ImageOff, LayoutGrid, List, Pencil, Trash2 } from 'lucide-react';
+import { Copy, ImageOff, LayoutGrid, List, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -9,11 +9,10 @@ import { ask } from '#/components/confirm';
 import { Pagination } from '#/components/Pagination';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
-import { Badge, Button, ButtonLink, Chip, EmptyState, ErrorNotice, IconButton, Input, Kv, Labeled, Loading, PageBody, PageHeader, Panel, Segmented, Select, TextLink } from '#/components/ui';
+import { Badge, Button, Chip, EmptyState, ErrorNotice, IconButton, Input, Kv, Labeled, Loading, Panel, Segmented, Select, TextLink } from '#/components/ui';
 import { copyText } from '#/lib/clipboard';
 import { cx, rowFill } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
-import { importTo } from '#/lib/importTo';
 import { formatDateTime } from '#/lib/time';
 import { CHECKS } from '#/pages/catalog/CatalogImageThumb';
 import { apiImageQuery } from '#/preview/images';
@@ -195,12 +194,13 @@ const Detail = ({ id, canManage, onGone }: { id: string; canManage: boolean; onG
 };
 
 /**
- * Gamedata > Media library: the images the hotel can show - the image library, the client's own
- * images, plugins' images and uploads - searched by name, path or tag, filtered, and each opened to
- * copy what a field stores for it and see where it is shown. Badges are not here: the Library has a
- * tab of them. Nor are the catalog's pictures and icons: Catalog > Images lists those.
+ * The media library, the Library's Media tab: the images the hotel can show - the image library,
+ * the client's own images, plugins' images and uploads - searched by name, path or tag, filtered,
+ * and each opened to copy what a field stores for it and see where it is shown. Badges are not
+ * here: they have the tab beside it. Nor are the catalog's pictures and icons: Catalog > Images
+ * lists those.
  */
-export const MediaLibraryPage = () => {
+export const MediaTab = () => {
     const [ params, setParams ] = useSearchParams();
     const [ text, setText ] = useState(params.get('q') ?? '');
     const [ kind, setKind ] = useState('');
@@ -225,133 +225,128 @@ export const MediaLibraryPage = () => {
 
     return (
         <>
-            <PageHeader title="Media library">
-                {data?.canManage && <ButtonLink to={importTo('c_images/web_promo/')} variant="primary" icon={<Download />}>Import</ButtonLink>}
-            </PageHeader>
-            <PageBody>
-                <Panel title="Find" actions={<span className="text-xs text-muted">{isFetching ? 'Searching…' : data ? `${data.total} found` : ''}</span>}>
-                    <div className="flex flex-col gap-3 px-4 py-3">
-                        <div className="flex flex-wrap items-end gap-3">
-                            <SearchInput
-                                value={text}
-                                onValueChange={(value) => {
-                                    setText(value);
+            <Panel title="Find" actions={<span className="text-xs text-muted">{isFetching ? 'Searching…' : data ? `${data.total} found` : ''}</span>}>
+                <div className="flex flex-col gap-3 px-4 py-3">
+                    <div className="flex flex-wrap items-end gap-3">
+                        <SearchInput
+                            value={text}
+                            onValueChange={(value) => {
+                                setText(value);
+                                setPage(0);
+                            }}
+                            placeholder="Name, path or tag: summer, web_promo"
+                            aria-label="Search images"
+                            className="min-w-64 flex-1"
+                        />
+                        <Labeled label="Source">
+                            <Select
+                                value={source}
+                                onChange={(event) => {
+                                    setSource(event.target.value);
                                     setPage(0);
                                 }}
-                                placeholder="Name, path or tag: summer, web_promo"
-                                aria-label="Search images"
-                                className="min-w-64 flex-1"
-                            />
-                            <Labeled label="Source">
-                                <Select
-                                    value={source}
-                                    onChange={(event) => {
-                                        setSource(event.target.value);
-                                        setPage(0);
-                                    }}
-                                    aria-label="Source"
-                                >
-                                    <option value="">Any</option>
-                                    {Object.entries(data?.facets.sources ?? {}).map(([ key, count ]) => <option key={key} value={key}>{`${SOURCE_LABELS[key] ?? key} (${count})`}</option>)}
-                                </Select>
-                            </Labeled>
-                            <Segmented
-                                label="Shown"
-                                value={used}
-                                onChange={(value) => {
-                                    setUsed(value as typeof used);
-                                    setPage(0);
-                                }}
-                                options={[ { value: 'all', label: 'All' }, { value: 'used', label: 'Used' }, { value: 'unused', label: 'Not used' } ]}
-                            />
-                            <Labeled label="Sort">
-                                <Select value={sort} onChange={event => setSort(event.target.value as typeof sort)} aria-label="Sort">
-                                    <option value="name">Path</option>
-                                    <option value="modified">Newest</option>
-                                    <option value="size">Largest</option>
-                                    <option value="used">Most used</option>
-                                </Select>
-                            </Labeled>
-                            <div className="flex gap-1">
-                                <IconButton label="Thumbnails" icon={<LayoutGrid />} onClick={() => setView('grid')} className={cx(view === 'grid' && 'bg-subtle')} />
-                                <IconButton label="List" icon={<List />} onClick={() => setView('list')} className={cx(view === 'list' && 'bg-subtle')} />
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                            <Chip
-                                active={kind === ''}
-                                onClick={() => {
-                                    setKind('');
-                                    setPage(0);
-                                }}
-                            >Every kind
-                            </Chip>
-                            {Object.entries(data?.facets.kinds ?? {}).map(([ key, count ]) => (
-                                <Chip
-                                    key={key}
-                                    active={kind === key}
-                                    onClick={() => {
-                                        setKind(key);
-                                        setPage(0);
-                                    }}
-                                >{`${KIND_LABELS[key] ?? key} ${count}`}
-                                </Chip>
-                            ))}
+                                aria-label="Source"
+                            >
+                                <option value="">Any</option>
+                                {Object.entries(data?.facets.sources ?? {}).map(([ key, count ]) => <option key={key} value={key}>{`${SOURCE_LABELS[key] ?? key} (${count})`}</option>)}
+                            </Select>
+                        </Labeled>
+                        <Segmented
+                            label="Shown"
+                            value={used}
+                            onChange={(value) => {
+                                setUsed(value as typeof used);
+                                setPage(0);
+                            }}
+                            options={[ { value: 'all', label: 'All' }, { value: 'used', label: 'Used' }, { value: 'unused', label: 'Not used' } ]}
+                        />
+                        <Labeled label="Sort">
+                            <Select value={sort} onChange={event => setSort(event.target.value as typeof sort)} aria-label="Sort">
+                                <option value="name">Path</option>
+                                <option value="modified">Newest</option>
+                                <option value="size">Largest</option>
+                                <option value="used">Most used</option>
+                            </Select>
+                        </Labeled>
+                        <div className="flex gap-1">
+                            <IconButton label="Thumbnails" icon={<LayoutGrid />} onClick={() => setView('grid')} className={cx(view === 'grid' && 'bg-subtle')} />
+                            <IconButton label="List" icon={<List />} onClick={() => setView('list')} className={cx(view === 'list' && 'bg-subtle')} />
                         </div>
                     </div>
-                </Panel>
-                <div className="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-                    <Panel title="Images">
-                        {error && <ErrorNotice error={error} />}
-                        {!data && !error && <Loading />}
-                        {data && data.items.length === 0 && <EmptyState>No image matches.</EmptyState>}
-                        {data && view === 'grid' && (
-                            <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 p-3" data-testid="media-grid">
-                                {data.items.map(image => (
-                                    <li key={image.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => select(image.id)}
-                                            title={image.path}
-                                            className={cx('group/picture flex w-full flex-col gap-1 rounded-lg p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-subtle hover:shadow-pop', selected === image.id && 'bg-accent-soft ring-2 ring-accent')}
-                                        >
-                                            <MediaThumb image={image} className="h-24 w-full" />
-                                            <span className="truncate text-xs">{image.name}</span>
-                                            <span className="truncate text-2xs text-muted">{image.usedCount ? `Used ${image.usedCount}x` : 'Not used'}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        {data && view === 'list' && (
-                            <ul className="divide-y divide-line" data-testid="media-list">
-                                {data.items.map(image => (
-                                    <li key={image.id}>
-                                        <button type="button" onClick={() => select(image.id)} className={cx('flex w-full items-center gap-3 px-4 py-2 text-left', rowFill(selected === image.id))}>
-                                            <MediaThumb image={image} className="size-10" />
-                                            <code className="min-w-0 flex-1 truncate font-mono text-xs">{image.path}</code>
-                                            <span className="w-28 text-xs text-muted">{KIND_LABELS[image.kind] ?? image.kind}</span>
-                                            <span className="w-20 text-xs text-muted">{image.width && image.height ? `${image.width}x${image.height}` : ''}</span>
-                                            <span className="w-16 text-right text-xs text-muted">{sizeOf(image.bytes)}</span>
-                                            <span className="w-16 text-right text-xs text-muted">{image.usedCount ? `${image.usedCount}x` : '-'}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        {data && data.total > PAGE_SIZE && (
-                            <div className="px-4 py-3">
-                                <Pagination offset={page * PAGE_SIZE} limit={PAGE_SIZE} total={data.total} onChange={offset => setPage(Math.floor(offset / PAGE_SIZE))} />
-                            </div>
-                        )}
-                    </Panel>
-                    <Panel title="Image">
-                        {selected
-                            ? <Detail key={selected} id={selected} canManage={data?.canManage ?? false} onGone={() => select(null)} />
-                            : <EmptyState>Pick an image to see it, copy what a field stores and where it is shown.</EmptyState>}
-                    </Panel>
+                    <div className="flex flex-wrap gap-1.5">
+                        <Chip
+                            active={kind === ''}
+                            onClick={() => {
+                                setKind('');
+                                setPage(0);
+                            }}
+                        >Every kind
+                        </Chip>
+                        {Object.entries(data?.facets.kinds ?? {}).map(([ key, count ]) => (
+                            <Chip
+                                key={key}
+                                active={kind === key}
+                                onClick={() => {
+                                    setKind(key);
+                                    setPage(0);
+                                }}
+                            >{`${KIND_LABELS[key] ?? key} ${count}`}
+                            </Chip>
+                        ))}
+                    </div>
                 </div>
-            </PageBody>
+            </Panel>
+            <div className="grid gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+                <Panel title="Images">
+                    {error && <ErrorNotice error={error} />}
+                    {!data && !error && <Loading />}
+                    {data && data.items.length === 0 && <EmptyState>No image matches.</EmptyState>}
+                    {data && view === 'grid' && (
+                        <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 p-3" data-testid="media-grid">
+                            {data.items.map(image => (
+                                <li key={image.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => select(image.id)}
+                                        title={image.path}
+                                        className={cx('group/picture flex w-full flex-col gap-1 rounded-lg p-1.5 text-left transition hover:-translate-y-0.5 hover:bg-subtle hover:shadow-pop', selected === image.id && 'bg-accent-soft ring-2 ring-accent')}
+                                    >
+                                        <MediaThumb image={image} className="h-24 w-full" />
+                                        <span className="truncate text-xs">{image.name}</span>
+                                        <span className="truncate text-2xs text-muted">{image.usedCount ? `Used ${image.usedCount}x` : 'Not used'}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {data && view === 'list' && (
+                        <ul className="divide-y divide-line" data-testid="media-list">
+                            {data.items.map(image => (
+                                <li key={image.id}>
+                                    <button type="button" onClick={() => select(image.id)} className={cx('flex w-full items-center gap-3 px-4 py-2 text-left', rowFill(selected === image.id))}>
+                                        <MediaThumb image={image} className="size-10" />
+                                        <code className="min-w-0 flex-1 truncate font-mono text-xs">{image.path}</code>
+                                        <span className="w-28 text-xs text-muted">{KIND_LABELS[image.kind] ?? image.kind}</span>
+                                        <span className="w-20 text-xs text-muted">{image.width && image.height ? `${image.width}x${image.height}` : ''}</span>
+                                        <span className="w-16 text-right text-xs text-muted">{sizeOf(image.bytes)}</span>
+                                        <span className="w-16 text-right text-xs text-muted">{image.usedCount ? `${image.usedCount}x` : '-'}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {data && data.total > PAGE_SIZE && (
+                        <div className="px-4 py-3">
+                            <Pagination offset={page * PAGE_SIZE} limit={PAGE_SIZE} total={data.total} onChange={offset => setPage(Math.floor(offset / PAGE_SIZE))} />
+                        </div>
+                    )}
+                </Panel>
+                <Panel title="Image">
+                    {selected
+                        ? <Detail key={selected} id={selected} canManage={data?.canManage ?? false} onGone={() => select(null)} />
+                        : <EmptyState>Pick an image to see it, copy what a field stores and where it is shown.</EmptyState>}
+                </Panel>
+            </div>
         </>
     );
 };

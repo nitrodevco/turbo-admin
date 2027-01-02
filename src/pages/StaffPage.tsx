@@ -3,9 +3,9 @@ import { type FormEvent, useState } from 'react';
 
 import { post } from '#/api/client';
 import type { PasskeyLinkResponse } from '#/api/types';
-import { Button, CopyButton, ErrorNotice, Field, Input, PageBody, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
+import { Button, CopyButton, ErrorNotice, Field, Input, PageBody, PageHeader, Panel, SuccessNotice, WarningNotice } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { formatDateTime } from '#/lib/time';
-import { PermissionsHeader } from '#/pages/permissions/common';
 
 const LinkResult = ({ result }: { result: PasskeyLinkResponse }) => {
     return (
@@ -46,6 +46,7 @@ const LinkResult = ({ result }: { result: PasskeyLinkResponse }) => {
  * lost. Only for players whose every permission you hold too.
  */
 export const StaffPage = () => {
+    const place = usePlace();
     const [ name, setName ] = useState('');
     const [ busy, setBusy ] = useState(false);
     const [ error, setError ] = useState<unknown>(null);
@@ -68,7 +69,7 @@ export const StaffPage = () => {
 
     return (
         <>
-            <PermissionsHeader section="passkeys" />
+            <PageHeader {...place} />
             {/* The page's full width, as under the other access tabs, with the form kept to a readable column. */}
             <PageBody>
                 <div className="grid max-w-2xl gap-4 lg:gap-6">

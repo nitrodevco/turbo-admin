@@ -9,10 +9,9 @@ import { useReportUnsaved } from '#/components/dialog';
 import { EditorActions, Modal, ModalBody } from '#/components/Modal';
 import { toast } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, Field, Labeled, Loading, PageBody, PageHeader, Panel, Switch, Textarea } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
-
-import { catalogTabs } from './catalogTabs';
 
 /** Seconds as minutes and seconds, as the jukebox shows them. */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -123,6 +122,7 @@ const SongEditor = ({ song, canManage, onSaved, onClose, onUnsaved }: { song: So
  * opens it in a dialog over the list; the open song lives in the address.
  */
 export const SongsPage = () => {
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const opened = params.get('song');
     const selected = opened === 'new' ? 'new' : Number(opened) || null;
@@ -136,7 +136,7 @@ export const SongsPage = () => {
 
     return (
         <>
-            <PageHeader title="Catalog" tabs={catalogTabs('songs')} description={songs.data && `${plural(songs.data.songs.length, 'song')} · ${songs.data.songs.filter(x => x.official).length.toLocaleString()} official`}>
+            <PageHeader {...place} description={songs.data && `${plural(songs.data.songs.length, 'song')} · ${songs.data.songs.filter(x => x.official).length.toLocaleString()} official`}>
                 {canManage && <Button icon={<Plus />} onClick={() => open('new')}>New song</Button>}
             </PageHeader>
             <PageBody>

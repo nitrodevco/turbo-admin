@@ -8,7 +8,7 @@ import { LogFilters } from '#/components/LogFilters';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Ago, Badge, Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
 import { formatDateTime } from '#/lib/time';
@@ -68,7 +68,7 @@ const Term = ({ entry }: { entry: SanctionLogEntry }) => {
  * mute and a trade lock are not here: they are permission changes, in the permission log.
  */
 export const SanctionsLogPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
     const page = pageOf(params);
@@ -97,7 +97,7 @@ export const SanctionsLogPage = () => {
 
     return (
         <>
-            <PageHeader title="Logs" tabs={tabs} description={log.data && `${log.data.total.toLocaleString()}${log.data.totalCapped ? '+' : ''} ${log.data.total === 1 ? 'sanction' : 'sanctions'}${filtered ? ' matching' : ''}`} />
+            <PageHeader {...place} description={log.data && `${log.data.total.toLocaleString()}${log.data.totalCapped ? '+' : ''} ${log.data.total === 1 ? 'sanction' : 'sanctions'}${filtered ? ' matching' : ''}`} />
             <PageBody>
                 <Panel className="overflow-clip">
                     <ListToolbar

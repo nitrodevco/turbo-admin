@@ -9,13 +9,13 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { OpenRow } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Badge, Button, CopyButton, EmptyState, ErrorNotice, FieldLabel, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, SuccessNotice, Switch, Textarea, Thumb } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useDebounced } from '#/lib/debounce';
 import { saveFile } from '#/lib/download';
 import { plural } from '#/lib/plural';
 import { formatUtc, inputToIso, isoTime, isoToInput } from '#/lib/time';
 
-import { catalogTabs } from './catalogTabs';
 import { ProductIcon } from './ProductIcon';
 import { ItemPicker } from './ProductsEditor';
 
@@ -247,6 +247,7 @@ const Generator = ({ onDone }: { onDone: () => void }) => {
  * furniture or a badge. Each player redeems one once; a voucher's uses in all can be limited.
  */
 export const VouchersPage = () => {
+    const place = usePlace();
     const [ text, setText ] = useState('');
     const [ page, setPage ] = useState(0);
     const [ open, setOpen ] = useState<number | 'new' | 'generate' | null>(null);
@@ -258,7 +259,7 @@ export const VouchersPage = () => {
 
     return (
         <>
-            <PageHeader title="Catalog" tabs={catalogTabs('vouchers')} description={data && plural(data.total, 'voucher')}>
+            <PageHeader {...place} description={data && plural(data.total, 'voucher')}>
                 {canManage && (
                     <>
                         <Button variant="secondary" icon={<Sparkles />} onClick={() => setOpen('generate')} disabled={open === 'generate'}>Make many</Button>

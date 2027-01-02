@@ -9,7 +9,7 @@ import { LogFilters } from '#/components/LogFilters';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Badge, Button, EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
 
@@ -106,7 +106,7 @@ const filterOf = (params: URLSearchParams): ChatlogFilter => ({
  * player's or room's page can link straight to their chat.
  */
 export const ChatlogPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
     const page = pageOf(params);
@@ -142,7 +142,7 @@ export const ChatlogPage = () => {
 
     return (
         <>
-            <PageHeader title="Logs" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 {around
                     ? <Context id={around} onBack={() => go(filter, page)} />

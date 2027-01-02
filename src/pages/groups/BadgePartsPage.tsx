@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { COLOR_SLOTS, type GroupBadgePart, type GroupColor, PART_TYPES, useCanManageContent, useGroupEditor, useSaveGroupEditor } from '#/api/content';
 import { AddRow, Button, COLOUR_FIELD_CLASS, ErrorNotice, GroupHeading, IconButton, Input, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 
 /** A part's files, edited where it is listed. */
 const PartRow = ({ part, canManage }: { part: GroupBadgePart; canManage: boolean }) => {
@@ -119,11 +119,11 @@ const BadgeEditor = ({ canManage }: { canManage: boolean }) => {
 /** The parts and colours group badges are built from, beside the groups that wear them. */
 export const BadgePartsPage = () => {
     const canManage = useCanManageContent();
-    const tabs = useHubTabs('groups');
+    const place = usePlace();
 
     return (
         <>
-            <PageHeader title="Badge parts" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <BadgeEditor canManage={canManage} />
             </PageBody>

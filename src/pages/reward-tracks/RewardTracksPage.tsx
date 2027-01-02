@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router';
 import { type RewardTrackListItem, useReloadRewardTracks, useReorderRewardTracks, useRewardTracks, useSetRewardTrackEnabled } from '#/api/rewardTracks';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, Loading, PageBody, PageHeader, Panel, Switch, Table, Td, Th } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { formatDateTime, formatUtc, isoTime } from '#/lib/time';
@@ -170,18 +171,19 @@ const NewTrack = ({ taken, onMake }: { taken: string[]; onMake: (id: string) => 
  */
 export const RewardTracksPage = () => {
     const { id: trackId } = useParams();
+    const place = usePlace();
     const navigate = useNavigate();
     const { data, error } = useRewardTracks();
     const reload = useReloadRewardTracks();
     const [ making, setMaking ] = useState(false);
-    const open = (id: string) => void navigate(`/reward-tracks/${encodeURIComponent(id)}`);
+    const open = (id: string) => void navigate(`/rewards/tracks/${encodeURIComponent(id)}`);
 
     if (trackId && data)
-        return <TrackEditor key={trackId} id={trackId} isNew={!data.tracks.some(x => x.id === trackId)} actionTypes={data.actionTypes} onBack={() => void navigate('/reward-tracks')} />;
+        return <TrackEditor key={trackId} id={trackId} isNew={!data.tracks.some(x => x.id === trackId)} actionTypes={data.actionTypes} onBack={() => void navigate('/rewards/tracks')} />;
 
     return (
         <>
-            <PageHeader title="Reward tracks">
+            <PageHeader {...place}>
                 <Button variant="secondary" icon={<RefreshCw />} disabled={reload.isPending} onClick={() => reload.mutate(undefined, { onSuccess: () => toast('Read the tracks again and sent them to everyone online.'), onError: toastError })}>
                     Reload
                 </Button>

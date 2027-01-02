@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import { ToTab } from '#/components/ToTab';
 
 /**
- * A page's tab, the last part of its path (`/content/badges`), and, when the path names none the
+ * A page's tab, the last part of its path (`/gamedata/library/badges`), and, when the path names none the
  * page has, where to go instead: its first. The page renders that in its place, after its hooks.
  */
 export const usePathTab = <T extends string>(values: readonly T[]) => {

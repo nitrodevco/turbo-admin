@@ -9,7 +9,7 @@ import { LogFilters } from '#/components/LogFilters';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Badge, type BadgeTone, Button, EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
@@ -88,7 +88,7 @@ const filterOf = (params: URLSearchParams): CommandLogFilter => ({
  * address, so a player's page can link straight to their commands.
  */
 export const CommandLogPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
     const page = pageOf(params);
@@ -119,8 +119,7 @@ export const CommandLogPage = () => {
     return (
         <>
             <PageHeader
-                title="Logs"
-                tabs={tabs}
+                {...place}
                 description={log.data && `${plural(log.data.total, 'command')}${filtered ? ' matching' : ' logged'}`}
             />
             <PageBody>

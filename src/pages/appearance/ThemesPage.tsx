@@ -12,7 +12,7 @@ import { PhoneLabel, Row, RowList } from '#/components/RowList';
 import { Sheet, SheetItem } from '#/components/Sheet';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, IconTile, Loading, PageBody, PageHeader } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { PackageDialog } from '#/pages/plugins/PackageDialog';
 import { PLUGIN_STATES } from '#/pages/plugins/pluginStates';
@@ -239,7 +239,7 @@ const ThemeActions = ({ theme, audience, canManage, onClose, onAudience, onDupli
  * it no longer has, the page opens saying how many, and `?show=outdated` lists only those.
  */
 export const ThemesPage = () => {
-    const tabs = useHubTabs('themes');
+    const place = usePlace();
     const { data, error } = useThemes();
     const audiences = useThemeAudiences().data;
     const working = useWorkingOn();
@@ -275,7 +275,7 @@ export const ThemesPage = () => {
 
     return (
         <>
-            <PageHeader title="Themes" tabs={tabs} description="Every theme, who gets it, and the template patches players' clients are given">
+            <PageHeader {...place} description="Every theme, who gets it, and the template patches players' clients are given">
                 {/* Where New patch and Make a plugin under the themes land: the theme worked on, as the Theme studio picks it. */}
                 <WorkingOnPicker header />
                 {canManage && <Button icon={<Plus />} onClick={() => withParams(next => next.set('new', '1'))}>New theme</Button>}

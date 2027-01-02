@@ -6,11 +6,12 @@ import { checkNode, type CheckResponse, type CheckSource, playerCalls, type Play
 import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, Panel, Select } from '#/components/ui';
+import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { formatClock, isoTime } from '#/lib/time';
 
 import { MetaCard, NodesCard } from './AssignmentCards';
-import { ADD_FORM_CLASS, AuditTable, Expiry, PermissionsHeader, TimingFields, Verdict } from './common';
+import { ADD_FORM_CLASS, AuditTable, Expiry, TimingFields, Verdict } from './common';
 import { LevelCard } from './LevelCard';
 
 /** The groups the player holds directly, and putting them in or taking them out of one. */
@@ -222,6 +223,7 @@ const PlayerHistory = ({ playerId }: { playerId: number }) => {
 
 /** One player's permissions: what is set on them, what it resolves to, and why. */
 export const PlayerPage = () => {
+    const place = usePlace();
     const id = Number(useParams().id);
     const { data: player, error, isPending } = usePlayerPermissions(id);
     const me = useMe().data;
@@ -230,8 +232,8 @@ export const PlayerPage = () => {
 
     return (
         <>
-            <PermissionsHeader
-                section="players"
+            <PageHeader
+                {...place}
                 title={player?.name ?? `Player #${id}`}
                 back={{ to: '/permissions/players', label: 'Players' }}
                 description={player && `Client level ${player.client.securityLevel} (${player.client.securityLevelValue})${player.client.isAmbassador ? ', ambassador' : ''}${player.client.isModerator ? ', moderator' : ''}`}
@@ -246,7 +248,7 @@ export const PlayerPage = () => {
                 {player && canViewPlayers && (
                     <ButtonLink to={`/players/${player.id}`} icon={<UserRound />}>Profile</ButtonLink>
                 )}
-            </PermissionsHeader>
+            </PageHeader>
             <PageBody>
                 {isPending && <Loading />}
                 {error && <ErrorNotice error={error} />}

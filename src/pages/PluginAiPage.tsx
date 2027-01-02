@@ -5,7 +5,7 @@ import { type AiProvider, setAiKey, testAi, useAi } from '#/api/ai';
 import { type ServerSetting, useSaveSetting, useSettings } from '#/api/settings';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, Input, Label, Loading, PageBody, PageHeader, Panel, Select, Table, Td, Textarea, Th } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 
 const Provider = ({ provider, canManage }: { provider: AiProvider; canManage: boolean }) => {
     const [ key, setKey ] = useState('');
@@ -81,13 +81,13 @@ export const PluginAiPage = () => {
     const [ days, setDays ] = useState(30);
     const { data, error, isPending } = useAi(days);
     const settings = useSettings();
-    const tabs = useHubTabs('plugins');
+    const place = usePlace();
     const canManage = settings.data?.canManage ?? false;
     const aiSettings = settings.data?.settings.filter(setting => setting.section === 'Turbo:Ai' && !setting.secret);
 
     return (
         <>
-            <PageHeader title="Plugins" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {isPending && <Loading />}

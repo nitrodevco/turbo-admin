@@ -6,7 +6,7 @@ import { ask } from '#/components/confirm';
 import { SearchInput } from '#/components/SearchInput';
 import { toast, toastError } from '#/components/toast';
 import { Button, EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel, Textarea, ValueTag, WarningNotice } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
 /** What an add did, in a line or two: added, already there, refused and why. */
@@ -59,7 +59,7 @@ const TryIt = () => {
  * at once) and take them off; the hotel filters by the new list at once.
  */
 export const WordFilterPage = () => {
-    const tabs = useHubTabs('moderation');
+    const place = usePlace();
     const filter = useWordFilter();
     const add = useAddFilterWords();
     const removeWord = useRemoveFilterWord();
@@ -92,8 +92,7 @@ export const WordFilterPage = () => {
     return (
         <>
             <PageHeader
-                title="Moderation"
-                tabs={tabs}
+                {...place}
                 description={data && `${plural(data.words.length, 'word')} filtered, each shown as “${data.replacement}”`}
             />
             <PageBody>

@@ -9,7 +9,7 @@ import { LogFilters } from '#/components/LogFilters';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Badge, Button, EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
 
@@ -35,7 +35,7 @@ const filterOf = (params: URLSearchParams): MessageLogFilter => ({
  * page links straight here.
  */
 export const MessagesPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const linked = useMe().data?.canViewPlayers ?? false;
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
@@ -65,7 +65,7 @@ export const MessagesPage = () => {
 
     return (
         <>
-            <PageHeader title="Logs" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <Panel className="overflow-clip">
                     <ListToolbar

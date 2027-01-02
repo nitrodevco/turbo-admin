@@ -8,7 +8,7 @@ import { closeOrAsk, useReportUnsaved } from '#/components/dialog';
 import { Modal, ModalBody } from '#/components/Modal';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, IconButton, IconTile, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, Switch, Textarea } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 
@@ -268,7 +268,7 @@ const OpenPoll = ({ id, canManage, onClose, onUnsaved }: { id: number; canManage
  * again, so their answers stay; one taken out loses its answers.
  */
 export const RoomPollsPage = () => {
-    const tabs = useHubTabs('rooms');
+    const place = usePlace();
     const { data, error, isPending } = usePolls();
     const [ open, setOpen ] = useState<number | 'new' | null>(null);
     const [ unsaved, setUnsaved ] = useState(false);
@@ -277,7 +277,7 @@ export const RoomPollsPage = () => {
 
     return (
         <>
-            <PageHeader title="Room polls" tabs={tabs} description={data && plural(data.polls.length, 'poll')}>
+            <PageHeader {...place} description={data && plural(data.polls.length, 'poll')}>
                 {canManage && <Button icon={<Plus />} onClick={() => setOpen('new')}>New poll</Button>}
             </PageHeader>
             <PageBody>

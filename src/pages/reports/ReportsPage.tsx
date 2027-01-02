@@ -8,7 +8,7 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Segmented } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
@@ -35,7 +35,7 @@ const filterOf = (params: URLSearchParams): ReportFilter => ({
  * to the reports about them.
  */
 export const ReportsPage = () => {
-    const tabs = useHubTabs('moderation');
+    const place = usePlace();
     const me = useMe().data;
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
@@ -63,8 +63,7 @@ export const ReportsPage = () => {
     return (
         <>
             <PageHeader
-                title="Moderation"
-                tabs={tabs}
+                {...place}
                 description={counts && `${plural(counts.open, 'open report')}, ${counts.picked.toLocaleString()} picked by a moderator`}
             />
             <PageBody>

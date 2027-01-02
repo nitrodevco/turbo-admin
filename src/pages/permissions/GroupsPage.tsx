@@ -4,12 +4,11 @@ import { Link, useNavigate } from 'react-router';
 
 import { groupCalls, type GroupListItem, useGroups, usePermissionChange } from '#/api/permissions';
 import { PhoneLabel, Row, SortedRowList } from '#/components/RowList';
-import { Badge, Button, EmptyState, ErrorNotice, Field, Loading, PageBody, Panel } from '#/components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, Field, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import type { SortKeys } from '#/lib/sort';
-
-import { PermissionsHeader } from './common';
 
 const GROUP_COLUMNS = [
     { label: 'Group', sort: 'name' },
@@ -76,14 +75,12 @@ const NewGroup = ({ maxWeight }: { maxWeight: number }) => {
 
 /** Every group, heaviest first, and making a new one. */
 export const GroupsPage = () => {
+    const place = usePlace();
     const { data, error, isPending } = useGroups();
 
     return (
         <>
-            <PermissionsHeader
-                section="groups"
-                description={data && plural(data.groups.length, 'group')}
-            />
+            <PageHeader {...place} description={data && plural(data.groups.length, 'group')} />
             <PageBody className="grid gap-4 lg:gap-6 xl:grid-cols-[1fr_20rem]">
                 {error && <ErrorNotice error={error} />}
                 {isPending && <Loading />}

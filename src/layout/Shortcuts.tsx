@@ -30,7 +30,7 @@ export const Key = ({ children }: { children: ReactNode }) => (
 
 const Sheet = ({ onClose }: { onClose: () => void }) => {
     const dialog = useRef<HTMLDialogElement>(null);
-    const pages = usePages();
+    const pages = usePages().filter(page => page.key);
 
     useEffect(() => {
         dialog.current?.showModal();

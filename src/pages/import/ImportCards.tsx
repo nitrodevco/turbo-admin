@@ -313,7 +313,7 @@ const TracksBody = ({ item, capture, onChange, disabled }: Pick<CardProps, 'item
             </fieldset>
             {planned.error && <ErrorNotice error={planned.error} />}
             {planned.isFetching && <Loading />}
-            {planned.data && <TrackPlan data={planned.data} onOpen={id => void navigate(`/reward-tracks/${id}`)} />}
+            {planned.data && <TrackPlan data={planned.data} onOpen={id => void navigate(`/rewards/tracks/${id}`)} />}
         </>
     );
 };

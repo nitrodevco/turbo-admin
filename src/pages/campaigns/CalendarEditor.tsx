@@ -46,7 +46,7 @@ export const CalendarEditor = ({ id, onBack, onSaved }: { id: number | null; onB
     const header = (
         <PageHeader
             title={calendar?.name || (isNew ? 'New calendar' : 'Calendar')}
-            back={{ to: '/campaigns', label: 'Campaigns' }}
+            back={{ to: '/rewards/calendars', label: 'Gift calendars' }}
         >
             {!isNew && calendar && (
                 <Button

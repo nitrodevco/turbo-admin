@@ -6,7 +6,7 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { SearchWithButton } from '#/components/SearchInput';
 import { PhoneSort } from '#/components/SortHeader';
 import { Ago, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Table, Td, Th } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { type ListOrder, orderOf, orderParams, pageOf, type Sorting } from '#/lib/sort';
@@ -34,7 +34,7 @@ export const GroupsPage = () => {
     const [ draft, setDraft ] = useState(text);
     const search = useGroups(text, page - 1, order);
     const size = search.data?.pageSize ?? 1;
-    const tabs = useHubTabs('groups');
+    const place = usePlace();
 
     const go = (next: { q?: string; page?: number }, nextOrder: ListOrder | null = order) =>
         setParams({ q: next.q ?? text, page: String(next.page ?? page), ...orderParams(nextOrder) });
@@ -49,8 +49,7 @@ export const GroupsPage = () => {
     return (
         <>
             <PageHeader
-                title="Groups"
-                tabs={tabs}
+                {...place}
                 description={search.data && `${plural(search.data.total, 'group')}${text ? ` matching "${text}"` : ''}`}
             />
             <PageBody>

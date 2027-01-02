@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import { type ScheduledTask, type ScheduledTaskOutcome, useRunScheduledTask, useScheduledTasks } from '#/api/schedule';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Badge, type BadgeTone, Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { formatDuration } from '#/lib/format';
 import { plural } from '#/lib/plural';
 import { formatDateTime, fromNow } from '#/lib/time';
@@ -68,11 +68,11 @@ const TaskRow = ({ task, canManage }: { task: ScheduledTask; canManage: boolean 
  */
 export const PluginSchedulePage = () => {
     const { data, error } = useScheduledTasks();
-    const tabs = useHubTabs('plugins');
+    const place = usePlace();
 
     return (
         <>
-            <PageHeader title="Plugins" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {!data && !error && <Loading />}

@@ -6,6 +6,8 @@ import { RequireSession } from '#/auth/RequireSession';
 import { SetupPage } from '#/auth/SetupPage';
 import { ToTab } from '#/components/ToTab';
 import { Loading } from '#/components/ui';
+import { PlaceHome } from '#/layout/PlaceHome';
+import { PlacePage } from '#/layout/PlacePage';
 import { Shell } from '#/layout/Shell';
 import { AccountPage } from '#/pages/AccountPage';
 import { AppearanceTextsPage } from '#/pages/appearance/AppearanceTextsPage';
@@ -25,12 +27,17 @@ import { ChatlogPage } from '#/pages/ChatlogPage';
 import { ClientPage } from '#/pages/client/ClientPage';
 import { CommandLogPage } from '#/pages/CommandLogPage';
 import { ConsolePage } from '#/pages/ConsolePage';
-import { ContentPage } from '#/pages/content/ContentPage';
+import { AchievementsTab } from '#/pages/content/AchievementsTab';
+import { BadgesTab } from '#/pages/content/BadgesTab';
+import { CurrenciesTab } from '#/pages/content/CurrenciesTab';
+import { DailyTasksTab } from '#/pages/content/DailyTasksTab';
+import { NavigatorTab } from '#/pages/content/NavigatorTab';
+import { PublicRoomsTab } from '#/pages/content/PublicRoomsTab';
+import { QuestsTab } from '#/pages/content/QuestsTab';
 import { CurrencyLogPage } from '#/pages/CurrencyLogPage';
 import { DashboardPage } from '#/pages/DashboardPage';
 import { DatabasePage } from '#/pages/DatabasePage';
 import { LibraryPage } from '#/pages/gamedata/LibraryPage';
-import { MediaLibraryPage } from '#/pages/gamedata/MediaLibraryPage';
 import { TextsPage } from '#/pages/gamedata/TextsPage';
 import { UpdatesPage } from '#/pages/gamedata/UpdatesPage';
 import { BadgePartsPage } from '#/pages/groups/BadgePartsPage';
@@ -39,7 +46,6 @@ import { GroupsPage as GuildsPage } from '#/pages/groups/GroupsPage';
 import { HotelViewPage } from '#/pages/hotel-view/HotelViewPage';
 import { HotelUpdatesPage } from '#/pages/HotelUpdatesPage';
 import { ImportPage } from '#/pages/import/ImportPage';
-import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
@@ -92,6 +98,8 @@ export const App = () => (
             <Route path="client-health/players/:id" element={<Suspense fallback={<Loading />}><TelemetryPlayerPage /></Suspense>} />
             <Route path="usage" element={<Suspense fallback={<Loading />}><UsagePage /></Suspense>} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="rooms/navigator" element={<PlacePage><NavigatorTab /></PlacePage>} />
+            <Route path="rooms/public" element={<PlacePage><PublicRoomsTab /></PlacePage>} />
             <Route path="rooms/models" element={<RoomModelsPage />} />
             <Route path="rooms/polls" element={<RoomPollsPage />} />
             <Route path="rooms/:id" element={<ToTab to="overview" />} />
@@ -110,27 +118,28 @@ export const App = () => (
             <Route path="groups" element={<GuildsPage />} />
             <Route path="groups/badge-parts" element={<BadgePartsPage />} />
             <Route path="groups/:id" element={<GuildPage />} />
-            <Route path="catalog" element={<ToTab to="editor" />} />
+            <Route path="catalog" element={<PlaceHome />} />
             <Route path="catalog/:view/:sub?" element={<CatalogPage />} />
-            <Route path="catalog/vouchers" element={<VouchersPage />} />
-            <Route path="catalog/songs" element={<SongsPage />} />
-            <Route path="catalog/recycler" element={<RecyclerPage />} />
             <Route path="catalog/discounts" element={<DiscountsPage />} />
+            <Route path="catalog/vouchers" element={<VouchersPage />} />
+            <Route path="catalog/currencies" element={<PlacePage><CurrenciesTab /></PlacePage>} />
+            <Route path="catalog/recycler" element={<RecyclerPage />} />
+            <Route path="catalog/songs" element={<SongsPage />} />
+            <Route path="rewards" element={<PlaceHome />} />
+            <Route path="rewards/achievements" element={<PlacePage><AchievementsTab /></PlacePage>} />
+            <Route path="rewards/badges" element={<PlacePage><BadgesTab /></PlacePage>} />
+            <Route path="rewards/quests" element={<PlacePage><QuestsTab /></PlacePage>} />
+            <Route path="rewards/daily-tasks" element={<PlacePage><DailyTasksTab /></PlacePage>} />
+            <Route path="rewards/tracks" element={<RewardTracksPage />} />
+            <Route path="rewards/tracks/:id/:tab?" element={<RewardTracksPage />} />
+            <Route path="rewards/calendars/:id?" element={<CampaignsPage />} />
+            <Route path="rewards/online" element={<OnlineRewardsPage />} />
             <Route path="gamedata/updates/:tab?" element={<UpdatesPage />} />
             <Route path="gamedata/library/:tab?" element={<LibraryPage />} />
-            <Route path="gamedata/media" element={<MediaLibraryPage />} />
             {/* Products, texts and variables: the files the client reads, each by its name. */}
             <Route path="gamedata/:tab" element={<TextsPage />} />
             <Route path="hotel-view/:group?/:view?" element={<HotelViewPage />} />
             <Route path="notices/:key?" element={<NoticesPage />} />
-            <Route path="reward-tracks" element={<RewardTracksPage />} />
-            <Route path="reward-tracks/:id/:tab?" element={<RewardTracksPage />} />
-            <Route path="online-rewards" element={<OnlineRewardsPage />} />
-            <Route path="campaigns/:id?" element={<CampaignsPage />} />
-            {/* Where these two were before they moved under Rooms. */}
-            <Route path="content/room-models" element={<Navigate to="/rooms/models" replace />} />
-            <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
-            <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="import" element={<ImportPage />} />
             <Route path="packs" element={<PacksPage />} />
             <Route path="packs/make" element={<MakePackPage />} />
@@ -151,7 +160,7 @@ export const App = () => (
             <Route path="appearance/chat-bubbles" element={<ChatBubblesPage />} />
             <Route path="plugin/:key/:page" element={<PluginPage />} />
             <Route path="plugin/:key/:page/:id" element={<PluginPage />} />
-            <Route path="logs" element={<LogsHome />} />
+            <Route path="logs" element={<PlaceHome />} />
             <Route path="logs/command-log" element={<CommandLogPage />} />
             <Route path="logs/chat-log" element={<ChatlogPage />} />
             <Route path="logs/messages" element={<MessagesPage />} />
@@ -160,7 +169,7 @@ export const App = () => (
             <Route path="logs/sanctions" element={<SanctionsLogPage />} />
             <Route path="logs/permission-log" element={<LogPage />} />
             <Route path="console" element={<ConsolePage />} />
-            <Route path="permissions" element={<ToTab to="groups" />} />
+            <Route path="permissions" element={<PlaceHome />} />
             <Route path="permissions/groups" element={<GroupsPage />} />
             <Route path="permissions/groups/:name" element={<GroupPage />} />
             <Route path="permissions/players" element={<PlayersPage />} />

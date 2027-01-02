@@ -2,7 +2,7 @@ import { Save, UserMinus } from 'lucide-react';
 import { useState } from 'react';
 
 import { badgeUrl, useClientAssets } from '#/api/assets';
-import { BADGE_RARITIES, type BadgeItem, useBadgeHolders, useBadges, useGiveBadge, useSaveText, useSetBadgeRarity, useTakeBadge } from '#/api/content';
+import { BADGE_RARITIES, type BadgeItem, useBadgeHolders, useBadges, useCanManageContent, useGiveBadge, useSaveText, useSetBadgeRarity, useTakeBadge } from '#/api/content';
 import { useHotelViewTexts } from '#/api/hotelView';
 import { useMe } from '#/api/queries';
 import { ask } from '#/components/confirm';
@@ -98,7 +98,8 @@ const BadgeDetail = ({ badge, canManage }: { badge: BadgeItem; canManage: boolea
  * A badge's rarity, pinned here, reaches the badge directory on its next refresh. To give a badge
  * no one holds yet, find it by its code.
  */
-export const BadgesTab = ({ canManage }: { canManage: boolean }) => {
+export const BadgesTab = () => {
+    const canManage = useCanManageContent();
     const assets = useClientAssets();
     const [ text, setText ] = useState('');
     const [ open, setOpen ] = useState<string | null>(null);

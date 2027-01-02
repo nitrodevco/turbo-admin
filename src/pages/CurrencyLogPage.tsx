@@ -8,7 +8,7 @@ import { LogFilters } from '#/components/LogFilters';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
 import { Button, EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel, Select, Stat, WarningNotice } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { type ListOrder, listQuery, orderOf, pageOf, type Sorting } from '#/lib/sort';
 
@@ -45,7 +45,7 @@ const filterOf = (params: URLSearchParams): CurrencyLogFilter => ({
  * not being kept, as movements are not recorded.
  */
 export const CurrencyLogPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const filter = filterOf(params);
     const page = pageOf(params);
@@ -71,7 +71,7 @@ export const CurrencyLogPage = () => {
 
     return (
         <>
-            <PageHeader title="Logs" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     {log.data && !log.data.recording && (

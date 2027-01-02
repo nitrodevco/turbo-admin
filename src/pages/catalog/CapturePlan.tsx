@@ -153,7 +153,7 @@ const PlanView = ({ plan, canManage }: { plan: ImportPlan; canManage: boolean })
 const CurrenciesView = ({ currencies }: { currencies: ImportCurrency[] }) => (
     <section className="flex min-w-0 flex-col gap-3">
         <h3 className="text-sm font-semibold">Currencies</h3>
-        <p className="text-xs text-muted">{plural(currencies.length, 'currency', 'currencies')} this hotel lacks, added under the name the client shows. Rename {currencies.length === 1 ? 'it' : 'them'} on the Content page.</p>
+        <p className="text-xs text-muted">{plural(currencies.length, 'currency', 'currencies')} this hotel lacks, added under the name the client shows. Rename {currencies.length === 1 ? 'it' : 'them'} under Catalog &gt; Currencies.</p>
         <ul className="card flex flex-col p-1.5">
             {currencies.map(x => (
                 <li key={x.activityPointType} className="flex min-h-8 items-center gap-2 rounded-lg px-2 py-1 text-ui hover:bg-subtle">

@@ -50,7 +50,7 @@ export interface CatalogTree {
     currencies: CatalogCurrency[];
     layouts: string[];
     club: CatalogClubSummary;
-    /** May have an import add the currencies its prices are in: what the Content page asks of adding one. */
+    /** May have an import add the currencies its prices are in: what the Currencies page asks of adding one. */
     canAddCurrencies: boolean;
 }
 

@@ -6,6 +6,7 @@ import { type ServerSetting, SOURCE, useResetSetting, useSaveSetting, useSetting
 import { ask } from '#/components/confirm';
 import { toast } from '#/components/toast';
 import { Button, CountInput, EmptyState, ErrorNotice, IconButton, Input, Labeled, Loading, PageBody, PageHeader, Panel, Select, Switch, Table, Td, TextLink, Th, WarningNotice } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
 const SECTION = 'Turbo:OnlineRewards';
@@ -361,6 +362,7 @@ const OnlineRewardsForm = ({ settings, canManage }: { settings: Record<Name, Ser
  * the rule's amount of a currency. Saved through the server's settings, so it applies at once.
  */
 export const OnlineRewardsPage = () => {
+    const place = usePlace();
     const { data, error } = useSettings();
 
     const settings = useMemo(() => {
@@ -374,7 +376,7 @@ export const OnlineRewardsPage = () => {
 
     return (
         <>
-            <PageHeader title="Online rewards" />
+            <PageHeader {...place} />
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {!error && !data && <Loading />}

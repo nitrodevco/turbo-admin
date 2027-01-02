@@ -7,10 +7,11 @@ import { useStartPreview } from '#/api/preview';
 import { ask } from '#/components/confirm';
 import { TabbedPanel } from '#/components/TabbedPanel';
 import { toastError } from '#/components/toast';
-import { AddRow, Badge, Button, EmptyState, ErrorNotice, Field, IconButton, Loading, PageBody, Panel, Select } from '#/components/ui';
+import { AddRow, Badge, Button, EmptyState, ErrorNotice, Field, IconButton, Loading, PageBody, PageHeader, Panel, Select } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 
 import { MetaCard, NodesCard } from './AssignmentCards';
-import { AuditTable, Expiry, PermissionsHeader } from './common';
+import { AuditTable, Expiry } from './common';
 import { LevelCard } from './LevelCard';
 
 /** The group's display name and weight, and deleting it. */
@@ -192,20 +193,21 @@ const GroupHistory = ({ name }: { name: string }) => {
 
 /** One group: what it holds, what it inherits, who is in it, and its history. */
 export const GroupPage = () => {
+    const place = usePlace();
     const name = useParams().name ?? '';
     const { data: group, error, isPending } = useGroup(name);
 
     return (
         <>
-            <PermissionsHeader
-                section="groups"
+            <PageHeader
+                {...place}
                 title={group?.displayName ?? name}
                 back={{ to: '/permissions/groups', label: 'Groups' }}
                 description={group && `${group.name}, weight ${group.weight}`}
             >
                 {group && !group.canEdit && <Badge>Read-only</Badge>}
                 {group && <ViewAsButton group={group} />}
-            </PermissionsHeader>
+            </PageHeader>
             <PageBody>
                 {isPending && <Loading />}
                 {error && <ErrorNotice error={error} />}

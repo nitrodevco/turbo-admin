@@ -1,7 +1,7 @@
 import { Coins, Gem, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { type Currency, type CurrencyInput, type CurrencyKind, useCurrencies, useDeleteCurrency, useSaveCurrency } from '#/api/content';
+import { type Currency, type CurrencyInput, type CurrencyKind, useCanManageContent, useCurrencies, useDeleteCurrency, useSaveCurrency } from '#/api/content';
 import { ask, LEAVE_UNSAVED } from '#/components/confirm';
 import { useReportUnsaved } from '#/components/dialog';
 import { EditorActions, Modal, ModalBody } from '#/components/Modal';
@@ -165,7 +165,8 @@ const CurrencyRow = ({ currency, canManage, onEdit }: { currency: Currency; canM
  * server's wallets, vouchers and :give use a change at once. One in use keeps its kind and can
  * only be turned off, never deleted. One opens in a dialog over the list to add or change.
  */
-export const CurrenciesTab = ({ canManage }: { canManage: boolean }) => {
+export const CurrenciesTab = () => {
+    const canManage = useCanManageContent();
     const { data, error } = useCurrencies();
     const save = useSaveCurrency();
     const [ editing, setEditing ] = useState<number | 'new' | null>(null);

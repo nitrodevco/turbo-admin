@@ -6,10 +6,9 @@ import { ask } from '#/components/confirm';
 import { RestartServer } from '#/components/RestartServer';
 import { toast } from '#/components/toast';
 import { Button, CountInput, ErrorNotice, FieldLabel, Input, Loading, PageBody, PageHeader, Panel, Switch, TextButton, ValueTag, WarningNotice } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { plural } from '#/lib/plural';
-
-import { catalogTabs } from './catalogTabs';
 
 const SECTION = 'Turbo:Catalog:BundleDiscount';
 
@@ -522,6 +521,7 @@ const DiscountForm = ({ settings, canManage }: { settings: Record<Name, ServerSe
  * buyer gets, and saved through the server's settings.
  */
 export const DiscountsPage = () => {
+    const place = usePlace();
     const { data, error } = useSettings();
 
     const settings = useMemo(() => {
@@ -536,7 +536,7 @@ export const DiscountsPage = () => {
 
     return (
         <>
-            <PageHeader title="Catalog" tabs={catalogTabs('discounts')} />
+            <PageHeader {...place} />
             <PageBody>
                 {error && <ErrorNotice error={error} />}
                 {!error && !data && <Loading />}

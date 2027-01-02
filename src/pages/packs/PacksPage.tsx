@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { type Pack, usePack, usePacks } from '#/api/packs';
 import { OpenRow } from '#/components/RowList';
 import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, WarningNotice } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 
 import { PackPlanDialog } from './PackPlanDialog';
@@ -54,13 +55,14 @@ const PackDetail = ({ pack, canInstall, onInstall }: { pack: Pack; canInstall: b
  * node of its own, which the server says; every install is in the command log.
  */
 export const PacksPage = () => {
+    const place = usePlace();
     const { data, error } = usePacks();
     const [ open, setOpen ] = useState<string | null>(null);
     const [ installing, setInstalling ] = useState<Pack | null>(null);
 
     return (
         <>
-            <PageHeader title="Packs" description={data && plural(data.packs.length, 'pack')}>
+            <PageHeader {...place} description={data && plural(data.packs.length, 'pack')}>
                 <ButtonLink to="/packs/make" icon={<Package />} title="Put the hotel's own data into a pack another hotel installs">Make a pack</ButtonLink>
                 {data?.canInstall && <ButtonLink to="/import" variant="primary" icon={<Download />}>Import a pack</ButtonLink>}
             </PageHeader>

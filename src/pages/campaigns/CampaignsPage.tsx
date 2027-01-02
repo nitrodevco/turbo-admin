@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { type CampaignCalendar, useCampaignCalendars, useSaveCampaignCalendar } from '#/api/campaigns';
 import { toast, toastError } from '#/components/toast';
 import { Badge, Button, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, Switch, Table, Td, Th } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 import { formatDateTime, formatUtc } from '#/lib/time';
 
@@ -78,16 +79,17 @@ const CalendarList = ({ calendars, onOpen }: { calendars: CampaignCalendar[]; on
  */
 export const CampaignsPage = () => {
     const { id } = useParams();
+    const place = usePlace();
     const navigate = useNavigate();
     const { data, error } = useCampaignCalendars();
-    const open = (to: number | 'new') => void navigate(`/campaigns/${to}`);
+    const open = (to: number | 'new') => void navigate(`/rewards/calendars/${to}`);
 
     if (id)
-        return <CalendarEditor key={id} id={id === 'new' ? null : Number(id)} onBack={() => void navigate('/campaigns')} onSaved={saved => void navigate(`/campaigns/${saved}`, { replace: true })} />;
+        return <CalendarEditor key={id} id={id === 'new' ? null : Number(id)} onBack={() => void navigate('/rewards/calendars')} onSaved={saved => void navigate(`/rewards/calendars/${saved}`, { replace: true })} />;
 
     return (
         <>
-            <PageHeader title="Campaigns">
+            <PageHeader {...place}>
                 <Button icon={<Plus />} onClick={() => open('new')}>New calendar</Button>
             </PageHeader>
             <PageBody>

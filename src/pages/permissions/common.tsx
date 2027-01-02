@@ -1,54 +1,13 @@
-import { KeyRound, ListTree, Search, ShieldCheck, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { AuditEntry } from '#/api/permissions';
-import { useMe } from '#/api/queries';
 import { PhoneLabel, Row, RowList, WhenCell } from '#/components/RowList';
-import type { TabItem } from '#/components/Tabs';
-import { Badge, CHECK_CLASS, EmptyState, Labeled, PageHeader, Select } from '#/components/ui';
+import { Badge, CHECK_CLASS, EmptyState, Labeled, Select } from '#/components/ui';
 import { type Sorting, useSortedRows } from '#/lib/sort';
 import { formatDateTime } from '#/lib/time';
 
 import { ACTIONS, AUDIT_KEYS, AUDIT_NEWEST } from './audit';
 import { DURATIONS, targetLink } from './links';
-
-export type Section = 'groups' | 'players' | 'search' | 'nodes' | 'passkeys';
-
-const SECTIONS: TabItem[] = [
-    { value: 'groups', label: 'Groups', icon: <ListTree />, to: '/permissions/groups' },
-    { value: 'players', label: 'Players', icon: <Users />, to: '/permissions/players' },
-    { value: 'search', label: 'Who has a node', icon: <Search />, to: '/permissions/search' },
-    { value: 'nodes', label: 'Nodes', icon: <KeyRound />, to: '/permissions/nodes' },
-];
-
-const PASSKEYS: TabItem = { value: 'passkeys', label: 'Staff passkeys', icon: <ShieldCheck />, to: '/staff' };
-
-/**
- * The header every access page shares: its own title, and the sections' tabs under it, the
- * permissions' and the staff passkeys', each only for who may open it.
- */
-export const PermissionsHeader = ({ section, title = 'Access', description, back, children }: {
-    section: Section;
-    title?: string;
-    description?: ReactNode;
-    back?: { to: string; label: string };
-    children?: ReactNode;
-}) => {
-    const { data: me } = useMe();
-    const items = [ ...(me?.canViewPermissions ? SECTIONS : []), ...(me?.canResetPasskeys ? [ PASSKEYS ] : []) ];
-
-    return (
-        <PageHeader
-            title={title}
-            description={description}
-            back={back}
-            tabs={items.length > 1 ? { items, value: section } : undefined}
-        >
-            {children}
-        </PageHeader>
-    );
-};
 
 /** When an assignment ends, or that it does not. */
 export const Expiry = ({ at }: { at: string | null }) =>

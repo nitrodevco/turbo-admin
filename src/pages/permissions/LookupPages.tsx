@@ -6,12 +6,12 @@ import { ListToolbar } from '#/components/ListToolbar';
 import { Row, SortedRowList } from '#/components/RowList';
 import { SearchInput, SearchWithButton } from '#/components/SearchInput';
 import { Badge, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { plural } from '#/lib/plural';
 import { type SortKeys, useSortedRows } from '#/lib/sort';
 
 import { AUDIT_KEYS, AUDIT_NEWEST } from './audit';
-import { AuditTable, Expiry, PermissionsHeader, Verdict } from './common';
+import { AuditTable, Expiry, Verdict } from './common';
 import { targetLink } from './links';
 
 /** Rows shown at once in the lists paged here, which the server sends whole. */
@@ -21,6 +21,7 @@ const HOLDER_KEYS: SortKeys<Holder> = { who: x => x.targetName, as: x => x.node,
 
 /** Every group and player given a node, exactly or by a wildcard that covers it. */
 export const SearchPage = () => {
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const node = params.get('node') ?? '';
     const [ draft, setDraft ] = useState(node);
@@ -35,7 +36,7 @@ export const SearchPage = () => {
 
     return (
         <>
-            <PermissionsHeader section="search" description="Who is given a node, exactly or by wildcard; not who ends up holding it" />
+            <PageHeader {...place} description="Who is given a node, exactly or by wildcard; not who ends up holding it" />
             <PageBody>
                 <Panel className="overflow-clip">
                     <ListToolbar watch={[ node ]}>
@@ -88,7 +89,7 @@ export const SearchPage = () => {
 
 /** Recent changes to anyone's permissions, newest first: under Logs, beside the command and chat logs. */
 export const LogPage = () => {
-    const tabs = useHubTabs('logs');
+    const place = usePlace();
     const [ params, setParams ] = useSearchParams();
     const search = params.get('search') ?? '';
     const [ draft, setDraft ] = useState(search);
@@ -104,7 +105,7 @@ export const LogPage = () => {
 
     return (
         <>
-            <PageHeader title="Logs" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <Panel className="overflow-clip">
                     <ListToolbar
@@ -137,6 +138,7 @@ export const LogPage = () => {
 
 /** Every registered node and meta key: what exists to be granted. */
 export const NodesPage = () => {
+    const place = usePlace();
     const catalog = useCatalog();
     const [ filter, setFilter ] = useState('');
     const [ offset, setOffset ] = useState(0);
@@ -148,8 +150,8 @@ export const NodesPage = () => {
 
     return (
         <>
-            <PermissionsHeader
-                section="nodes"
+            <PageHeader
+                {...place}
                 description={catalog.data && `${plural(catalog.data.nodes.length, 'node')} and ${plural(catalog.data.metaKeys.length, 'meta key')} are registered`}
             />
             <PageBody className="grid gap-4 lg:gap-6 xl:grid-cols-[1fr_22rem]">

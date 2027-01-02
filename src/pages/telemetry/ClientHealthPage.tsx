@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { type ClientHealthDevice, type ClientHealthFilter, type ClientHealthRoom, useClientHealth } from '#/api/telemetry';
 import { Row, RowList, SortedRowList } from '#/components/RowList';
 import { EmptyState, ErrorNotice, Input, Loading, PageBody, PageHeader, Panel, Select, Stat } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { formatDuration } from '#/lib/format';
 import type { SortKeys } from '#/lib/sort';
 
@@ -69,7 +69,7 @@ const FilterSelect = ({ label, value, values, onChange }: { label: string; value
  * their own reports.
  */
 export const ClientHealthPage = () => {
-    const tabs = useHubTabs('overview');
+    const place = usePlace();
     const { range, days, setDays, params } = useDayRange();
     const [ search, setSearch ] = useSearchParams();
     const filter: ClientHealthFilter = {
@@ -100,7 +100,7 @@ export const ClientHealthPage = () => {
 
     return (
         <>
-            <PageHeader title="Overview" tabs={tabs} />
+            <PageHeader {...place} />
             <PageBody>
                 <div className="flex flex-wrap items-center gap-2">
                     <RangePicker days={days} setDays={setDays} />

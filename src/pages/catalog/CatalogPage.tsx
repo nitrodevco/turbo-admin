@@ -40,6 +40,7 @@ import { Modal } from '#/components/Modal';
 import { Tabs } from '#/components/Tabs';
 import { celebrate, toast, toastError } from '#/components/toast';
 import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Segmented, WarningNotice } from '#/components/ui';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { CATALOGUE, importTo } from '#/lib/importTo';
@@ -48,7 +49,6 @@ import { plural } from '#/lib/plural';
 import { Backups } from './Backups';
 import { CatalogHome } from './CatalogHome';
 import { CatalogImages } from './CatalogImages';
-import { catalogTabs } from './catalogTabs';
 import { ChangesBar } from './ChangesBar';
 import { Duplicates } from './Duplicates';
 import { FeaturedEditor } from './FeaturedEditor';
@@ -96,6 +96,9 @@ const VIEWS: View[] = [ 'editor', 'images', 'missing', 'duplicates', 'backups' ]
 
 /** Where each view is under `/catalog/`: the audit's two by `audit/`. */
 const VIEW_PATHS: Record<View, string> = { editor: 'editor', images: 'images', missing: 'audit/missing', duplicates: 'audit/duplicates', backups: 'backups' };
+
+/** Whether a tab is one of the editor's views rather than a page of its own (vouchers, songs ...). */
+const isView = (path: string) => VIEWS.some(view => path === `/catalog/${VIEW_PATHS[view]}`);
 
 const idOf = (dragId: string | number) => Number(String(dragId).split(':')[1]);
 const kindOf = (dragId: string | number) => String(dragId).split(':')[0];
@@ -160,13 +163,15 @@ type PageTab = 'preview' | 'settings' | 'featured';
  * The catalog editor. Its views: the editor itself - the page tree on the left, the picked page in
  * the middle drawn as the client draws it, and on the right what is being edited (the page, an
  * offer, or the front page's featured items); the pictures its pages show, to find and upload;
- * the audit, of the furni the catalog doesn't sell and the furni it sells twice; importing
- * Habbo's catalogue; and backups to roll back to. Vouchers, songs and the recycler's
- * prizes are pages of their own under the same tabs. Edits are saved as they are made, can be undone
- * and redone (Ctrl+Z, Ctrl+Shift+Z) or thrown away together, and go in front of players when
- * published. The view, the open page and offer live in the address, so they can be linked to.
+ * the audit, of the furni the catalog doesn't sell and the furni it sells twice; and backups to
+ * roll back to. The other tabs (vouchers, currencies, songs ...) are pages of their own. Edits are
+ * saved as they are made, can be undone and redone (Ctrl+Z, Ctrl+Shift+Z) or thrown away together,
+ * and go in front of players when published. The view, the open page and offer live in the address,
+ * so they can be linked to.
  */
 const CatalogEditor = ({ view }: { view: View }) => {
+    const place = usePlace();
+    const { search } = useLocation();
     const [ params, setParams ] = useSearchParams();
     const navigate = useNavigate();
     const selected = Number(params.get('page')) || null;
@@ -454,12 +459,10 @@ const CatalogEditor = ({ view }: { view: View }) => {
     return (
         <>
             <PageHeader
-                title="Catalog"
+                {...place}
                 description={data && `${(data.pages.length - 1).toLocaleString()} pages · ${unpublished > 0 ? `${plural(unpublished, 'change')} waiting to go live` : 'everything is live'}`}
-                tabs={{
-                    ...catalogTabs(view === 'missing' || view === 'duplicates' ? 'audit' : view, true),
-                    onChange: value => setView(value === 'audit' ? 'missing' : value as View),
-                }}
+                // From one view to another the page open in the editor stays open.
+                tabs={place.tabs && { ...place.tabs, items: place.tabs.items.map(tab => (isView(tab.value) ? { ...tab, to: `${tab.to}${search}` } : tab)) }}
             >
                 {data?.canManage && <ButtonLink to={view === 'images' ? importTo(CATALOGUE) : '/import'} variant={view === 'images' ? 'primary' : 'secondary'} icon={<Download />}>Import</ButtonLink>}
             </PageHeader>

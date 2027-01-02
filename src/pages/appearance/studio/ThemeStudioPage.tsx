@@ -15,7 +15,7 @@ import { ImagePicker } from '#/components/ImagePicker';
 import { useSaved } from '#/components/SaveFeedback';
 import { toast, toastError } from '#/components/toast';
 import { Ago, Button, ErrorNotice, Loading, PageBody, PageHeader, TextLink } from '#/components/ui';
-import { useHubTabs } from '#/layout/nav';
+import { usePlace } from '#/layout/nav';
 import { cx } from '#/lib/cx';
 import { useFillHeight } from '#/lib/fillHeight';
 import { plural } from '#/lib/plural';
@@ -140,7 +140,7 @@ const Welcome = ({ windows, changed }: { windows: number; changed: number }) => 
  */
 export const ThemeStudioPage = () => {
     const [ params, setParams ] = useSearchParams();
-    const hubTabs = useHubTabs('themes');
+    const place = usePlace();
     const working = useWorkingOn();
     const theme = working.key;
     const intoTheme = !working.hotel;
@@ -660,7 +660,7 @@ export const ThemeStudioPage = () => {
 
     return (
         <StudioContext value={studio}>
-            <PageHeader title="Theme studio" tabs={hubTabs} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
+            <PageHeader {...place} description={`Saves into ${folderOf(theme)}; players see a change as it is saved.`}>
                 <Button variant="secondary" icon={<RefreshCw className={cx(syncing && 'animate-spin')} />} disabled={syncing} title="Read the client's windows and skins again, after a new client is deployed" onClick={() => void sync()}>{syncing ? 'Syncing…' : 'Sync'}</Button>
                 <WorkingOnPicker header onPick={pickTheme} />
             </PageHeader>
