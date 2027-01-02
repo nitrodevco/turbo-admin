@@ -1,4 +1,4 @@
-import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, Package, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
+import { Activity, Armchair, ArrowDownUp, BellRing, Bug, CalendarClock, CalendarDays, ChartColumn, Coins, DatabaseBackup, Disc3, DoorOpen, Download, FileUp, Flag, FunnelX, Gauge, Gavel, History, House, ImageIcon, Images, KeyRound, Landmark, Languages, LayoutGrid, Mail, MessageCircle, MessagesSquare, Milestone, MonitorSmartphone, MonitorUp, Package, PackagePlus, Palette, Plug, Puzzle, Recycle, ScrollText, Send, Shield, ShieldCheck, SlidersHorizontal, SquareTerminal, Stamp, Store, SwatchBook, Ticket, Timer, Type, UserRound, Users, Vote } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -20,13 +20,15 @@ export interface NavItem {
     also?: string[];
     /** The letter after `g` that goes to it (`Shortcuts`); none for a page reached from its hub. */
     key?: string;
-    needs?: Need;
+    /** What the viewer must be allowed; of several, any one of them. */
+    needs?: Need | Need[];
     /** What else the search finds it by: what is on it, in the words staff look for it with. */
     words?: string;
 }
 
 const PAGES = {
     dashboard: { to: '/', label: 'Overview', icon: <Gauge />, end: true, key: 'd' },
+    import: { to: '/import', label: 'Import', icon: <Download />, end: false, needs: [ 'canViewGamedata', 'canViewCatalog', 'canViewContent', 'canManageRewardTracks' ], words: 'upload install drop file pack zip furniture clothing effect pet badge picture sound nitro swf hab capture' },
     performance: { to: '/performance', label: 'Performance', icon: <Activity />, end: false, key: 'm' },
     clientHealth: { to: '/client-health', label: 'Client health', icon: <MonitorSmartphone />, end: false, key: 'y', needs: 'canViewTelemetry' },
     usage: { to: '/usage', label: 'Usage', icon: <ChartColumn />, end: false, key: 'j', needs: 'canViewTelemetry' },
@@ -116,7 +118,7 @@ const ACCESS: NavEntry = { label: 'Access', icon: <KeyRound />, pages: [ 'permis
 const THEMES: NavEntry = { label: 'Themes', icon: <Palette />, pages: [ 'studio', 'themes', 'images', 'appearanceTexts' ], hint: 'The theme studio (windows and skins), every theme with who gets it and its patches, and its images and texts' };
 
 const SECTIONS: NavSection[] = [
-    { label: null, entries: [ OVERVIEW ] },
+    { label: null, entries: [ OVERVIEW, { label: 'Import', icon: <Download />, pages: [ 'import' ], hint: 'Bring anything in: packs, furniture, clothing, badges, pictures, sounds and captures' } ] },
     {
         label: 'Community',
         entries: [
@@ -184,7 +186,7 @@ const SECTIONS: NavSection[] = [
 const isAt = (pathname: string, page: NavItem) =>
     [ page.to, ...(page.also ?? []) ].some(to => (page.end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)));
 
-const allowed = (me: MeResponse | undefined, page: NavItem) => !page.needs || !!me?.[page.needs];
+const allowed = (me: MeResponse | undefined, page: NavItem) => !page.needs || [ page.needs ].flat().some(need => !!me?.[need]);
 
 /** An entry as the viewer has it: where it goes, and the pages it holds that they may open. */
 export interface ShownEntry extends NavEntry {

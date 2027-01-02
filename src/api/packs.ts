@@ -168,7 +168,7 @@ export const planPack = (source: PackSource, options: PackInstallOptions) =>
         ? postForm<PackResult>('/packs/plan', packForm(source, options))
         : post<PackResult>(`/packs/installed/${encodeURIComponent(source.key)}/plan`, options);
 
-const installPack = (source: PackSource, options: PackInstallOptions) =>
+export const installPack = (source: PackSource, options: PackInstallOptions) =>
     isFile(source)
         ? postForm<PackResult>('/packs/install', packForm(source, options))
         : post<PackResult>(`/packs/installed/${encodeURIComponent(source.key)}/install`, options);

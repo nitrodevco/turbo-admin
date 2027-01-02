@@ -58,6 +58,12 @@ It has:
   given a node. Seeing it needs `admin.permissions.view`; changing it
   needs `permissions.manage`, and only for groups and players below your heaviest group, with
   nodes you hold yourself.
+- **Import**: any file for the hotel, or several at once, dropped on one page: a content pack, a furni,
+  clothing, effect or pet bundle, a picture or a sound, a capture of Habbo's catalogue or reward tracks.
+  Each is read for what is in it and shown with what would become of it, and one **Install** does them all
+  in the order they need each other. A furni bundle makes its furni and a clothing bundle its piece, on a
+  form filled in from the file. Shown if you have `admin.gamedata.view`, `admin.catalog.view`,
+  `admin.content.view` or may manage the reward tracks.
 - **Packs**: content packs, a zip of data for the hotel's own tables (furni, catalog pages, rooms, chat
   bubbles, achievements, texts). Only shown if you have `admin.content.view`. Installing one shows its plan
   first: what becomes of each item, and, where staff changed a row or the hotel has its own, both values

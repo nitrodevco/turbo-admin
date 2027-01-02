@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, FileUp, Loader2 } from 'lucide-react';
 import { type DragEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { type AssetUpload, BUNDLE_KINDS, type BundleKind, GAMEDATA_FILE_NAMES, type GamedataFileKind, useUploadFile } from '#/api/bundles';
+import { type AssetUpload, BUNDLE_KINDS, type BundleKind, GAMEDATA_FILE_NAMES, useUploadFile } from '#/api/bundles';
 import { Modal, ModalBody } from '#/components/Modal';
 import { Button, ErrorNotice, TextButton } from '#/components/ui';
 import { cx } from '#/lib/cx';
@@ -11,6 +11,7 @@ import { BundleDetail } from '#/pages/assets/BundleDetail';
 
 import { configJson, useConfigHandoff } from './configHandoff';
 import { NewFurnitureDialog } from './NewFurnitureDialog';
+import { NOT_TAKEN } from './notTaken';
 
 interface Entry {
     id: number;
@@ -19,17 +20,6 @@ interface Entry {
     result?: AssetUpload;
     error?: unknown;
 }
-
-/** Why a gamedata file is not taken from an upload, and where its content comes from instead. */
-const NOT_TAKEN: Record<GamedataFileKind, string> = {
-    furnidata: 'The hotel builds its furniture data from its definitions: Habbo\'s comes in from Sync & publish, and a definition is changed in the library.',
-    productdata: 'The hotel builds its product data from the database: Habbo\'s comes in from Sync & publish, and a product is changed under Texts & variables.',
-    figuredata: 'The hotel builds its figure data from the database: Habbo\'s comes in from Sync & publish, and clothing is changed in the library.',
-    texts: 'The hotel builds its texts from the database: Habbo\'s come in from Sync & publish, and a text is changed under Texts & variables.',
-    figuremap: 'The hotel reads Habbo\'s figure map when it syncs the clothing bundles; upload the clothing libraries themselves.',
-    effectmap: 'The hotel reads Habbo\'s effect map when it syncs the effect bundles; upload the effect libraries themselves.',
-    variables: 'A client config is looked at before anything changes: review it in the variables\' import.',
-};
 
 const kindName = (kind: BundleKind) => BUNDLE_KINDS.find(x => x.value === kind)!.one;
 

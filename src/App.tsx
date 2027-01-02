@@ -37,6 +37,7 @@ import { BadgePartsPage } from '#/pages/groups/BadgePartsPage';
 import { GroupPage as GuildPage } from '#/pages/groups/GroupPage';
 import { GroupsPage as GuildsPage } from '#/pages/groups/GroupsPage';
 import { HotelViewPage } from '#/pages/hotel-view/HotelViewPage';
+import { ImportPage } from '#/pages/import/ImportPage';
 import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
@@ -131,6 +132,7 @@ export const App = () => (
             <Route path="content/room-models" element={<Navigate to="/rooms/models" replace />} />
             <Route path="content/polls" element={<Navigate to="/rooms/polls" replace />} />
             <Route path="content/:tab?" element={<ContentPage />} />
+            <Route path="import" element={<ImportPage />} />
             <Route path="packs" element={<PacksPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />

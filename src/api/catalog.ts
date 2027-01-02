@@ -253,9 +253,9 @@ export const useRecolorablePalettes = (names: string[]) => useQuery({
     staleTime: 5 * 60_000,
 });
 
-export const useFurnitureSearch = (text: string) => useQuery({
-    queryKey: [ 'catalog', 'furniture', text ],
-    queryFn: () => api<CatalogFurniture[]>(`/catalog/furniture?${new URLSearchParams({ q: text })}`),
+export const useFurnitureSearch = (text: string, from: 'catalog' | 'gamedata' = 'catalog') => useQuery({
+    queryKey: [ 'catalog', 'furniture', from, text ],
+    queryFn: () => api<CatalogFurniture[]>(`/${from}/furniture?${new URLSearchParams({ q: text })}`),
     enabled: text.trim().length > 0,
     staleTime: 5 * 60_000,
 });

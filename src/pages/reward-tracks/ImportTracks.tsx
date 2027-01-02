@@ -1,82 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
-import { FileUp, Hammer, Layers, Sparkles, TriangleAlert } from 'lucide-react';
+import { FileUp, Hammer, Layers, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
-import { previewRewardTrackImport, type RewardTrackImportChange, type RewardTrackImportRequest, useImportRewardTracks } from '#/api/rewardTracks';
+import { previewRewardTrackImport, type RewardTrackImportRequest, useImportRewardTracks } from '#/api/rewardTracks';
 import { ask } from '#/components/confirm';
 import { celebrate, toast, toastError } from '#/components/toast';
-import { Badge, Button, Checkbox, EmptyState, ErrorNotice, IconTile, Label, Stat } from '#/components/ui';
-import { plural } from '#/lib/plural';
+import { Button, EmptyState, ErrorNotice, IconTile, Label } from '#/components/ui';
+import { type CaptureTrack, trackCaptureIn } from '#/pages/import/recognise';
 
-interface CaptureTrack {
-    id?: unknown;
-    tasks?: unknown[];
-    prizes?: unknown[];
-}
-
-/**
- * The `RewardTracks` message in a file: the decoded message itself (`{ tracks: [...] }`), or a lab
- * file that holds it as `rewardTracks`.
- */
-const captureOf = (json: unknown): { tracks: CaptureTrack[] } | null => {
-    const has = (x: unknown): x is { tracks: CaptureTrack[] } => !!x && typeof x === 'object' && Array.isArray((x as { tracks?: unknown }).tracks);
-
-    if (has(json)) return json;
-
-    const inner = json && typeof json === 'object' ? (json as { rewardTracks?: unknown }).rewardTracks : null;
-
-    return has(inner) ? inner : null;
-};
-
-const ACTIONS: Record<RewardTrackImportChange['action'], { label: string; tone: 'accent' | 'amber' | 'neutral' }> = {
-    added: { label: 'add', tone: 'accent' },
-    changed: { label: 'change', tone: 'amber' },
-    unchanged: { label: 'same', tone: 'neutral' },
-};
-
-/** Ids added, changed and removed, as `+a ~b -c` lines. */
-const IdChanges = ({ label, added, changed, removed }: { label: string; added: string[]; changed: string[]; removed: string[] }) => {
-    if (added.length + changed.length + removed.length === 0) return <p className="text-xs text-muted">{label}: no change</p>;
-
-    return (
-        <div className="flex flex-col gap-1 text-xs">
-            <span className="font-medium">{label}</span>
-            {added.length > 0 && <p className="font-mono text-2xs break-words text-good">+ {added.join(' ')}</p>}
-            {changed.length > 0 && <p className="font-mono text-2xs break-words text-warn">~ {changed.join(' ')}</p>}
-            {removed.length > 0 && <p className="font-mono text-2xs break-words text-bad">- {removed.join(' ')}</p>}
-        </div>
-    );
-};
-
-const TrackChange = ({ change, onOpen }: { change: RewardTrackImportChange; onOpen: (id: string) => void }) => {
-    const action = ACTIONS[change.action];
-
-    return (
-        <li className="card flex flex-col gap-3 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={action.tone}>{action.label}</Badge>
-                <button type="button" onClick={() => onOpen(change.id)} className="font-mono text-sm font-semibold hover:underline">{change.id}</button>
-                {change.premiumChanged && <Badge tone="amber">premium changes</Badge>}
-                {change.themeChanged && <Badge tone="amber">theme changes</Badge>}
-            </div>
-            {change.action !== 'unchanged' && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <IdChanges label="Tasks" added={change.tasksAdded} changed={change.tasksChanged} removed={change.tasksRemoved} />
-                    <IdChanges label="Prizes" added={change.prizesAdded} changed={change.prizesChanged} removed={change.prizesRemoved} />
-                </div>
-            )}
-            {change.warnings.length > 0 && (
-                <details className="rounded-lg bg-warn-soft">
-                    <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs text-warn">
-                        <TriangleAlert className="size-3.5" />
-                        {plural(change.warnings.length, 'thing')} this hotel cannot do of it
-                    </summary>
-                    <ul className="px-3 pb-2 font-mono text-2xs leading-relaxed">{change.warnings.map(x => <li key={x}>{x}</li>)}</ul>
-                </details>
-            )}
-        </li>
-    );
-};
+import { ACTIONS } from './trackActions';
+import { TrackPicks, TrackPlan } from './TrackPlan';
 
 /**
  * Taking Habbo's reward tracks in from a capture of what its client was sent at login (the
@@ -105,7 +38,7 @@ export const ImportTracks = ({ onOpen }: { onOpen: (id: string) => void }) => {
         if (!file) return;
 
         try {
-            const json = captureOf(JSON.parse(await file.text()) as unknown);
+            const json = trackCaptureIn(JSON.parse(await file.text()) as unknown);
 
             if (json) setCapture({ name: file.name, json });
             else setReadError(`${file.name} holds no RewardTracks message (a "tracks" list).`);
@@ -168,19 +101,7 @@ export const ImportTracks = ({ onOpen }: { onOpen: (id: string) => void }) => {
                 {capture && (
                     <section className="flex flex-col gap-2">
                         <Label as="h3">Tracks in it</Label>
-                        {capture.json.tracks.map((track, index) => {
-                            const id = String(track.id ?? '');
-
-                            return (
-                                <Checkbox
-                                    key={`${id}-${index}`}
-                                    label={<span className="font-mono">{id || '(no id)'}</span>}
-                                    hint={`${plural(track.tasks?.length ?? 0, 'task')}, ${plural(track.prizes?.length ?? 0, 'prize')}`}
-                                    checked={!skipped.has(id)}
-                                    onChange={on => toggle(id, on)}
-                                />
-                            );
-                        })}
+                        <TrackPicks tracks={capture.json.tracks} skipped={skipped} onToggle={toggle} />
                     </section>
                 )}
 
@@ -198,13 +119,7 @@ export const ImportTracks = ({ onOpen }: { onOpen: (id: string) => void }) => {
                 )}
                 {data && (
                     <>
-                        <div className="grid grid-cols-3 gap-2">
-                            {([ 'added', 'changed', 'unchanged' ] as const).map(action => (
-                                <Stat key={action} label={action === 'unchanged' ? 'the same' : action} value={data.tracks.filter(x => x.action === action).length} compact />
-                            ))}
-                        </div>
-                        {!data.changes && <p className="text-xs text-muted">Nothing to do: the hotel's tracks are in line with the capture.</p>}
-                        <ul className="flex flex-col gap-3">{data.tracks.map(x => <TrackChange key={x.id} change={x} onOpen={onOpen} />)}</ul>
+                        <TrackPlan data={data} onOpen={onOpen} />
                         {data.changes && (
                             <div className="save-bar flex flex-wrap items-center gap-3 p-3">
                                 <span className="mr-auto text-xs text-muted">Live as soon as it is saved: everyone online is sent the tracks again.</span>

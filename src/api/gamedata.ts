@@ -200,13 +200,6 @@ export interface RollbackResult {
     skipped: string[];
 }
 
-export interface FurnitureSearchItem {
-    id: number;
-    name: string;
-    spriteId: number;
-    type: string;
-}
-
 export interface FurnitureDefinition {
     id: number;
     productType: number;
@@ -537,13 +530,6 @@ export const useSetFileKey = () => {
         onSuccess: refresh,
     });
 };
-
-export const useFurnitureSearch = (text: string) => useQuery({
-    queryKey: [ 'gamedata', 'furniture', 'search', text ],
-    queryFn: () => api<FurnitureSearchItem[]>(`/gamedata/furniture?${new URLSearchParams({ q: text })}`),
-    enabled: text.trim().length > 0,
-    placeholderData: keepPreviousData,
-});
 
 export const useFurnitureDefinition = (id: number | null) => useQuery({
     queryKey: [ 'gamedata', 'furniture', id ],

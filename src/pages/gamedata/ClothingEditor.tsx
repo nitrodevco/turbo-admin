@@ -7,33 +7,14 @@ import { ask } from '#/components/confirm';
 import { ListToolbar } from '#/components/ListToolbar';
 import { OpenRow } from '#/components/RowList';
 import { SearchInput } from '#/components/SearchInput';
-import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, Thumb, ValueTag } from '#/components/ui';
+import { Badge, Button, Chip, EmptyState, ErrorNotice, FieldLabel, IconButton, Input, Labeled, ListPanel, Loading, Panel, Segmented, Select, Switch, Textarea, Thumb } from '#/components/ui';
 import { cx, rowFill } from '#/lib/cx';
 import { plural } from '#/lib/plural';
 import { avatarUrl } from '#/preview/avatar';
 
+import { GENDERS, labelOf } from './clothingKinds';
+import { HiddenLayers } from './HiddenLayers';
 import { HabboDiffers } from './parts';
-
-/** What each of Habbo's kinds of clothing is, as the avatar editor groups them. */
-const KIND_LABELS: Record<string, string> = {
-    hr: 'Hair',
-    hd: 'Face & skin',
-    ch: 'Shirts',
-    lg: 'Trousers',
-    sh: 'Shoes',
-    ha: 'Hats',
-    he: 'Hair accessories',
-    ea: 'Glasses',
-    fa: 'Face accessories',
-    ca: 'Chest accessories',
-    wa: 'Belts',
-    cc: 'Jackets',
-    cp: 'Chest prints',
-};
-
-const labelOf = (type: string) => KIND_LABELS[type] ?? type.toUpperCase();
-
-const GENDERS = [ { value: 'U', label: 'Anyone' }, { value: 'M', label: 'Men' }, { value: 'F', label: 'Women' } ];
 
 const CLUBS = [ { value: '0', label: 'Everyone' }, { value: '1', label: 'Club' }, { value: '2', label: 'VIP' } ];
 
@@ -373,51 +354,6 @@ const PartsTable = ({ parts, onChange, disabled }: { parts: Part[]; onChange: (p
                         Add part
                     </Button>
                 </div>
-            )}
-        </div>
-    );
-};
-
-/** The part types a piece hides on the avatar while worn, as chips. */
-const HiddenLayers = ({ layers, onChange, disabled }: { layers: string[]; onChange: (layers: string[]) => void; disabled: boolean }) => {
-    const [ text, setText ] = useState('');
-    const add = () => {
-        const type = text.trim().toLowerCase();
-
-        if (/^[a-z0-9]{1,8}$/.test(type) && !layers.includes(type))
-            onChange([ ...layers, type ]);
-
-        setText('');
-    };
-
-    return (
-        <div className="flex flex-wrap items-center gap-1.5">
-            {layers.length === 0 && disabled && <span className="text-sm text-muted">None.</span>}
-            {layers.map(layer => (
-                <ValueTag key={layer} onRemove={disabled ? undefined : () => onChange(layers.filter(x => x !== layer))} removeLabel={`Stop hiding ${layer}`}>
-                    {layer}
-                </ValueTag>
-            ))}
-            {/* The kinds there are, offered as it is typed; a part type of no kind (hrb) is typed whole. */}
-            <datalist id="clothing-part-types">
-                {Object.entries(KIND_LABELS).filter(([ type ]) => !layers.includes(type)).map(([ type, label ]) => <option key={type} value={type}>{label}</option>)}
-            </datalist>
-            {!disabled && (
-                <Input
-                    value={text}
-                    onChange={event => setText(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            add();
-                        }
-                    }}
-                    onBlur={add}
-                    placeholder="add a part type"
-                    list="clothing-part-types"
-                    className="w-44 font-mono"
-                    aria-label="Hide a part type"
-                />
             )}
         </div>
     );

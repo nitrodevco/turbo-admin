@@ -163,7 +163,10 @@ export const useSetRewardTrackEnabled = () => useTrackChange(async ({ id, enable
 /** Reads the tables again, after an edit made by hand. */
 export const useReloadRewardTracks = () => useTrackChange(() => post<{ tracks: RewardTrackListItem[] }>('/reward-tracks/reload'));
 
-export const useImportRewardTracks = () => useTrackChange((request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import', request));
+/** Takes a capture's tracks in, in one step. */
+export const importRewardTracks = (request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import', request);
+
+export const useImportRewardTracks = () => useTrackChange(importRewardTracks);
 
 /** What taking a capture in would do; nothing changes. */
 export const previewRewardTrackImport = (request: RewardTrackImportRequest) => post<RewardTrackImportPlan>('/reward-tracks/import/preview', request);

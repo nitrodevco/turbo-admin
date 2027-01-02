@@ -605,8 +605,28 @@ export type AssetUpload
         | { type: 'gamedata'; gamedata: GamedataFileKind }
         | { type: 'unknown'; message: string };
 
+/** What the server kept a library as, or the gamedata file it was found to be. */
+interface KeptUpload {
+    type: 'bundle' | 'gamedata';
+    bundle: AssetBundle | null;
+    gamedata: GamedataFileKind | null;
+}
+
+/** Keeps a library as the bundle it is, under `name` or its file's own; over one of Habbo's only with `replaceHabbo`. */
+export const keepBundle = (file: File, name: string | undefined, replaceHabbo: boolean) => {
+    const form = new FormData();
+
+    form.append('file', file);
+    form.append('replaceHabbo', String(replaceHabbo));
+
+    if (name?.trim())
+        form.append('name', name.trim());
+
+    return postForm<KeptUpload>('/assets/upload', form);
+};
+
 /**
- * Uploads any file and has the server say what it is. The server answers 422 for a file whose
+ * Uploads any file and has the server say what it is, over Habbo's too. The server answers 422 for a file whose
  * content says nothing of what it is; that comes back as `unknown` rather than an error.
  */
 export const useUploadFile = () => {
@@ -614,15 +634,8 @@ export const useUploadFile = () => {
 
     return useMutation({
         mutationFn: async ({ file, name }: { file: File; name?: string }): Promise<AssetUpload> => {
-            const form = new FormData();
-
-            form.append('file', file);
-
-            if (name?.trim())
-                form.append('name', name.trim());
-
             try {
-                const result = await postForm<{ type: 'bundle' | 'gamedata'; bundle: AssetBundle | null; gamedata: GamedataFileKind | null }>('/assets/upload', form);
+                const result = await keepBundle(file, name, true);
 
                 return result.type === 'bundle' ? { type: 'bundle', bundle: result.bundle! } : { type: 'gamedata', gamedata: result.gamedata! };
             } catch (error) {
