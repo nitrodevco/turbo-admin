@@ -172,35 +172,27 @@ The panel is a static site on its own subdomain, for example `admin.example.com`
 serves the built files and proxies `/api/admin` to Turbo, so the browser only ever talks to that one
 address. That means no cross-origin requests, and passkeys are bound to that domain.
 
-1. **Create the site** in Ploi for `admin.example.com`, from this repository, and issue a
+The Turbo site builds the panel with the server, at the version that goes with it, so this site only serves it.
+
+1. **Create the site** in Ploi for `admin.example.com`, without a repository, and issue a
    certificate in its SSL tab. Passkeys need HTTPS.
 
-2. **Deploy script** (Site > Deployment):
-
-   ```bash
-   cd {SITE_DIRECTORY}
-   git pull origin {BRANCH}
-   bash scripts/ploi/deploy.sh
-   ```
-
-   This needs Node 22 or newer on the server. Yarn comes with Node, through Corepack.
-
-3. **nginx** (Site > Manage > Edit NGINX configuration): copy in
-   [`scripts/ploi/nginx.conf`](scripts/ploi/nginx.conf). Set `root` to the site's `dist`
-   folder, and the `/api/admin/` proxy to where Turbo listens. Behind Cloudflare, also restore the
-   real client address as that file shows, or every staff member shares one rate limit.
-
-4. **The Turbo site's Environment tab:**
+2. **The Turbo site's Environment tab:**
 
    ```
    TURBO_ADMIN_ENABLED=true
    TURBO_ADMIN_PANEL_URL=https://admin.example.com
    ```
 
-   `PANEL_URL` is the domain passkeys are bound to, and where setup links point. Deploy Turbo
-   after changing it.
+   `PANEL_URL` is the domain passkeys are bound to, and where setup links point. Deploy the Turbo site, which
+   builds the panel, and restart the hotel's daemon after changing these.
 
-5. **The first admin.** There are two ways in:
+3. **nginx** (Site > Manage > Edit NGINX configuration): copy in
+   [`scripts/ploi/nginx.conf`](scripts/ploi/nginx.conf). Set `root` to `.deploy/www/panel/current` in the Turbo site's
+   folder, and the `/api/admin/` proxy to where Turbo listens. Behind Cloudflare, also restore the
+   real client address as that file shows, or every staff member shares one rate limit.
+
+4. **The first admin.** There are two ways in:
 
    - **From the hotel:** if your account already holds `admin.panel` (the `admin` group's `*`
      covers it), type `:adminsetup` in the hotel and open the link.

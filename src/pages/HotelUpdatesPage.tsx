@@ -276,12 +276,12 @@ export const HotelUpdatesPage = () => {
                 {error && !data && <ErrorNotice error={error} />}
                 {data && !data.version && (
                     <EmptyState framed icon={<CloudDownload className="text-muted" />}>
-                        This server has no updater the panel can ask. One that the installer set up has it; on Ploi, each site is updated by its own deploy.
+                        This server has no updater the panel can ask. The installer sets one up. On Ploi, it is a second daemon: <span className="font-mono">bash /home/ploi/&lt;site&gt;/scripts/ploi/update.sh --listen</span>
                     </EmptyState>
                 )}
                 {data?.version && !data.listens && (
                     <WarningNotice>
-                        The panel can&apos;t start updates on this server yet. Run the installer once more there, which keeps the hotel as it is: <span className="font-mono">curl -fsSL https://get.nitrodev.co/install.sh | sudo bash</span>
+                        The updater isn&apos;t there, so the panel can&apos;t start updates. On Ploi, start the daemon that runs <span className="font-mono">update.sh --listen</span>. On a server that the installer set up, run it once more, which keeps the hotel as it is: <span className="font-mono">curl -fsSL https://get.nitrodev.co/install.sh | sudo bash</span>
                     </WarningNotice>
                 )}
                 {data?.running && <RunPanel run={data.running} unreachable={error !== null} />}

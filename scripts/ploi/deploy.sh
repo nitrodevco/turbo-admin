@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Ploi deploy script for the admin panel site. Call it from the site's deploy script:
+# Builds the admin panel. The hotel's updater calls it (scripts/linux/deploy.sh in turbo-cloud), and the deploy
+# script of a Ploi site on another server than Turbo may:
 #
 #   cd {SITE_DIRECTORY}
 #   git pull origin {BRANCH}
