@@ -42,6 +42,7 @@ import { LogsHome } from '#/pages/LogsHome';
 import { MessagesPage } from '#/pages/MessagesPage';
 import { NoticesPage } from '#/pages/notices/NoticesPage';
 import { OnlineRewardsPage } from '#/pages/online-rewards/OnlineRewardsPage';
+import { MakePackPage } from '#/pages/packs/MakePackPage';
 import { PacksPage } from '#/pages/packs/PacksPage';
 import { GroupPage } from '#/pages/permissions/GroupPage';
 import { GroupsPage } from '#/pages/permissions/GroupsPage';
@@ -131,6 +132,7 @@ export const App = () => (
             <Route path="content/:tab?" element={<ContentPage />} />
             <Route path="import" element={<ImportPage />} />
             <Route path="packs" element={<PacksPage />} />
+            <Route path="packs/make" element={<MakePackPage />} />
             <Route path="settings/:tab?" element={<SettingsPage />} />
             <Route path="database" element={<DatabasePage />} />
             <Route path="client" element={<ClientPage />} />

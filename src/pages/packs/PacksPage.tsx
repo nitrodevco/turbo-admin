@@ -6,7 +6,6 @@ import { OpenRow } from '#/components/RowList';
 import { Ago, Badge, Button, ButtonLink, EmptyState, ErrorNotice, Loading, PageBody, PageHeader, Panel, WarningNotice } from '#/components/ui';
 import { plural } from '#/lib/plural';
 
-import { MakePackDialog } from './MakePackDialog';
 import { PackPlanDialog } from './PackPlanDialog';
 import { PackReport } from './PackReport';
 
@@ -58,12 +57,11 @@ export const PacksPage = () => {
     const { data, error } = usePacks();
     const [ open, setOpen ] = useState<string | null>(null);
     const [ installing, setInstalling ] = useState<Pack | null>(null);
-    const [ making, setMaking ] = useState(false);
 
     return (
         <>
             <PageHeader title="Packs" description={data && plural(data.packs.length, 'pack')}>
-                <Button variant="secondary" icon={<Package />} title="Put the hotel's own data into a pack another hotel installs" onClick={() => setMaking(true)}>Make a pack</Button>
+                <ButtonLink to="/packs/make" icon={<Package />} title="Put the hotel's own data into a pack another hotel installs">Make a pack</ButtonLink>
                 {data?.canInstall && <ButtonLink to="/import" variant="primary" icon={<Download />}>Import a pack</ButtonLink>}
             </PageHeader>
             <PageBody>
@@ -105,7 +103,6 @@ export const PacksPage = () => {
                     </Panel>
                 )}
                 {installing && <PackPlanDialog pack={installing} onClose={() => setInstalling(null)} />}
-                {making && <MakePackDialog onClose={() => setMaking(false)} />}
             </PageBody>
         </>
     );

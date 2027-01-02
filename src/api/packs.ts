@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { saveFile } from '#/lib/download';
 
@@ -125,6 +125,32 @@ export interface PackSelection {
     keys: string[] | null;
 }
 
+/** One of the hotel's rows a new pack can take: what it is called where its key doesn't say, and the key of the row it is under (a catalog page's parent). */
+export interface PackRow {
+    key: string;
+    name: string | null;
+    parent: string | null;
+}
+
+/** What a new pack would hold: the rows chosen and the hotel's own they use, and what they use that the pack only names. */
+export interface PackDraftResponse {
+    sections: PackDraftSection[];
+    named: string[];
+}
+
+export interface PackDraftSection {
+    name: string;
+    title: string;
+    rows: PackDraftRow[];
+}
+
+/** A row of it; `for` is the row that uses it, null for one staff chose. */
+export interface PackDraftRow {
+    key: string;
+    name: string | null;
+    for: string | null;
+}
+
 export interface PackMakeRequest {
     key: string;
     name: string;
@@ -188,13 +214,20 @@ export const usePackSections = () => useQuery({
     queryFn: () => api<PackSectionInfo[]>('/packs/sections'),
 });
 
-/** The keys of the hotel's rows of one section, to choose from for a new pack; read once that is asked for. */
-export const usePackKeys = (section: string, enabled: boolean) => useQuery({
+/** The hotel's rows of one section, to choose from for a new pack. */
+export const usePackRows = (section: string) => useQuery({
     queryKey: [ ...PACKS_KEY, 'sections', section ],
-    queryFn: async () => (await api<{ section: string; keys: string[] }>(`/packs/sections/${encodeURIComponent(section)}`)).keys,
-    enabled,
+    queryFn: async () => (await api<{ section: string; rows: PackRow[] }>(`/packs/sections/${encodeURIComponent(section)}`)).rows,
 });
 
-/** Makes a pack of the hotel's own rows, and hands the zip to the browser. */
+/** What a pack of these rows would hold; the one before stays up while it is asked for. Nothing is made. */
+export const usePackContents = (content: PackSelection[]) => useQuery({
+    queryKey: [ ...PACKS_KEY, 'contents', content ],
+    queryFn: () => post<PackDraftResponse>('/packs/make/plan', { content }),
+    enabled: content.length > 0,
+    placeholderData: keepPreviousData,
+});
+
+/** Makes a pack of the hotel's own rows and what they use, and hands the zip to the browser. */
 export const downloadPack = async (request: PackMakeRequest) =>
     saveFile(await apiBlob('/packs/make', request), `${request.key}-${request.version}.zip`);

@@ -1,12 +1,10 @@
 import { Armchair, Bot, House, MessagesSquare, Package, PawPrint, Settings } from 'lucide-react';
-import { useState } from 'react';
 
 import { useMe } from '#/api/queries';
 import type { RoomDetailResponse } from '#/api/types';
 import type { TabItem } from '#/components/Tabs';
-import { Button, ButtonLink, ErrorNotice, LiveBadge, PageHeader, SuccessNotice } from '#/components/ui';
+import { ButtonLink, ErrorNotice, LiveBadge, PageHeader, SuccessNotice } from '#/components/ui';
 import { useRememberRecent } from '#/lib/recent';
-import { MakePackDialog } from '#/pages/packs/MakePackDialog';
 
 import { doorModeLabel } from './labels';
 
@@ -20,7 +18,6 @@ import { doorModeLabel } from './labels';
 export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResponse | undefined; tab: 'overview' | 'furniture' | 'bots' | 'pets' | 'settings' }) => {
     useRememberRecent('room', id, room?.name);
     const me = useMe().data;
-    const [ exporting, setExporting ] = useState(false);
 
     const tabs: TabItem[] = [
         { value: 'overview', label: 'Overview', icon: <House />, to: `/rooms/${id}/overview` },
@@ -49,15 +46,13 @@ export const RoomHeader = ({ id, room, tab }: { id: number; room: RoomDetailResp
             )}
             {me?.canViewChatlog && <ButtonLink to={`/logs/chat-log?${new URLSearchParams({ room: String(id) })}`} icon={<MessagesSquare />}>Chat</ButtonLink>}
             {room && me?.canExportRooms && me.canViewContent && (
-                <Button variant="secondary" icon={<Package />} title="Put the room into a pack, which any Turbo hotel installs on its Packs page" onClick={() => setExporting(true)}>
+                <ButtonLink
+                    to={`/packs/make?${new URLSearchParams({ room: String(room.id), name: room.name })}`}
+                    icon={<Package />}
+                    title="Put the room into a pack, which any Turbo hotel installs"
+                >
                     Export
-                </Button>
-            )}
-            {room && exporting && (
-                <MakePackDialog
-                    preset={{ key: `room-${room.id}`, name: room.name, content: { rooms: [ String(room.id) ] } }}
-                    onClose={() => setExporting(false)}
-                />
+                </ButtonLink>
             )}
         </PageHeader>
     );
