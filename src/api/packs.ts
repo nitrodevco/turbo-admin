@@ -98,7 +98,7 @@ export interface PackInstallOptions {
     choices: PackChoices;
     /** Whose its rooms become, by name: null for whoever was named before, empty for the hotel's owner. */
     roomOwner: string | null;
-    /** Its rooms are built without the furni the hotel lacks, rather than waiting for them. */
+    /** Its rooms are built without what the hotel lacks, rather than waiting for them. */
     roomsWithoutMissingFurni: boolean;
     /** The catalog page a new page of its goes under when the pack names none the hotel has: null makes it a tab. */
     catalogParentId: number | null;

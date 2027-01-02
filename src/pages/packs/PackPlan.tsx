@@ -86,8 +86,8 @@ export const PackPlan = ({ planned, draft, onChange, disabled }: { planned: UseQ
             )}
             {(draft.withoutFurni || rooms.some(room => room.outcome === 'waiting')) && (
                 <Checkbox
-                    label="Build its rooms without the furni the hotel lacks"
-                    hint="Those furni are left out of the rooms for good. Unticked, such a room waits and is built once the hotel has them."
+                    label="Build its rooms without what the hotel lacks"
+                    hint="Those furni, clothes, effects and pets are left out of the rooms for good. Unticked, such a room waits and is built once the hotel has them."
                     checked={draft.withoutFurni}
                     onChange={withoutFurni => set({ withoutFurni })}
                     disabled={disabled}
